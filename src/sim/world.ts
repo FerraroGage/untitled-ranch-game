@@ -1,7 +1,7 @@
 /** Collision, sight lines and pathfinding. Runs the same on host and client, with or without a browser. */
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { boxes, type Box, type Level, groundY, HALF, TUNNEL_Y, TUNNEL_H, dug, BUILDINGS } from './layout';
+import { boxes, type Box, type Level, groundY, FENCE, HALF, STEEP, slope, TUNNEL_Y, TUNNEL_H, dug, BUILDINGS } from './layout';
 
 const CELL = 4;
 const key = (cx: number, cz: number, lvl: number) => (cx + 200) * 1000 + (cz + 200) + lvl * 1e6;
@@ -38,6 +38,9 @@ function build() {
   const nav: [Uint8Array, Uint8Array] = [new Uint8Array(NW * NW), new Uint8Array(NW * NW)];
   for (let z = 0; z < NW; z++) for (let x = 0; x < NW; x++) { const wx = (x + 0.5) * NAV - HALF, wz = (z + 0.5) * NAV - HALF; if (![[0.26, 0.26], [-0.26, 0.26], [0.26, -0.26], [-0.26, -0.26]].every(([a, c]) => dug(wx + a, wz + c))) nav[1][z * NW + x] = 1; }
   for (const b of boxes) if (b.mat !== 'floor' && b.mat !== 'ceiling' && b.mat !== 'rock') { if (b.b !== undefined && b.b >= 0 && b.y1 <= BUILDINGS[b.b].y + 0.1) continue; if (b.lvl === 0 && b.y0 > groundY((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) + 1.5) continue; stamp(nav[b.lvl], b, 1); }
+  // Too steep to climb. Worked out on a coarse grid, since hills are smooth.
+  { const S = 2, n = HALF * 2 / S, h = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i * S - HALF, z = j * S - HALF; h[j * (n + 1) + i] = Math.max(Math.abs(x), Math.abs(z)) > FENCE - 6 ? groundY(x, z) : 0; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, x = i * S - HALF, z = j * S - HALF; if (Math.max(Math.abs(x + 1), Math.abs(z + 1)) < FENCE) continue; const a = h[k], b = h[k + 1], c = h[k + n + 1], d = h[k + n + 2]; if (Math.hypot(b + d - a - c, c + d - a - b) / (2 * S) > STEEP * 0.94) stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); } }
   return { bvh: sightMesh(boxes.filter((b) => !b.see && b.mat !== 'floor')), nav };
 }
 
@@ -72,7 +75,10 @@ export class World {
   /** Moves a standing body, sliding along walls and stepping up small ledges. */
   move(p: Body, dx: number, dz: number, dt: number, radius: number, height: number, step = 0.42) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * 0.6)));
-    for (let i = 0; i < n; i++) { p.x += dx / n; p.z += dz / n; this.push(p, radius, height, step); }
+    for (let i = 0; i < n; i++) { let mx = dx / n, mz = dz / n;
+      // Steep ground: you can go along it or down, not up.
+      if (p.lvl === 0 && Math.max(Math.abs(p.x), Math.abs(p.z)) > FENCE) { const [gx, gz] = slope(p.x + mx * 2, p.z + mz * 2), g = Math.hypot(gx, gz), up = (mx * gx + mz * gz) / (g || 1); if (g > STEEP && up > 0) { mx -= gx / g * up; mz -= gz / g * up; } }
+      p.x += mx; p.z += mz; this.push(p, radius, height, step); }
     const floor = this.floorAt(p.x, p.z, p.y, p.lvl);
     if (p.y > floor + 0.02 && !(p.ground && p.y - floor < 0.5)) { p.vy -= 18 * dt; p.y += p.vy * dt; p.ground = false; if (p.y <= floor) { p.y = floor; p.vy = 0; p.ground = true; } }
     else { p.y = floor; p.vy = 0; p.ground = true; }

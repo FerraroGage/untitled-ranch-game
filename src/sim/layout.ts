@@ -18,7 +18,8 @@ interface OpenSpec { side: Side; at: number; w: number; kind: 'door' | 'barn' | 
 interface Part { axis: 'x' | 'z'; at: number; from: number; to: number; door?: number }
 export interface Building { i: number; id: string; name: string; x: number; z: number; w: number; d: number; h: number; style: 'house' | 'barn' | 'bunk' | 'shed' | 'hut'; danger: number; open: OpenSpec[]; parts: Part[]; y: number; surface: 'wood' | 'dirt' | 'concrete' }
 
-export const HALF = 150, FENCE = 147, TUNNEL_Y = -9, TUNNEL_H = 2.6;
+/** HALF: how far the map reaches from the middle. EDGE: as far as anyone can walk. LAND: where the ground is still drawn. */
+export const HALF = 240, EDGE = 236, LAND = 300, FENCE = 147, TUNNEL_Y = -9, TUNNEL_H = 2.6;
 export const GATE = { x: 0, z: 147, w: 6 };
 export const DROPBOX = { x: 4.6, z: 142.5 };
 export const START = { x: 0, z: 139 };
@@ -57,8 +58,18 @@ export const inTunnel = (x: number, z: number, m = 0) => TUNNELS.some((r) => Mat
 export const dug = (x: number, z: number) => inTunnel(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
 
 /** The dirt road: a list of points from the gate up through the yard. */
-export const ROAD: [number, number][] = [[0, 160], [0, 120], [-3, 95], [-8, 72], [-6, 52], [4, 30], [16, 14], [32, 8]];
-export const TRACKS: [number, number][][] = [[[4, 30], [-14, 8], [-44, -10], [-66, -18]], [[16, 14], [24, -20], [40, -48], [64, -58]], [[24, -20], [20, -48], [18, -68]], [[-66, -22], [-62, -60], [-46, -92]]];
+export const ROAD: [number, number][] = [[0, 300], [2, 200], [0, 160], [0, 120], [-3, 95], [-8, 72], [-6, 52], [4, 30], [16, 14], [32, 8]];
+export const TRACKS: [number, number][][] = [[[4, 30], [-14, 8], [-44, -10], [-66, -18]], [[16, 14], [24, -20], [40, -48], [64, -58]], [[24, -20], [20, -48], [18, -68]], [[-66, -22], [-62, -60], [-46, -92]],
+  // Out through the broken fence: north to the meadow and up the mountain, west to the wide clearing, east to the hollow.
+  [[-46, -92], [-57, -120], [-58, -147], [-60, -186]], [[-60, -186], [-10, -204], [44, -196], [96, -204], [140, -196], [184, -190]], [[-66, -18], [-108, 6], [-128, 28], [-147, 30], [-188, 22]], [[-188, 22], [-198, 76], [-192, 128], [-190, 176]], [[64, -58], [104, -56], [128, -42], [147, -40], [178, -8], [188, 38]]];
+/** Where the fence has come down. Something went through it. */
+export const GAPS: { side: Side; at: number; w: number }[] = [{ side: 'n', at: -58, w: 7 }, { side: 'n', at: 86, w: 4 }, { side: 'w', at: 30, w: 7 }, { side: 'w', at: -88, w: 4.5 }, { side: 'e', at: -40, w: 7 }, { side: 'e', at: 96, w: 4 }];
+/** Mountains that can be climbed, gently from one side (gx, gz) and hardly at all from the others. */
+export const PEAKS = [{ x: 186, z: -190, h: 42, r: 52, long: 100, gx: -1, gz: -0.05, name: 'Old Baldy' }, { x: -190, z: 182, h: 27, r: 44, long: 86, gx: 0.05, gz: -1, name: 'The Lookout' }];
+/** Open ground in the woods, where things grow and animals come to feed. */
+export const CLEARINGS = [{ x: -60, z: -192, r: 25 }, { x: -190, z: 22, r: 27 }, { x: 190, z: 44, r: 24 }, { x: 92, z: 196, r: 21 }, { x: -96, z: -52, r: 13 }];
+/** The vegetable garden behind the farmhouse, and an old field in the west clearing. */
+export const GARDEN = { x: -47.5, z: 41, w: 6.4, d: 8 }, FIELD = { x: -196, z: 34, w: 6.4, d: 5.4 };
 function segDist(x: number, z: number, line: [number, number][]) {
   let best = 1e9;
   for (let i = 0; i + 1 < line.length; i++) {
@@ -68,20 +79,30 @@ function segDist(x: number, z: number, line: [number, number][]) {
   }
   return best;
 }
-export const roadDist = (x: number, z: number) => Math.min(segDist(x, z, ROAD), ...TRACKS.map((t) => segDist(x, z, t) + 0.8));
+const WAYS = [ROAD, ...TRACKS].map((l, i) => ({ l, off: i ? 0.8 : 0, x0: Math.min(...l.map((p) => p[0])) - 14, x1: Math.max(...l.map((p) => p[0])) + 14, z0: Math.min(...l.map((p) => p[1])) - 14, z1: Math.max(...l.map((p) => p[1])) + 14 }));
+/** How far the nearest road or track is. Past 14 m it only says "far". */
+export const roadDist = (x: number, z: number) => { let d = 99; for (const w of WAYS) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) d = Math.min(d, segDist(x, z, w.l) + w.off); return d; };
 
 const rawHeight = (x: number, z: number) => {
   const far = Math.max(Math.abs(x), Math.abs(z));
-  return (fbm(x / 70 + 9, z / 70 + 4, 11, 4) - 0.5) * 9 + (noise2(x / 9, z / 9, 5) - 0.5) * 0.35 + smooth(140, 260, far) * 16;
+  const base = (fbm(x / 70 + 9, z / 70 + 4, 11, 4) - 0.5) * 9 + (noise2(x / 9, z / 9, 5) - 0.5) * 0.35, out = smooth(144, 184, far); if (!out) return base;
+  // Beyond the fence the ground rolls, climbs into two mountains, and rises all around like the rim of a bowl.
+  let y = base + out * (3 + (fbm(x / 46 + 30, z / 46 + 8, 71, 3) - 0.45) * 24) + smooth(220, 296, far) * 48; const mid = Math.abs(x) < 34 && z > 0 ? 1 - smooth(16, 34, Math.abs(x)) : 0; if (mid) y += (base - y) * mid * 0.9;
+  for (const p of PEAKS) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > p.long) continue; const soft = d < 1 ? 1 : smooth(0.25, 0.97, (dx * p.gx + dz * p.gz) / d), R = p.r + (p.long - p.r) * soft, u = 1 - d / R; if (u <= 0) continue; const k = u * u * (3 - 2 * u); y += p.h * k + (fbm(x / 11, z / 11, 88, 3) - 0.5) * 11 * Math.min(1, u * 3) * (1 - soft) * smooth(6, 14, d); }
+  return y;
 };
+const OPEN = CLEARINGS.map((c) => ({ ...c, y: rawHeight(c.x, c.z) }));
 const PADS = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, w: b.w / 2 + 2, d: b.d / 2 + 2, y: rawHeight(b.x, b.z) * 0.6 })),
   { x: WELL.x, z: WELL.z, w: 3, d: 3, y: rawHeight(WELL.x, WELL.z) }, { x: TOWER.x, z: TOWER.z, w: 4, d: 4, y: rawHeight(TOWER.x, TOWER.z) }, { x: GATE.x, z: GATE.z - 4, w: 8, d: 8, y: rawHeight(0, 143) }];
+for (const c of [{ x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }]) PADS.push({ x: c.x, z: c.z, w: 3.4, d: 3, y: rawHeight(c.x, c.z) });
+for (const g of [GARDEN, FIELD]) PADS.push({ x: g.x, z: g.z, w: g.w / 2 + 0.6, d: g.d / 2 + 0.6, y: rawHeight(g.x, g.z) });
 /** The stock pond in the south pasture. */
 export const POND = { x: 37, z: 71, r: 12, y: 0, deep: 0.85 };
 /** Meters outside the shoreline. Negative is in the water. */
 export function pondEdge(x: number, z: number) { const dx = (x - POND.x) / 1.18, dz = z - POND.z, d = Math.hypot(dx, dz); if (d > 40) return d - POND.r; const a = Math.atan2(dz, dx); return d - POND.r * (1 + 0.13 * Math.sin(a * 2 + 0.6) + 0.07 * Math.sin(a * 3 + 1.9) + 0.035 * Math.sin(a * 5 + 0.4)); }
 function dryY(x: number, z: number): number {
   let y = rawHeight(x, z);
+  for (const c of OPEN) { const d = Math.hypot(x - c.x, z - c.z); if (d < c.r + 16) y = c.y + (y - c.y) * (0.22 + 0.78 * smooth(c.r * 0.7, c.r + 16, d)); }
   for (const p of PADS) {
     const d = Math.hypot(Math.max(0, Math.abs(x - p.x) - p.w), Math.max(0, Math.abs(z - p.z) - p.d));
     if (d < 9) y = p.y + (y - p.y) * smooth(0, 9, d);
@@ -94,7 +115,10 @@ export function groundY(x: number, z: number): number {
   const e = Math.abs(x - POND.x) < 30 && Math.abs(z - POND.z) < 30 ? pondEdge(x, z) : 99; if (e < 0) return POND.y - POND.deep * smooth(0, 6.5, -e) - Math.min(0.12, -e * 0.09); const y = dryY(x, z); return e < 6 ? POND.y + e * 0.05 + (y - POND.y - e * 0.05) * smooth(0, 6, e) : y;
 }
 /** How deep the water is over the ground here. */
-export const waterDepth = (x: number, z: number) => Math.max(0, POND.y - groundY(x, z));
+export const waterDepth = (x: number, z: number) => Math.abs(x - POND.x) < 30 && Math.abs(z - POND.z) < 30 ? Math.max(0, POND.y - groundY(x, z)) : 0;
+/** Which way is uphill, and how steep. Only the wild land outside the fence has anything too steep to climb. */
+export const STEEP = 0.98;
+export function slope(x: number, z: number, e = 0.7): [number, number] { return [(groundY(x + e, z) - groundY(x - e, z)) / (2 * e), (groundY(x, z + e) - groundY(x, z - e)) / (2 * e)]; }
 for (const b of BUILDINGS) b.y = groundY(b.x, b.z) + 0.16;
 export const buildingAt = (x: number, z: number, m = 0) => BUILDINGS.find((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
 
@@ -201,9 +225,8 @@ outside(0.05);
 boxes.push({ x0: DROPBOX.x - 0.45, x1: DROPBOX.x + 0.45, z0: DROPBOX.z - 0.35, z1: DROPBOX.z + 0.35, y0: groundY(DROPBOX.x, DROPBOX.z), y1: groundY(DROPBOX.x, DROPBOX.z) + 1.15, lvl: 0, mat: 'dropbox', see: true });
 note(-3.9, 143, 1.25); pile('wood', -9, 120, 14); pile('scrap', 10, 112, 14);
 /** Unfinished camps left by people who came before. */
-export const CAMPS = [{ x: -96, z: 66 }, { x: 98, z: 62 }, { x: 104, z: -14 }];
-outside(0.3);
-for (const c of CAMPS) { put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); const y = groundY(c.x, c.z) + 0.1; boxes.push({ x0: c.x - 1, x1: c.x + 1, z0: c.z - 2.28, z1: c.z - 2.12, y0: y - 0.4, y1: y + 2.4, lvl: 0, mat: 'ruin' }, { x0: c.x - 3.08, x1: c.x - 2.92, z0: c.z - 2.2, z1: c.z - 0.2, y0: y - 0.4, y1: y + 1.5, lvl: 0, mat: 'ruin' }); }
+export const CAMPS = [{ x: -96, z: 66 }, { x: 98, z: 62 }, { x: 104, z: -14 }, { x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }];
+for (const [i, c] of CAMPS.entries()) { outside(i > 2 ? 0.75 : 0.3); put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); const y = groundY(c.x, c.z) + 0.1; boxes.push({ x0: c.x - 1, x1: c.x + 1, z0: c.z - 2.28, z1: c.z - 2.12, y0: y - 0.4, y1: y + 2.4, lvl: 0, mat: 'ruin' }, { x0: c.x - 3.08, x1: c.x - 2.92, z0: c.z - 2.2, z1: c.z - 0.2, y0: y - 0.4, y1: y + 1.5, lvl: 0, mat: 'ruin' }); }
 // Tunnels.
 below(0.85);
 for (const [m, x, z] of [['wooden_crate_02', 43.2, 5.5], ['Barrel_02', 49, 5.4], ['wooden_crate_01', 40, -35], ['metal_tool_chest', 52.4, -45.4], ['wooden_crate_02', 40.4, -45.4], ['metal_tool_chest', 71.6, -68.8], ['wooden_crate_01', 1.4, -43.6], ['steel_frame_shelves_01', -3.4, -44.1], ['Barrel_01', -5.6, -36.4]] as const) put(m, x, z, 0, { loot: true });
@@ -214,25 +237,38 @@ hide('Behind the shelves', -4.9, -43.4, -3.8, -42);
 
 // Fence around the ranch, with the gate gap to the south.
 const F = FENCE;
-for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F], [-F, F, -GATE.w / 2, F], [GATE.w / 2, F, F, F]] as const)
+/** Every standing stretch of fence, as lines on the ground. */
+export const FENCES: [number, number, number, number][] = [[-F, F, -GATE.w / 2 - 0.3, F], [GATE.w / 2 + 0.3, F, F, F]];
+for (const s of ['n', 'w', 'e'] as const) { let from = -F; for (const g of [...GAPS.filter((q) => q.side === s).sort((a, b) => a.at - b.at), { at: F, w: 0 }]) { const to = g.at - g.w / 2; FENCES.push(s === 'n' ? [from, -F, to, -F] : s === 'w' ? [-F, from, -F, to] : [F, from, F, to]); from = g.at + g.w / 2; } }
+for (const [x0, z0, x1, z1] of FENCES)
   boxes.push({ x0: Math.min(x0, x1) - 0.1, x1: Math.max(x0, x1) + 0.1, z0: Math.min(z0, z1) - 0.1, z1: Math.max(z0, z1) + 0.1, y0: -30, y1: 40, lvl: 0, mat: 'fence', see: true });
+// The end of the world, for anyone who gets that far.
+for (const [x0, z0, x1, z1] of [[-HALF, -HALF, HALF, -EDGE], [-HALF, EDGE, HALF, HALF], [-HALF, -HALF, -EDGE, HALF], [EDGE, -HALF, HALF, HALF]] as const) boxes.push({ x0, x1, z0, z1, y0: -30, y1: 160, lvl: 0, mat: 'edge', see: true });
+const inBed = (x: number, z: number, m: number) => [GARDEN, FIELD].some((g) => Math.abs(x - g.x) < g.w / 2 + m && Math.abs(z - g.z) < g.d / 2 + m);
+/** How thick the woods are here outside the fence, 0 to 1. Deepest in the north and west. */
+export function woods(x: number, z: number) { let w = 0.5 + 0.5 * smooth(0.36, 0.6, fbm(x / 52 + 3, z / 52 + 60, 140, 3)) + 0.3 * smooth(60, -120, x + z * 0.6); for (const c of CLEARINGS) w *= smooth(c.r * 0.82, c.r + 7, Math.hypot(x - c.x, z - c.z)); for (const p of PEAKS) { const h = 1 - Math.hypot(x - p.x, z - p.z) / 46; if (h > 0) w *= 1 - smooth(0, 0.5, h) * 0.86; } return clamp(w, 0, 1); }
 
 // Trees: thick at the edges, scattered inside, never on roads or by buildings.
 {
   const r = new Rng(77123), cell = new Map<string, Tree[]>();
-  for (let i = 0; i < 9000; i++) {
-    const x = r.range(-215, 215), z = r.range(-215, 215), far = Math.max(Math.abs(x), Math.abs(z));
+  const add = (x: number, z: number, gap: number, s: number, k: number) => {
+    const cx = Math.floor(x / 5), cz = Math.floor(z / 5); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) return;
+    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s, r: r.range(0, 6.283), k }; trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
+    if (Math.abs(x) < EDGE && Math.abs(z) < EDGE) boxes.push(t.box = { x0: x - 0.22 * s, x1: x + 0.22 * s, z0: z - 0.22 * s, z1: z + 0.22 * s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
+  };
+  for (let i = 0; i < 4200; i++) {
+    const x = r.range(-F, F), z = r.range(-F, F), far = Math.max(Math.abs(x), Math.abs(z));
     const grove = fbm(x / 38, z / 38, 40, 3);
-    const p = far > 152 ? 0.42 : smooth(92, 146, far) * 0.5 + (grove > 0.56 ? 0.28 : 0.012);
-    const gap = far > 152 ? 4.2 : 3.4;
-    if (!r.chance(p) || roadDist(x, z) < 5 || (Math.abs(x) < 9 && z > 128 && z < 170) || Math.abs(far - F) < 1.6) continue;
+    const p = (smooth(92, 146, far) * 0.55 + (grove > 0.56 ? 0.6 : 0.012)) * (Math.hypot(x + 96, z + 52) < 13 ? 0 : 1);
+    if (!r.chance(p) || roadDist(x, z) < 5 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || Math.abs(far - F) < 1.6) continue;
     if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || pondEdge(x, z) < 2) continue;
-    const cx = Math.floor(x / 5), cz = Math.floor(z / 5); let ok = true;
-    for (let a = -1; a <= 1 && ok; a++) for (let c = -1; c <= 1 && ok; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) { ok = false; break; }
-    if (!ok) continue;
-    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s: r.range(0.75, 1.3), r: r.range(0, 6.283), k: r.chance(0.07) ? 2 : r.int(0, 1) };
-    trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
-    if (far < F) boxes.push(t.box = { x0: x - 0.22 * t.s, x1: x + 0.22 * t.s, z0: z - 0.22 * t.s, z1: z + 0.22 * t.s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
+    add(x, z, grove > 0.56 ? 2.9 : 3.4, r.range(0.75, 1.3), r.chance(0.07) ? 2 : r.int(0, 1));
+  }
+  // The deep woods outside. Old trees stand among thin young ones, close enough that you cannot see far.
+  for (let i = 0; i < 60000; i++) {
+    const x = r.range(-LAND + 12, LAND - 12), z = r.range(-LAND + 12, LAND - 12), far = Math.max(Math.abs(x), Math.abs(z)); if (far < F + 1.6) continue; const w = far > EDGE ? 0.55 : woods(x, z);
+    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
+    const old = r.chance(0.16); add(x, z, far > EDGE ? 5.2 : 4.9 - 2 * w, old ? r.range(1.3, 1.62) : r.range(0.55, 1.2), r.chance(0.06) ? 2 : r.int(0, 1));
   }
 }
 // Solid ground around the tunnels: walls along every edge of the dug-out shape.
@@ -245,10 +281,26 @@ for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F],
 export const benches = props.filter((p) => p.m === 'bench_vice_01' || p.m === 'old_drill_press').map((p) => ({ x: p.x, y: p.y, z: p.z, lvl: p.lvl }));
 
 /** Boulders with iron in them, and patches of loose soil where something may be buried. */
-export interface Boulder { x: number; z: number; y: number; s: number; r: number; box: Box }
+export interface Boulder { x: number; z: number; y: number; s: number; r: number; box: Box; /** Up on the mountains there is silver in them. */ rich: boolean }
 export const boulders: Boulder[] = [], digs: { x: number; z: number; y: number; r: number }[] = [];
 {
-  const r = new Rng(55217), clear = (x: number, z: number, m: number) => Math.max(Math.abs(x), Math.abs(z)) < F - 4 && roadDist(x, z) > 2.4 + m && !buildingAt(x, z, 2.5 + m) && pondEdge(x, z) > 1.5 + m && !CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 5) && Math.hypot(x - TOWER.x, z - TOWER.z) > 6 && Math.hypot(x - WELL.x, z - WELL.z) > 6 && !boxes.some((b) => b.lvl === 0 && x > b.x0 - m - 0.7 && x < b.x1 + m + 0.7 && z > b.z0 - m - 0.7 && z < b.z1 + m + 0.7) && !piles.some((p) => !p.lvl && Math.hypot(p.x - x, p.z - z) < 3) && !digs.some((d) => Math.hypot(d.x - x, d.z - z) < 14);
-  for (let i = 0; i < 4000 && boulders.length < 26; i++) { const x = r.range(-F, F), z = r.range(-F, F), s = r.range(0.95, 1.5); if (!clear(x, z, s * 0.6) || boulders.some((b) => Math.hypot(b.x - x, b.z - z) < 17)) continue; const y = groundY(x, z) - 0.12, b: Box = { x0: x - 0.5 * s, x1: x + 0.5 * s, z0: z - 0.5 * s, z1: z + 0.5 * s, y0: y - 1, y1: y + 0.72 * s, lvl: 0, mat: 'boulder', see: true }; boxes.push(b); boulders.push({ x, z, y, s, r: r.range(0, 6.283), box: b }); }
+  const r = new Rng(55217), clear = (x: number, z: number, m: number) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - F) > 4 && !inBed(x, z, 1.5) && roadDist(x, z) > 2.4 + m && !buildingAt(x, z, 2.5 + m) && pondEdge(x, z) > 1.5 + m && !CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 5) && Math.hypot(x - TOWER.x, z - TOWER.z) > 6 && Math.hypot(x - WELL.x, z - WELL.z) > 6 && !boxes.some((b) => b.lvl === 0 && x > b.x0 - m - 0.7 && x < b.x1 + m + 0.7 && z > b.z0 - m - 0.7 && z < b.z1 + m + 0.7) && !piles.some((p) => !p.lvl && Math.hypot(p.x - x, p.z - z) < 3) && !digs.some((d) => Math.hypot(d.x - x, d.z - z) < 14);
+  const stone = (x: number, z: number, s: number, gap: number, rich: boolean) => { if (!clear(x, z, s * 0.6) || boulders.some((b) => Math.hypot(b.x - x, b.z - z) < gap)) return; const y = groundY(x, z) - 0.12, b: Box = { x0: x - 0.5 * s, x1: x + 0.5 * s, z0: z - 0.5 * s, z1: z + 0.5 * s, y0: y - 1, y1: y + 0.72 * s, lvl: 0, mat: 'boulder', see: true }; boxes.push(b); boulders.push({ x, z, y, s, r: r.range(0, 6.283), box: b, rich }); };
+  for (let i = 0; i < 4000 && boulders.length < 26; i++) stone(r.range(-F, F), r.range(-F, F), r.range(0.95, 1.5), 17, false);
+  for (const p of PEAKS) for (let i = 0, n = boulders.length; i < 900 && boulders.length < n + (p.h > 30 ? 13 : 8); i++) { const a = r.range(0, 6.283), d = r.range(7, 46), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 3 || groundY(x, z) < p.h * 0.42) continue; const g = slope(x, z); if (Math.hypot(g[0], g[1]) < 0.8 && [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([a, b]) => { const q = slope(x + a, z + b); return Math.hypot(q[0], q[1]) < 0.85; })) stone(x, z, r.range(1, 1.5), 6.5, true); }
   for (let i = 0; i < 4000 && digs.length < 24; i++) { const x = r.range(-F, F), z = r.range(-F, F); if (clear(x, z, 0.6)) digs.push({ x, z, y: groundY(x, z), r: r.range(0, 6.283) }); }
+  for (let i = 0; i < 4000 && digs.length < 36; i++) { const x = r.range(-EDGE + 6, EDGE - 6), z = r.range(-EDGE + 6, EDGE - 6), g = slope(x, z); if (Math.max(Math.abs(x), Math.abs(z)) > F + 4 && Math.hypot(g[0], g[1]) < 0.4 && clear(x, z, 0.6)) digs.push({ x, z, y: groundY(x, z), r: r.range(0, 6.283) }); }
+}
+
+/** Beds for growing potatoes: rows by the farmhouse, and more in the west clearing. */
+export const plots: { x: number; z: number; y: number }[] = [];
+for (const g of [GARDEN, FIELD]) for (let j = 0; j < Math.floor(g.d / 1.6); j++) for (let i = 0; i < 4; i++) { const x = g.x + (i - 1.5) * 1.5, z = g.z - g.d / 2 + 0.9 + j * 1.6; plots.push({ x, z, y: groundY(x, z) }); }
+/** Berry bushes, mostly around the clearings. */
+export const bushes: { x: number; z: number; y: number; s: number; r: number }[] = [];
+{
+  const r = new Rng(90211); for (let i = 0; i < 5000 && bushes.length < 44; i++) {
+    const c = r.pick(CLEARINGS), a = r.range(0, 6.283), d = c.r * r.range(0.62, 1.12), wild = r.chance(0.25), x = wild ? r.range(-EDGE + 8, EDGE - 8) : c.x + Math.cos(a) * d, z = wild ? r.range(-EDGE + 8, EDGE - 8) : c.z + Math.sin(a) * d, g = slope(x, z);
+    if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 4 || Math.abs(Math.max(Math.abs(x), Math.abs(z)) - F) < 3 || Math.hypot(g[0], g[1]) > 0.5 || roadDist(x, z) < 2.6 || inBed(x, z, 1.6) || buildingAt(x, z, 2) || pondEdge(x, z) < 1.5 || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || boxes.some((b) => !b.lvl && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8)) continue;
+    bushes.push({ x, z, y: groundY(x, z), s: r.range(0.8, 1.25), r: r.range(0, 6.283) });
+  }
 }

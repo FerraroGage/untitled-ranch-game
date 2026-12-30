@@ -182,7 +182,7 @@ export class Rake implements Body {
     }
     this.nerve += dt; this.yaw += Math.sin(this.nerve * 1.7) * dt * 1.4; if (this.nerve > 4) { this.calm = this.r.range(8, 20) * (1.4 - bold); this.set('retreat', 5); }
   }
-  private free(sim: Sim, x: number, z: number, lvl: Level): Goal | null { const f = sim.world.nearestFree(clamp(x, -HALF + 6, HALF - 6), clamp(z, -HALF + 6, HALF - 6), lvl, 9); return f && !(lvl === 0 && buildingAt(f[0], f[1])) ? { x: f[0], z: f[1], lvl } : null; }
+  private free(sim: Sim, x: number, z: number, lvl: Level): Goal | null { const f = sim.world.nearestFree(clamp(x, -HALF + 10, HALF - 10), clamp(z, -HALF + 10, HALF - 10), lvl, 9); return f && !(lvl === 0 && buildingAt(f[0], f[1])) ? { x: f[0], z: f[1], lvl } : null; }
   private face(p: { x: number; z: number }, k: number) { this.yaw += clamp(angDiff(this.yaw, Math.atan2(-(p.x - this.x), -(p.z - this.z))), -k, k); }
   /** Walks toward a goal, taking hatches between levels and breaking through what is in the way when allowed. */
   private go(sim: Sim, g: Goal, speed: number, dt: number, force: boolean, stop = 0) {

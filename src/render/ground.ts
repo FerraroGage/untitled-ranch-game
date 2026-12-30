@@ -18,7 +18,7 @@ export async function makeTerrain(kit: Kit) {
     fragPars: `uniform vec4 uPond; uniform float uRain; ${MIXH} ${COLOR} varying vec3 vB; uniform sampler2D gc,gn,lc,ln,mc,mn,rc,rn; uniform vec4 uBurn[12]; vec3 gNt; float gWetG;
       vec3 two(sampler2D t, vec2 p, float s){ vec3 a=texture2D(t,p/s).rgb; vec3 b=texture2D(t,vec2(p.y,-p.x)/(s*3.17)+.37).rgb; return a*(.55+.9*dot(b,vec3(.333)))*1.12; }
       vec3 gray(vec3 c,float k){ return mix(c,vec3(dot(c,vec3(.3,.59,.11))),k); }`,
-    frag: `vec2 P=vWP.xz; vec2 mu=(P+150.)/300.; float road=(mu.x<0.||mu.y<0.||mu.x>1.||mu.y>1.)?0.:texture2D(uMap,mu).b; float cover=1.-((mu.x<0.||mu.y<0.||mu.x>1.||mu.y>1.)?.45:texture2D(uMap,mu).r);
+    frag: `vec2 P=vWP.xz; vec2 mu=(P+240.)/480.; float road=(mu.x<0.||mu.y<0.||mu.x>1.||mu.y>1.)?0.:texture2D(uMap,mu).b; float cover=1.-((mu.x<0.||mu.y<0.||mu.x>1.||mu.y>1.)?.45:texture2D(uMap,mu).r);
       vec3 cg=gray(two(gc,P,2.),.55)*vec3(.86,.72,.5); vec3 cl=gray(two(lc,P,3.),.45)*vec3(.78,.62,.48); vec3 cm=two(mc,P,1.6)*vec3(.72,.66,.6); vec3 cr=gray(two(rc,P,2.2),.4)*vec3(.62,.58,.54);
       float hl=dot(cl,vec3(.333)); float leaf=smoothstep(.35,.62,cover*.9+vB.x*.75-.18+hl*.3); float mud=smoothstep(.52,.7,vB.y+vB.z*.18-.02); float rd=smoothstep(.25,.75,road+(vB.z-.5)*.35);
       vec3 c=mix(cg,cl,leaf); c=mix(c,cm,mud*(1.-leaf*.6)*.75); float ruts=smoothstep(.4,.6,vB.z); vec3 cR=mix(cr,cm,.35+.5*ruts); c=mix(c,cR,rd); 

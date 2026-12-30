@@ -19,7 +19,7 @@ export const QUALITY: Record<Choice, Quality> = {
   medium: { level: 'medium', scale: 1, msaa: 2, spotShadow: 1024, sunShadow: 1024, pointShadow: 0, points: 4, grass: 7000, grassR: 24, lod0: 15, lod1: 28, far: 190, ground: 200, ao: true, aniso: 4, rain: 1200, fps: 60, lod: 0, cut: 1, pixels: 2.3e6 },
   high: { level: 'high', scale: 1, msaa: 4, spotShadow: 2048, sunShadow: 2048, pointShadow: 512, points: 6, grass: 16000, grassR: 34, lod0: 26, lod1: 40, far: 260, ground: 288, ao: true, aniso: 8, rain: 2400, fps: 60, lod: 0, cut: 1, pixels: 5e6 },
 };
-const MAP = 1024;
+const MAP = 1536;
 /** One picture of the whole ranch from above: open sky, which building, dirt, and ceiling height. */
 /** Where the lines of the ground mesh run: close together inside the ranch, wide apart outside. */
 export const gridLine = (n: number) => (i: number) => { const t = i / n * 2 - 1; return Math.sign(t) * (Math.abs(t) * 110 + Math.pow(Math.abs(t), 4) * 150); };
@@ -36,7 +36,7 @@ export function makeMap(ground: number) {
   }
   for (const c of CAMPS) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = Math.hypot(i, j) / 5, k = ((Math.floor((c.z + 1.6 + HALF) / M) + j) * MAP + Math.floor((c.x + 0.2 + HALF) / M) + i) * 4; d[k + 2] = Math.max(d[k + 2], (1 - smooth(0.55, 1, q)) * 235); }
   const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  const H = 512, h = new Uint16Array(H * H), top = drawnY(ground); for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) h[j * H + i] = THREE.DataUtils.toHalfFloat(top((i + 0.5) / H * HALF * 2 - HALF, (j + 0.5) / H * HALF * 2 - HALF));
+  const H = 768, h = new Uint16Array(H * H), top = drawnY(ground); for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) h[j * H + i] = THREE.DataUtils.toHalfFloat(top((i + 0.5) / H * HALF * 2 - HALF, (j + 0.5) / H * HALF * 2 - HALF));
   const ht = new THREE.DataTexture(h, H, H, THREE.RedFormat, THREE.HalfFloatType); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
   return { map: t, height: ht, data: d.slice() };
 }
@@ -53,7 +53,7 @@ export const cheap = { on: false };
 export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
 const PARS = `
 uniform sampler2D uMap; uniform sampler2D uHeight; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
-void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+150.)/300.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
+void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+240.)/480.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
 float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
 `;
 type Extra = { key?: string; vert?: string; vertPars?: string; frag?: string; fragPars?: string; uniforms?: Record<string, THREE.IUniform>; desat?: number; wet?: boolean; wind?: boolean; normalFrag?: string; after?: string };
@@ -73,7 +73,7 @@ export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${x.normalFrag ?? ''}\nvec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 gN_=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(gN_,cameraPosition-vWP)<0.) gN_=-gN_; readRoom(vWP,gN_);\n${x.wet === false ? '' : 'float wet_=gRoom<.5?uWet*gSky*smoothstep(-.4,.7,wN_.y):0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.42+.06,wet_); diffuseColor.rgb*=1.-.38*wet_;'}`)
       .replace('#include <lights_fragment_begin>', begin)
       .replace(cheap.on ? '//maps' : '#include <lights_fragment_maps>', `${cheap.on ? '' : '#include <lights_fragment_maps>'}\n#if defined( RE_IndirectDiffuse )\nirradiance=irradiance*gSky+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
-      .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6)); if(uMist>0.&&gRoom<.5){ float up_=vWP.y-texture2D(uHeight,(vWP.xz+150.)/300.).r; vec2 q_=vWP.xz*.055+vec2(uTime*.021,uTime*.013); float n_=.5+.5*sin(q_.x+sin(q_.y*1.7)*1.4)*sin(q_.y*1.3+cos(q_.x*.8)*1.6); f_=max(f_,uMist*(.25+.75*n_)*exp(-max(0.,up_-.15)*1.15)*(1.-exp(-d_*d_*.0035))); } if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
+      .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6)); if(uMist>0.&&gRoom<.5){ float up_=vWP.y-texture2D(uHeight,(vWP.xz+240.)/480.).r; vec2 q_=vWP.xz*.055+vec2(uTime*.021,uTime*.013); float n_=.5+.5*sin(q_.x+sin(q_.y*1.7)*1.4)*sin(q_.y*1.3+cos(q_.x*.8)*1.6); f_=max(f_,uMist*(.25+.75*n_)*exp(-max(0.,up_-.15)*1.15)*(1.-exp(-d_*d_*.0035))); } if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
   };
   m.customProgramCacheKey = () => `ranch|${cheap.on ? 1 : 0}|${x.key ?? ''}|${x.desat ?? 0}|${x.wet === false}`; return m;
 }

@@ -29,14 +29,14 @@ export const COLOR = `vec3 gcol_(float K,float v,float dry){ vec3 g=mix(vec3(.06
 export const MIXH = `float grassField_(vec2 p){ return vn_(p*.075); } float grassDry_(vec2 p){ return vn_(p*.047+20.); }`;
 /** Decides what grows at one spot: kind, size, dryness. Needs tp (where the tuft stands), and gives K, sz, dry, ch, gh, d. */
 const TUFT = `
-  vec2 mu=(tp+150.)/300.; vec4 mp=texture2D(uMap,mu); float th_=texture2D(uHeight,mu).r; float d=distance(vec3(tp.x,th_,tp.y),uCam)*min(uCut,${MOST.toFixed(1)});
+  vec2 mu=(tp+240.)/480.; vec4 mp=texture2D(uMap,mu); float th_=texture2D(uHeight,mu).r; float d=distance(vec3(tp.x,th_,tp.y),uCam)*min(uCut,${MOST.toFixed(1)});
   float ch=h1_(tp*7.3+3.1), k1=h1_(tp*5.7+11.), field=grassField_(tp), shade=1.-mp.r, bare=vn_(tp*.27+9.); vec2 pq=tp-uPond.xy; float wetL=dot(pq,pq)<uPond.z?th_-uPond.w:9.;
   float K=k1<.07+.6*smoothstep(.5,.74,field)*(1.-shade)?1.:k1>.66-.2*smoothstep(.5,.3,field)?2.:0.;
   float dry=clamp(grassDry_(tp)*1.7-.28+(ch-.5)*.45-shade*.35+(K==1.?.3:K==2.?-.12:0.),0.,1.);
   float have=step(ch,mix(.97,.42,smoothstep(.08,.45,shade))*mix(.45,1.,smoothstep(.2,.4,bare)));
   float sz=mix(.72,1.22,h1_(tp*3.9))*mix(.82,1.28,field)*mix(1.,.72,shade);
   if(wetL<.26){ K=3.; have=step(ch,.75*smoothstep(-.5,-.32,wetL)*smoothstep(.26,.12,wetL)*smoothstep(.3,.5,vn_(tp*.21+3.))); dry=.3+.5*ch; sz=mix(.7,1.12,k1); if(have<.5&&wetL>.05){ K=2.; have=step(k1,.7); dry=.15; } }
-  float dirt=smoothstep(.1,.5,mp.b+(k1-.5)*.26); have*=step(mp.g,.02)*(1.-step(.92,dirt))*step(abs(tp.x),147.)*step(abs(tp.y),160.); sz*=mix(1.,.55,dirt);`;
+  float dirt=smoothstep(.1,.5,mp.b+(k1-.5)*.26); have*=step(mp.g,.02)*(1.-step(.92,dirt))*step(abs(tp.x),238.)*step(abs(tp.y),238.); sz*=mix(1.,.55,dirt);`;
 const DECL = `uniform sampler2D uMap; uniform vec4 uPond; ${MIXH}`;
 /** Blades of every tuft in a tile, in an order where the first few of each stand in for all of them. */
 function tufts(k: number) { const r = new Rng(4177), out: { x: number; z: number }[] = [], c = TILE / k; for (let i = 0; i < k * k; i++) out.push({ x: (i % k + 0.5 + r.range(-0.46, 0.46)) * c, z: (Math.floor(i / k) + 0.5 + r.range(-0.46, 0.46)) * c }); return r.shuffle(out); }
@@ -66,7 +66,7 @@ export class Grass {
     const swap = `float at_=${F(r1 - 2.4)}+ch*1.5;`;
     const blade = (lod: number) => `${SPOT} ${TUFT} ${swap} vec4 r_=rn; r_.x=fract(r_.x+ch*3.7); r_.zw=fract(r_.zw+vec2(k1*5.3,ch*2.9)); float t=position.y,ex=position.x; ${SHAPE}
       float thin=smoothstep(${F(Math.min(r0 * 0.45, r0 - 2.4))},${F(r0 - 1.4)},d), part=mix(1.,${F(p.b[1] / p.b[0])},thin); L*=have*(1.-smoothstep(part*.8,part*1.001,tu.w))*(1.-smoothstep(at_,at_+.8,d)); hw=max(hw*${F(p.thick)}*mix(1.,1.3,thin),d*${p.px.toFixed(5)}*(stem>0.?.7:1.));
-      vec2 bp=tp+root; float gh=texture2D(uHeight,(bp+150.)/300.).r;
+      vec2 bp=tp+root; float gh=texture2D(uHeight,(bp+240.)/480.).r;
       // Wind: a gust leans the blade over, then it swings about that lean at its own speed. Long blades give more and swing slower.
       float g=gust_(bp), flex=(K==0.?1.:K==1.?1.15:K==2.?.4:.62)*(.55+L*1.3), om=mix(4.5,8.,r5)/sqrt(max(L*3.,.3)); vec2 lean=dir*th*.8+(WD*(g*.6+sin(uTime*om+r_.x*6.283-dot(bp,WD)*1.3)*(.04+.17*g))+vec2(-WD.y,WD.x)*sin(uTime*om*.73+r_.z*19.)*(.03+.1*g))*flex;
       // Feet and claws press it down, away from them.
@@ -94,7 +94,7 @@ export class Grass {
     const P = this.push.value, key = `${c.x.toFixed(2)},${c.y.toFixed(1)},${c.z.toFixed(2)},${c.turn},${U.uCut.value}`; if (feet) P[0].set(feet.x, feet.y, feet.z, 1); else P[0].w = 0; if (rake) P[1].set(rake.x, rake.y, rake.z, 1); else P[1].w = 0;
     if (key === this.seen) return; this.seen = key; for (const s of this.sets) s.n = 0; const cut = Math.min(MOST, U.uCut.value), [r0, r1, r2, R] = this.plan.r.map((q) => q / cut), cx = Math.floor(c.x / TILE), cz = Math.floor(c.z / TILE), N = Math.ceil(R / TILE), [L0, L1, C0, C1] = this.sets; this.tiles = 0;
     for (let ring = 0; ring <= N; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : Math.max(1, ring * 2)) {
-      const ix = cx + i, iz = cz + j, x = (ix + 0.5) * TILE, z = (iz + 0.5) * TILE, d = Math.hypot(x - c.x, z - c.z); if (d > R + 1 || Math.abs(x) > 148 || Math.abs(z) > 161) continue; const key = (ix + 200) * 1000 + iz + 200; let y = this.ys.get(key); if (y === undefined) { y = groundY(x, z); this.ys.set(key, y); } if (y < POND.y - 0.7 || !c.sees(x, y + 0.3, z, 1.8)) continue;
+      const ix = cx + i, iz = cz + j, x = (ix + 0.5) * TILE, z = (iz + 0.5) * TILE, d = Math.hypot(x - c.x, z - c.z); if (d > R + 1 || Math.abs(x) > 238 || Math.abs(z) > 238) continue; const key = (ix + 200) * 1000 + iz + 200; let y = this.ys.get(key); if (y === undefined) { y = groundY(x, z); this.ys.set(key, y); } if (y < POND.y - 0.7 || !c.sees(x, y + 0.3, z, 1.8)) continue;
       const h = Math.hypot(d, c.y - y), near = Math.max(0, h - 1.7), rot = ((ix * 7 + iz * 13) % 4 + 4) % 4, put = (s: typeof L0) => { if (s.n < s.max) s.at.setXYZ(s.n++, x, z, rot + 0.5); }; this.tiles++; if (near < r1) put(near < r0 ? L0 : L1); if (h + 1.7 > r1 - 3.5) put(h - 1.7 < r2 ? C0 : C1);
     }
     for (const s of this.sets) { (s.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.at.clearUpdateRanges(); s.at.addUpdateRange(0, s.n * 3); s.at.needsUpdate = true; } }
