@@ -1,0 +1,16 @@
+/** Player movement. The host and each client run this same code, so prediction matches. */
+import { PLAYER, SURVIVAL, UPGRADES } from '../data/balance';
+import type { World, Body } from './world';
+export interface Input { s: number; mx: number; mz: number; yaw: number; pitch: number; sprint: boolean; crouch: boolean; dt: number }
+export interface Mover extends Body { yaw: number; pitch: number; stance: 0 | 1; stam: number; food: number; tired: boolean; speed: number; staminaLevel: number }
+export function stepMover(w: World, p: Mover, i: Input) {
+  p.yaw = i.yaw; p.pitch = i.pitch; const len = Math.hypot(i.mx, i.mz), k = len > 1 ? 1 / len : 1; const mx = i.mx * k, mz = i.mz * k, moving = len > 0.08;
+  p.stance = i.crouch ? 1 : 0; if (p.stam <= 0) p.tired = true; if (p.stam > 0.22) p.tired = false;
+  const run = i.sprint && moving && !i.crouch && !p.tired && mz < 0.3;
+  const max = (1 + UPGRADES.stamina.per * p.staminaLevel) * (p.food < SURVIVAL.lowHunger ? SURVIVAL.hungryStamina : 1);
+  p.stam = run ? Math.max(0, p.stam - PLAYER.staminaDrain * i.dt / (1 + UPGRADES.stamina.per * p.staminaLevel)) : Math.min(max, p.stam + PLAYER.staminaRegen * i.dt * (moving ? 0.7 : 1.3));
+  if (p.stam > max) p.stam = Math.max(max, p.stam - i.dt * 0.2);
+  const v = run ? PLAYER.sprint : i.crouch ? PLAYER.crouch : PLAYER.walk, s = Math.sin(i.yaw), c = Math.cos(i.yaw);
+  const ox = p.x, oz = p.z; w.move(p, (mx * c + mz * s) * v * i.dt, (-mx * s + mz * c) * v * i.dt, i.dt, PLAYER.radius, i.crouch ? PLAYER.crouchHeight : PLAYER.height);
+  p.speed = i.dt > 0 ? Math.hypot(p.x - ox, p.z - oz) / i.dt : 0; return run;
+}

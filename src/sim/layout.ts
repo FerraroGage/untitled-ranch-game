@@ -1,0 +1,232 @@
+/** The ranch itself. Fixed every run, so players can learn it. No rendering here. */
+import { Rng, clamp, fbm, noise2, smooth } from '../core/rng';
+
+export type Level = 0 | 1;
+export interface Box { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; lvl: Level; mat: string; ref?: number; b?: number; see?: boolean }
+export type Side = 'n' | 's' | 'e' | 'w';
+export interface Opening { id: number; b: number; kind: 'door' | 'barn' | 'window'; x: number; z: number; y: number; w: number; h: number; axis: 'x' | 'z'; inner: boolean; out: [number, number] }
+export interface Prop { m: string; x: number; y: number; z: number; ry: number; s: number; lvl: Level; b: number; solid?: [number, number, number] }
+export interface Container { id: number; kind: string; name: string; x: number; y: number; z: number; lvl: Level; b: number; danger: number }
+export interface Hide { id: number; name: string; x: number; y: number; z: number; ex: number; ez: number; lvl: Level; b: number }
+export interface Pile { id: number; mat: 'scrap' | 'wood' | 'metal' | 'fuel'; x: number; y: number; z: number; lvl: Level; amount: number }
+export interface Hatch { id: number; name: string; ax: number; az: number; bx: number; bz: number }
+export interface Generator { id: number; name: string; x: number; y: number; z: number; b: number }
+export interface Lamp { x: number; y: number; z: number; b: number; gen: number; kind: 'bulb' | 'flood' }
+export interface NoteSpot { x: number; y: number; z: number; lvl: Level; b: number }
+export interface Tree { x: number; z: number; y: number; s: number; r: number; k: number }
+interface OpenSpec { side: Side; at: number; w: number; kind: 'door' | 'barn' | 'window' }
+interface Part { axis: 'x' | 'z'; at: number; from: number; to: number; door?: number }
+export interface Building { i: number; id: string; name: string; x: number; z: number; w: number; d: number; h: number; style: 'house' | 'barn' | 'bunk' | 'shed' | 'hut'; danger: number; open: OpenSpec[]; parts: Part[]; y: number; surface: 'wood' | 'dirt' | 'concrete' }
+
+export const HALF = 150, FENCE = 147, TUNNEL_Y = -9, TUNNEL_H = 2.6;
+export const GATE = { x: 0, z: 147, w: 6 };
+export const DROPBOX = { x: 4.6, z: 142.5 };
+export const START = { x: 0, z: 139 };
+
+const B = (i: number, id: string, name: string, x: number, z: number, w: number, d: number, h: number, style: Building['style'], danger: number, surface: Building['surface'], open: OpenSpec[], parts: Part[] = []): Building =>
+  ({ i, id, name, x, z, w, d, h, style, danger, open, parts, y: 0, surface });
+const o = (side: Side, at: number, kind: OpenSpec['kind'], w = kind === 'barn' ? 3 : kind === 'door' ? 1.1 : 1.2): OpenSpec => ({ side, at, w, kind });
+
+export const BUILDINGS: Building[] = [
+  B(0, 'house', 'Farmhouse', -30, 42, 13, 10, 2.8, 'house', 0.15, 'wood',
+    [o('s', -1.5, 'door'), o('s', -4.5, 'window'), o('s', 3.5, 'window'), o('n', 4, 'door'), o('n', -3, 'window'), o('w', 2, 'window'), o('w', -2.7, 'window'), o('e', 0, 'window')],
+    [{ axis: 'x', at: -0.6, from: -6.5, to: 1, door: -1.8 }, { axis: 'z', at: 1, from: -5, to: 5, door: 2.6 }]),
+  B(1, 'barn', 'Barn', 46, 8, 18, 12, 4.6, 'barn', 0.35, 'dirt',
+    [o('w', 0, 'barn'), o('e', 0, 'barn'), o('s', 5, 'door'), o('n', -5, 'window'), o('n', 4, 'window'), o('s', -4, 'window')],
+    [{ axis: 'x', at: -2.4, from: -8, to: -3 }, { axis: 'x', at: -2.4, from: 3, to: 8 }]),
+  B(2, 'bunk', 'Bunkhouse', -76, -18, 15, 7, 2.7, 'bunk', 0.35, 'wood',
+    [o('e', 0, 'door'), o('s', -3, 'window'), o('s', 3, 'window'), o('n', -4, 'window'), o('n', 2, 'window'), o('w', 1, 'door')],
+    [{ axis: 'z', at: 2.2, from: -3.5, to: 3.5, door: 0 }]),
+  B(3, 'shed', 'Machine shed', 74, -66, 14, 10, 3.6, 'shed', 0.6, 'concrete',
+    [o('s', -3, 'barn'), o('w', -2, 'door'), o('e', 1, 'window'), o('n', 3, 'window')],
+    [{ axis: 'z', at: 2.8, from: -5, to: 5, door: 2.2 }]),
+  B(4, 'pump', 'Pump house', 17, -74, 5, 4.4, 2.5, 'hut', 0.65, 'concrete', [o('s', 0, 'door'), o('w', 0, 'window')]),
+];
+export const TOWER = { x: 24, z: -80 }, WELL = { x: -44, z: -98 };
+
+export interface Rect { x: number; z: number; w: number; d: number; name?: string }
+export const TUNNELS: Rect[] = [
+  { x: 46, z: 8, w: 8, d: 7, name: 'Barn cellar' }, { x: 46, z: -14, w: 3, d: 40 }, { x: 46, z: -40, w: 15, d: 13, name: 'The nest' },
+  { x: 62, z: -40, w: 22, d: 3 }, { x: 74, z: -52, w: 3, d: 26 }, { x: 74, z: -66, w: 7, d: 7, name: 'Shed cellar' },
+  { x: 20, z: -40, w: 42, d: 3 }, { x: -2, z: -40, w: 9, d: 9, name: 'Store room' }, { x: -24, z: -40, w: 40, d: 3 },
+  { x: -44, z: -68, w: 3, d: 60 }, { x: -44, z: -98, w: 6, d: 6, name: 'Well bottom' }, { x: -2, z: -56, w: 2.6, d: 26 }, { x: -2, z: -70, w: 8, d: 6, name: 'Pay office' },
+];
+export const inTunnel = (x: number, z: number, m = 0) => TUNNELS.some((r) => Math.abs(x - r.x) < r.w / 2 - m && Math.abs(z - r.z) < r.d / 2 - m);
+
+/** The tunnels as actually dug: one-meter cells, shared by collision, paths and the visible rock. */
+export const dug = (x: number, z: number) => inTunnel(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
+
+/** The dirt road: a list of points from the gate up through the yard. */
+export const ROAD: [number, number][] = [[0, 160], [0, 120], [-3, 95], [-8, 72], [-6, 52], [4, 30], [16, 14], [32, 8]];
+export const TRACKS: [number, number][][] = [[[4, 30], [-14, 8], [-44, -10], [-66, -18]], [[16, 14], [24, -20], [40, -48], [64, -58]], [[24, -20], [20, -48], [18, -68]], [[-66, -22], [-62, -60], [-46, -92]]];
+function segDist(x: number, z: number, line: [number, number][]) {
+  let best = 1e9;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i], [bx, bz] = line[i + 1], dx = bx - ax, dz = bz - az;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+export const roadDist = (x: number, z: number) => Math.min(segDist(x, z, ROAD), ...TRACKS.map((t) => segDist(x, z, t) + 0.8));
+
+const rawHeight = (x: number, z: number) => {
+  const far = Math.max(Math.abs(x), Math.abs(z));
+  return (fbm(x / 70 + 9, z / 70 + 4, 11, 4) - 0.5) * 9 + (noise2(x / 9, z / 9, 5) - 0.5) * 0.35 + smooth(140, 260, far) * 16;
+};
+const PADS = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, w: b.w / 2 + 2, d: b.d / 2 + 2, y: rawHeight(b.x, b.z) * 0.6 })),
+  { x: WELL.x, z: WELL.z, w: 3, d: 3, y: rawHeight(WELL.x, WELL.z) }, { x: TOWER.x, z: TOWER.z, w: 4, d: 4, y: rawHeight(TOWER.x, TOWER.z) }, { x: GATE.x, z: GATE.z - 4, w: 8, d: 8, y: rawHeight(0, 143) }];
+export function groundY(x: number, z: number): number {
+  let y = rawHeight(x, z);
+  for (const p of PADS) {
+    const d = Math.hypot(Math.max(0, Math.abs(x - p.x) - p.w), Math.max(0, Math.abs(z - p.z) - p.d));
+    if (d < 9) y = p.y + (y - p.y) * smooth(0, 9, d);
+  }
+  const r = roadDist(x, z);
+  return y - 0.12 * (1 - smooth(1.2, 3, r));
+}
+for (const b of BUILDINGS) b.y = groundY(b.x, b.z) + 0.16;
+export const buildingAt = (x: number, z: number, m = 0) => BUILDINGS.find((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
+
+export const boxes: Box[] = [], openings: Opening[] = [], props: Prop[] = [], containers: Container[] = [], hides: Hide[] = [], piles: Pile[] = [], generators: Generator[] = [], lamps: Lamp[] = [], noteSpots: NoteSpot[] = [], trees: Tree[] = [];
+export const hatches: Hatch[] = [
+  { id: 0, name: 'Barn hatch', ax: 50, az: 11.6, bx: 48, bz: 10 },
+  { id: 1, name: 'Shed hatch', ax: 79, az: -69, bx: 76, bz: -68 },
+  { id: 2, name: 'Old well', ax: -44, az: -96.2, bx: -44, bz: -99.5 },
+];
+
+const T = 0.2; // wall thickness
+function wallRun(b: Building, axis: 'x' | 'z', cx: number, cz: number, from: number, to: number, ops: { at: number; w: number; kind: Opening['kind'] }[], inner: boolean, out: [number, number]) {
+  const y0 = b.y - 0.5, top = b.y + b.h, mat = inner ? 'inner' : b.style;
+  const put = (a: number, c: number, lo: number, hi: number) => {
+    if (c - a < 0.02) return;
+    boxes.push(axis === 'x' ? { x0: cx + a, x1: cx + c, z0: cz - T / 2, z1: cz + T / 2, y0: lo, y1: hi, lvl: 0, mat, b: b.i } : { x0: cx - T / 2, x1: cx + T / 2, z0: cz + a, z1: cz + c, y0: lo, y1: hi, lvl: 0, mat, b: b.i });
+  };
+  let cur = from;
+  for (const p of [...ops].sort((m, n) => m.at - n.at)) {
+    const h = p.kind === 'barn' ? 3 : p.kind === 'door' ? 2.08 : 1.15, sill = p.kind === 'window' ? 0.95 : 0;
+    put(cur, p.at - p.w / 2, y0, top); put(p.at - p.w / 2, p.at + p.w / 2, b.y + sill + h, top);
+    put(p.at - p.w / 2, p.at + p.w / 2, y0, b.y + sill - (sill ? 0 : 0.02));
+    openings.push({ id: openings.length, b: b.i, kind: p.kind, x: axis === 'x' ? cx + p.at : cx, z: axis === 'x' ? cz : cz + p.at, y: b.y + sill, w: p.w, h, axis, inner, out });
+    cur = p.at + p.w / 2;
+  }
+  put(cur, to, y0, top);
+}
+for (const b of BUILDINGS) {
+  const hw = b.w / 2, hd = b.d / 2, by = (s: Side) => b.open.filter((q) => q.side === s);
+  wallRun(b, 'x', b.x, b.z - hd, -hw, hw, by('n'), false, [0, -1]); wallRun(b, 'x', b.x, b.z + hd, -hw, hw, by('s'), false, [0, 1]);
+  wallRun(b, 'z', b.x - hw, b.z, -hd, hd, by('w'), false, [-1, 0]); wallRun(b, 'z', b.x + hw, b.z, -hd, hd, by('e'), false, [1, 0]);
+  for (const p of b.parts) {
+    const ops = p.door === undefined ? [] : [{ at: p.door, w: 1.05, kind: 'door' as const }];
+    if (p.axis === 'x') wallRun(b, 'x', b.x, b.z + p.at, p.from, p.to, ops, true, [0, 1]); else wallRun(b, 'z', b.x + p.at, b.z, p.from, p.to, ops, true, [1, 0]);
+  }
+  boxes.push({ x0: b.x - hw, x1: b.x + hw, z0: b.z - hd, z1: b.z + hd, y0: b.y - 1, y1: b.y, lvl: 0, mat: 'floor', b: b.i });
+  boxes.push({ x0: b.x - hw - 0.4, x1: b.x + hw + 0.4, z0: b.z - hd - 0.4, z1: b.z + hd + 0.4, y0: b.y + b.h, y1: b.y + b.h + 0.2, lvl: 0, mat: 'ceiling', b: b.i });
+}
+
+/** Footprint in meters (width, depth, height) of each scanned model, used for collision. */
+export const MODEL_SIZE: Record<string, [number, number, number]> = {
+  Barrel_01: [0.56, 0.56, 0.88], Barrel_02: [0.49, 0.48, 0.88], barrel_03: [0.63, 0.64, 0.93], barrel_stove: [0.6, 0.6, 0.86], wooden_crate_01: [0.83, 0.41, 0.35], wooden_crate_02: [1.17, 0.53, 0.46], cardboard_box_01: [0.39, 0.52, 0.34],
+  wooden_table_02: [1.13, 0.71, 0.8], round_wooden_table_01: [1.4, 1.4, 1.01], WoodenTable_01: [1.8, 0.66, 0.55], sofa_02: [1.81, 0.82, 0.71], ArmChair_01: [0.85, 0.77, 1.07], Rockingchair_01: [0.71, 0.83, 0.99], vintage_cabinet_01: [2.02, 0.67, 2.24], drawer_cabinet: [1.14, 0.49, 1.88],
+  painted_wooden_stool: [0.38, 0.41, 0.58], steel_frame_shelves_01: [1.1, 0.5, 2.14], Shelf_01: [1, 0.26, 2.08], GothicBed_01: [1.49, 2.04, 1.53], portable_generator: [0.82, 0.56, 0.58], power_box_01: [0.38, 0.42, 0.5], old_drill_press: [0.53, 0.61, 1.05], metal_tool_chest: [0.69, 0.41, 0.65],
+  covered_car: [1.79, 4.38, 1.41], electric_stove: [0.5, 0.65, 0.86], small_lpg_tank: [0.41, 0.41, 0.64], wooden_bucket_01: [0.37, 0.34, 0.55], Television_01: [0.6, 0.47, 0.46], bench_vice_01: [0.2, 0.4, 0.27],
+};
+const NAMES: Record<string, string> = { vintage_cabinet_01: 'Cabinet', drawer_cabinet: 'Drawers', steel_frame_shelves_01: 'Shelves', Shelf_01: 'Shelf', metal_tool_chest: 'Tool chest', wooden_crate_01: 'Crate', wooden_crate_02: 'Crate', cardboard_box_01: 'Box', Barrel_01: 'Barrel', Barrel_02: 'Barrel', barrel_03: 'Barrel', electric_stove: 'Stove', covered_car: 'Covered car' };
+let ctxB = -1, ctxX = 0, ctxZ = 0, ctxY: number | null = null, ctxL: Level = 0, ctxD = 0;
+const at = (b: number) => { const q = BUILDINGS[b]; ctxB = b; ctxX = q.x; ctxZ = q.z; ctxY = q.y; ctxL = 0; ctxD = q.danger; };
+const below = (danger: number) => { ctxB = -2; ctxX = 0; ctxZ = 0; ctxY = TUNNEL_Y; ctxL = 1; ctxD = danger; };
+const outside = (danger: number) => { ctxB = -1; ctxX = 0; ctxZ = 0; ctxY = null; ctxL = 0; ctxD = danger; };
+function put(m: string, x: number, z: number, turn = 0, opt: { loot?: boolean; dy?: number; solid?: boolean; s?: number } = {}): Prop {
+  const s = opt.s ?? 1, size = MODEL_SIZE[m], X = ctxX + x, Z = ctxZ + z, y = (ctxY ?? groundY(X, Z)) + (opt.dy ?? 0);
+  const p: Prop = { m, x: X, y, z: Z, ry: turn * Math.PI / 2, s, lvl: ctxL, b: ctxB };
+  props.push(p);
+  if (size && opt.solid !== false && !opt.dy) {
+    const flip = Math.round(turn) % 2 !== 0, w = (flip ? size[1] : size[0]) * s / 2, d = (flip ? size[0] : size[1]) * s / 2;
+    p.solid = [w * 2, d * 2, size[2] * s];
+    boxes.push({ x0: X - w, x1: X + w, z0: Z - d, z1: Z + d, y0: y, y1: y + size[2] * s, lvl: ctxL, mat: 'prop', b: ctxB, see: size[2] < 1.2 });
+  }
+  if (opt.loot) containers.push({ id: containers.length, kind: m, name: NAMES[m] ?? 'Box', x: X, y: y + Math.min(1.2, (size?.[2] ?? 0.5) * 0.7), z: Z, lvl: ctxL, b: ctxB, danger: ctxD });
+  return p;
+}
+const hide = (name: string, x: number, z: number, ex: number, ez: number) => hides.push({ id: hides.length, name, x: ctxX + x, z: ctxZ + z, y: ctxY ?? 0, ex: ctxX + ex, ez: ctxZ + ez, lvl: ctxL, b: ctxB });
+const pile = (mat: Pile['mat'], x: number, z: number, amount: number) => piles.push({ id: piles.length, mat, x: ctxX + x, z: ctxZ + z, y: ctxY ?? groundY(ctxX + x, ctxZ + z), lvl: ctxL, amount });
+const gen = (name: string, x: number, z: number) => { put('portable_generator', x, z); generators.push({ id: generators.length, name, x: ctxX + x, y: ctxY ?? groundY(ctxX + x, ctxZ + z), z: ctxZ + z, b: ctxB }); };
+const lamp = (x: number, z: number, h: number, g: number, kind: Lamp['kind'] = 'bulb') => lamps.push({ x: ctxX + x, z: ctxZ + z, y: (ctxY ?? groundY(ctxX + x, ctxZ + z)) + h, b: ctxB, gen: g, kind });
+const note = (x: number, z: number, h: number) => noteSpots.push({ x: ctxX + x, z: ctxZ + z, y: (ctxY ?? groundY(ctxX + x, ctxZ + z)) + h, lvl: ctxL, b: ctxB });
+
+// Farmhouse. South-west room: parlor. North-west: bedroom. East: kitchen.
+at(0);
+put('sofa_02', -4.6, 4.3, 2); put('ArmChair_01', -5.8, 1.4, 1); put('WoodenTable_01', -4.4, 2.3); put('Television_01', -4.4, 2.3, 0, { dy: 0.55 }); put('Shelf_01', -4.9, -0.32, 0, { loot: true }); put('Rockingchair_01', 0.1, 3.9, 2);
+put('GothicBed_01', -5.4, -3.8, 0); put('drawer_cabinet', -2.6, -4.55, 0, { loot: true }); put('vintage_cabinet_01', -0.35, -4.4, 0, { loot: true }); put('cardboard_box_01', -6, -1.2, 0, { loot: true });
+put('round_wooden_table_01', 3.9, 0.7); put('painted_wooden_stool', 3.1, 1.9); put('painted_wooden_stool', 5, -0.4); put('electric_stove', 6.1, 3.2, 3, { loot: true }); put('steel_frame_shelves_01', 6.1, -2.7, 1, { loot: true }); put('wooden_crate_01', 1.7, -4.4, 0, { loot: true }); put('barrel_stove', 1.75, 4.2); put('vintage_oil_lamp', 3.9, 0.7, 0, { dy: 1.01, solid: false });
+hide('Under the bed', -5.4, -3.8, -4.2, -2.6); hide('Inside the cabinet', -0.35, -4.4, -0.35, -3.5);
+lamp(-3, 2, 2.6, 0); lamp(3.8, 0.6, 2.6, 0); lamp(-3, -2.8, 2.6, 0); note(3.7, 1, 1.03); note(-4.7, 2.4, 0.57);
+gen('House generator', 8.2, -3.4); pile('scrap', 8.4, 1.6, 22); pile('wood', -8.2, 2, 26); pile('fuel', 8.3, -1.9, 2);
+// Barn.
+at(1);
+put('covered_car', 0.4, 3.6, 1, { loot: true }); put('wooden_crate_02', -7.8, 4.9, 0, { loot: true }); put('Barrel_01', -6.4, 5.3); put('Barrel_02', -5.8, 4.9, 0, { loot: true }); put('barrel_03', 7.9, -4.9); put('metal_tool_chest', 8.2, -3.4, 1, { loot: true }); put('steel_frame_shelves_01', 5.4, -5.5, 0, { loot: true });
+put('wooden_crate_01', -4.4, -5.3, 0, { loot: true }); put('wooden_crate_02', -7.6, -5.2, 0, { loot: true }); put('wooden_bucket_01', -3.6, -4.9); put('small_lpg_tank', 7.9, 5.3); put('wooden_axe', -3.4, 5.72, 0, { dy: 0.05, solid: false });
+hide('In the hay', -6, -4, -4.4, -3.6); lamp(0, 0, 4.1, 1); lamp(-6, 0, 4.1, 1); lamp(9.7, 0, 3.8, 1, 'flood'); note(5.4, -5.3, 1.0);
+gen('Barn generator', 7.4, -7.2); pile('wood', -6, 7.6, 34); pile('metal', 10.6, 4, 12); pile('fuel', 8.6, -7.2, 2); pile('scrap', -10.6, -4, 24);
+// Bunkhouse.
+at(2);
+put('GothicBed_01', -6.5, -2.2); put('GothicBed_01', -3.8, -2.2); put('GothicBed_01', -1, -2.2); put('drawer_cabinet', -4.6, 3.1, 2, { loot: true }); put('cardboard_box_01', -1.2, 3, 0, { loot: true }); put('barrel_stove', 0.9, 2.6); put('wooden_table_02', 4.6, -0.2); put('painted_wooden_stool', 4.4, 0.8); put('Shelf_01', 6.3, -3.2, 0, { loot: true }); put('wooden_crate_01', 3.4, 3.1, 0, { loot: true }); put('vintage_cabinet_01', 5.8, 3, 2, { loot: true });
+hide('Under a bunk', -3.8, -2.2, -2.4, -0.4); hide('Inside the cabinet', 5.8, 3, 5.8, 2); lamp(-3, 0, 2.5, 2); lamp(4.6, 0, 2.5, 2); note(4.6, -0.1, 0.82); note(-4.6, 3, 1.9);
+gen('Bunkhouse generator', -1, 5.4); pile('scrap', 6, -5.4, 20); pile('wood', 8.6, -3, 22); pile('fuel', 0.4, 5.4, 1);
+// Machine shed.
+at(3);
+put('old_drill_press', -6.2, -4.2); put('metal_tool_chest', -4.8, -4.6, 0, { loot: true }); put('steel_frame_shelves_01', -2.8, -4.6, 0, { loot: true }); put('WoodenTable_01', 0.4, -4.5); put('bench_vice_01', 0.9, -4.4, 0, { dy: 0.55 }); put('Barrel_01', -6.4, 4.2); put('barrel_03', -5.6, 4.4, 0, { loot: true }); put('wooden_crate_02', 5.4, -4.5, 0, { loot: true }); put('drawer_cabinet', 6.5, 1.8, 3, { loot: true }); put('small_lpg_tank', 1.9, 4.4); put('Drill_01', 0.1, -4.4, 0, { dy: 0.55, solid: false });
+hide('Behind the shelves', 6.2, -2.6, 5, -1.6); lamp(-2, 0, 3.2, 3); lamp(4.8, 0, 3.2, 3); lamp(-3, 5.4, 3.2, 3, 'flood'); note(0.2, -4.3, 0.57);
+gen('Shed generator', 8.6, 3); pile('metal', -9, 2, 20); pile('metal', -8.8, -1, 14); pile('scrap', 3, 7, 26); pile('fuel', 8.6, 1.6, 3);
+// Pump house, water tower, well.
+at(4);
+put('steel_frame_shelves_01', 1.6, -1.8, 0, { loot: true }); put('power_box_01', -2, -1.8); put('metal_tool_chest', -1.9, 1.7, 0, { loot: true }); lamp(0, 0, 2.3, 3); note(1.6, -1.7, 1.0);
+outside(0.6);
+for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const x = TOWER.x + dx, z = TOWER.z + dz; boxes.push({ x0: x - 0.14, x1: x + 0.14, z0: z - 0.14, z1: z + 0.14, y0: groundY(x, z) - 1, y1: groundY(x, z) + 9, lvl: 0, mat: 'tower' }); }
+put('wooden_crate_01', TOWER.x + 0.6, TOWER.z - 0.4, 0, { loot: true }); pile('metal', TOWER.x + 4, TOWER.z + 1, 12); pile('wood', -52, -90, 24);
+{ const y = groundY(WELL.x, WELL.z); boxes.push({ x0: WELL.x - 1, x1: WELL.x + 1, z0: WELL.z - 1, z1: WELL.z + 1, y0: y - 1, y1: y + 0.85, lvl: 0, mat: 'well', see: true }); }
+put('wooden_bucket_01', WELL.x + 1.5, WELL.z + 0.6); note(WELL.x + 1.02, WELL.z - 0.4, 0.88);
+outside(0.05);
+boxes.push({ x0: DROPBOX.x - 0.45, x1: DROPBOX.x + 0.45, z0: DROPBOX.z - 0.35, z1: DROPBOX.z + 0.35, y0: groundY(DROPBOX.x, DROPBOX.z), y1: groundY(DROPBOX.x, DROPBOX.z) + 1.15, lvl: 0, mat: 'dropbox', see: true });
+note(-3.9, 143, 1.25); pile('wood', -9, 120, 14); pile('scrap', 10, 112, 14);
+/** Unfinished camps left by people who came before. */
+export const CAMPS = [{ x: -96, z: 66 }, { x: 98, z: 62 }, { x: 104, z: -14 }];
+outside(0.3);
+for (const c of CAMPS) { put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); }
+// Tunnels.
+below(0.85);
+for (const [m, x, z] of [['wooden_crate_02', 43.2, 5.5], ['Barrel_02', 49, 5.4], ['wooden_crate_01', 40, -35], ['metal_tool_chest', 52.4, -45.4], ['wooden_crate_02', 40.4, -45.4], ['metal_tool_chest', 71.6, -68.8], ['wooden_crate_01', 1.4, -43.6], ['steel_frame_shelves_01', -3.4, -44.1], ['Barrel_01', -5.6, -36.4]] as const) put(m, x, z, 0, { loot: true });
+ctxD = 1;
+put('wooden_table_02', -2, -71.6); put('drawer_cabinet', -4.8, -72.6, 0, { loot: true }); put('metal_tool_chest', 1, -72.6, 0, { loot: true }); put('steel_frame_shelves_01', 1.6, -68.6, 1, { loot: true }); put('wooden_crate_01', -45.8, -100, 1, { loot: true });
+note(-2.2, -71.5, 0.82); note(43.4, 5.6, 0.48); note(51.9, -45.3, 0.67); note(-3.4, -43.9, 1.0); pile('metal', 74.8, -63.6, 16);
+hide('Behind the shelves', -4.9, -43.4, -3.8, -42);
+
+// Fence around the ranch, with the gate gap to the south.
+const F = FENCE;
+for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F], [-F, F, -GATE.w / 2, F], [GATE.w / 2, F, F, F]] as const)
+  boxes.push({ x0: Math.min(x0, x1) - 0.1, x1: Math.max(x0, x1) + 0.1, z0: Math.min(z0, z1) - 0.1, z1: Math.max(z0, z1) + 0.1, y0: -30, y1: 40, lvl: 0, mat: 'fence', see: true });
+
+// Trees: thick at the edges, scattered inside, never on roads or by buildings.
+{
+  const r = new Rng(77123), cell = new Map<string, Tree[]>();
+  for (let i = 0; i < 9000; i++) {
+    const x = r.range(-215, 215), z = r.range(-215, 215), far = Math.max(Math.abs(x), Math.abs(z));
+    const grove = fbm(x / 38, z / 38, 40, 3);
+    const p = far > 152 ? 0.42 : smooth(92, 146, far) * 0.5 + (grove > 0.56 ? 0.28 : 0.012);
+    const gap = far > 152 ? 4.2 : 3.4;
+    if (!r.chance(p) || roadDist(x, z) < 5 || (Math.abs(x) < 9 && z > 128 && z < 170) || Math.abs(far - F) < 1.6) continue;
+    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue;
+    const cx = Math.floor(x / 5), cz = Math.floor(z / 5); let ok = true;
+    for (let a = -1; a <= 1 && ok; a++) for (let c = -1; c <= 1 && ok; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) { ok = false; break; }
+    if (!ok) continue;
+    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s: r.range(0.75, 1.3), r: r.range(0, 6.283), k: r.chance(0.07) ? 2 : r.int(0, 1) };
+    trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
+    if (far < F) boxes.push({ x0: x - 0.22 * t.s, x1: x + 0.22 * t.s, z0: z - 0.22 * t.s, z1: z + 0.22 * t.s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
+  }
+}
+// Solid ground around the tunnels: walls along every edge of the dug-out shape.
+{
+  const S = 1, open = dug;
+  const x0 = -50, x1 = 82, z0 = -106, z1 = 16;
+  for (let z = z0; z < z1; z += S) { let s = NaN; for (let x = x0; x <= x1; x += S) { const cx = x + S / 2, cz = z + S / 2, solid = !open(cx, cz) && (open(cx + S, cz) || open(cx - S, cz) || open(cx, cz + S) || open(cx, cz - S) || open(cx + S, cz + S) || open(cx - S, cz - S) || open(cx + S, cz - S) || open(cx - S, cz + S)); if (solid && Number.isNaN(s)) s = x; if (!solid && !Number.isNaN(s)) { boxes.push({ x0: s, x1: x, z0: z, z1: z + S, y0: TUNNEL_Y - 1, y1: TUNNEL_Y + 5, lvl: 1, mat: 'rock' }); s = NaN; } } }
+}

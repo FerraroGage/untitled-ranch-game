@@ -1,0 +1,107 @@
+/** Every number worth tuning lives here. */
+export const TIME = { day: 480, night: 360 };
+
+export const NIGHT_PAY = [100, 200, 350, 550, 800];
+export const NIGHT_PAY_STEP = 250;
+export function nightPay(night: number): number {
+  if (night < 1) return 0;
+  if (night <= NIGHT_PAY.length) return NIGHT_PAY[night - 1];
+  return NIGHT_PAY[NIGHT_PAY.length - 1] + NIGHT_PAY_STEP * (night - NIGHT_PAY.length);
+}
+
+export type LootId = 'copper' | 'tools' | 'radio' | 'watch' | 'rifle' | 'gold';
+/** weight: base odds. danger: how much the odds grow with location danger and night. */
+export const LOOT: Record<LootId, { name: string; slots: number; value: number; weight: number; danger: number }> = {
+  copper: { name: 'Scrap copper', slots: 1, value: 5, weight: 50, danger: -0.25 },
+  tools: { name: 'Tools', slots: 2, value: 25, weight: 30, danger: -0.05 },
+  radio: { name: 'Old radio', slots: 2, value: 40, weight: 12, danger: 0.25 },
+  watch: { name: 'Watch', slots: 1, value: 75, weight: 8, danger: 0.4 },
+  rifle: { name: 'Broken antique rifle', slots: 4, value: 220, weight: 1.6, danger: 1.0 },
+  gold: { name: 'Gold bar', slots: 3, value: 400, weight: 0.4, danger: 1.6 },
+};
+export const BACKPACK_SLOTS = 12;
+
+export type MatId = 'scrap' | 'wood' | 'metal';
+export const MATS: Record<MatId, { name: string; weight: number }> = {
+  scrap: { name: 'Scrap', weight: 1 }, wood: { name: 'Wood', weight: 1.5 }, metal: { name: 'Metal', weight: 2.5 },
+};
+export const POUCH_WEIGHT = 90;
+
+export type GearId = 'flashlight' | 'batteries' | 'medkit' | 'flare' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells';
+export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string }> = {
+  flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther' },
+  batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge' },
+  medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Restores 60 health' },
+  flare: { name: 'Flare', price: 25, gives: 1, max: 9, note: 'Burns for 40 seconds' },
+  pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Drives it off for a while' },
+  pistolAmmo: { name: 'Pistol rounds', price: 40, gives: 6, max: 48, note: '6 rounds' },
+  shotgun: { name: 'Shotgun', price: 700, gives: 1, max: 1, note: 'Drives it off for longer' },
+  shells: { name: 'Shotgun shells', price: 60, gives: 4, max: 32, note: '4 shells' },
+};
+export type Gear = Record<GearId, number>;
+export const NO_GEAR: Gear = { flashlight: 0, batteries: 0, medkit: 0, flare: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0 };
+
+export const TOKEN_PRICE = 100;
+export const UPGRADE_COST = [2, 4, 8, 15, 25];
+export type UpgradeId = 'stamina' | 'quiet' | 'battery' | 'builder' | 'hardy' | 'backpack';
+export const UPGRADES: Record<UpgradeId, { name: string; per: number; note: string }> = {
+  stamina: { name: 'Stamina', per: 0.02, note: '+2% each level' },
+  quiet: { name: 'Quieter steps', per: 0.02, note: '2% each level' },
+  battery: { name: 'Battery life', per: 0.03, note: '3% slower drain each level' },
+  builder: { name: 'Faster building', per: 0.03, note: '3% each level' },
+  hardy: { name: 'Cold and hunger', per: 0.02, note: '2% slower each level' },
+  backpack: { name: 'Bigger backpack', per: 0, note: '+1 slot at levels 1, 3 and 5' },
+};
+export type Upgrades = Record<UpgradeId, number>;
+export const NO_UPGRADES: Upgrades = { stamina: 0, quiet: 0, battery: 0, builder: 0, hardy: 0, backpack: 0 };
+export const backpackSlots = (level: number) => BACKPACK_SLOTS + (level >= 1 ? 1 : 0) + (level >= 3 ? 1 : 0) + (level >= 5 ? 1 : 0);
+
+export const PLAYER = {
+  radius: 0.3, height: 1.78, eye: 1.66, crouchEye: 1.0, crouchHeight: 1.15,
+  walk: 2.5, sprint: 4.7, crouch: 1.25, step: 0.42, reach: 2.6,
+  staminaDrain: 1 / 9, staminaRegen: 1 / 13,
+  health: 100, medkit: 60, reviveWindow: 45, reviveTime: 4, reviveHealth: 35,
+};
+export const SURVIVAL = {
+  coldNight: 1 / 340, coldRain: 1 / 480, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
+  hunger: 1 / 1500, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
+  batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
+};
+/** How far each noise carries, in meters, before walls and upgrades. */
+export const NOISE = { crouch: 2.5, walk: 8, sprint: 19, door: 13, force: 30, hammer: 27, search: 7, cans: 32, trap: 26, pistol: 95, shotgun: 120, generator: 24, radio: 26 };
+
+export type Tier = 0 | 1 | 2;
+export const TIERS = [
+  { name: 'Scrap', mat: 'scrap' as MatId, hp: 90 },
+  { name: 'Wood', mat: 'wood' as MatId, hp: 200 },
+  { name: 'Metal', mat: 'metal' as MatId, hp: 420 },
+];
+export type PieceKind = 'foundation' | 'wall' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'cans' | 'beartrap' | 'floodlight' | 'campfire';
+export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number; time: number; trap?: boolean }> = {
+  foundation: { name: 'Foundation', cost: 4, hp: 1.6, time: 1.1 },
+  wall: { name: 'Wall', cost: 4, hp: 1, time: 1.0 },
+  doorway: { name: 'Doorway', cost: 3, hp: 1, time: 0.9 },
+  door: { name: 'Door', cost: 3, hp: 0.7, time: 0.8 },
+  window: { name: 'Window', cost: 3, hp: 0.75, time: 0.9 },
+  roof: { name: 'Roof', cost: 4, hp: 0.9, time: 1.1 },
+  stairs: { name: 'Stairs', cost: 5, hp: 0.9, time: 1.3 },
+  barricade: { name: 'Barricade', cost: 2, hp: 0.6, time: 0.8 },
+  cans: { name: 'Noise cans', cost: 2, hp: 0.1, time: 0.6, trap: true },
+  beartrap: { name: 'Bear trap', cost: 5, hp: 0.6, time: 0.9, trap: true },
+  floodlight: { name: 'Floodlight', cost: 6, hp: 0.3, time: 1.2, trap: true },
+  campfire: { name: 'Campfire', cost: 4, hp: 0.4, time: 0.9, trap: true },
+};
+/** Traps always use the same material, whatever tier is picked. */
+export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood' };
+export const REPAIR_COST = 1, REPAIR_FRACTION = 0.4, REFUND = 0.5;
+export const GRID = 2, WALL_H = 2.5;
+
+export const RAKE = {
+  stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, flee: 6.4,
+  sight: 21, lightBonus: 1.8, crouchSight: 0.55, darkStill: 0.75,
+  damage: 34, damageN1: 24, windup: 0.75, reach: 1.9, cooldown: 1.7,
+  breakDps: 26, breakPerNight: 5, driveOffPistol: 38, driveOffShotgun: 70, trapHold: 9,
+  minSpawn: 55,
+};
+/** Boldness from 0 (only watches) to 1 (hunts freely). */
+export const boldness = (night: number) => Math.min(1, [0, 0.12, 0.32, 0.5, 0.68, 0.84][night] ?? 0.84 + (night - 5) * 0.05);

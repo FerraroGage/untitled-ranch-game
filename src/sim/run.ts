@@ -1,0 +1,210 @@
+/** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
+import { GEAR, LOOT, NOISE, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
+import { Rng, clamp, hash } from '../core/rng';
+import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, buildingAt, containers, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props } from './layout';
+import { World } from './world';
+import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
+import { addLoot, addMaterial, lootValue, slotsUsed, type Pouch } from './backpack';
+import { fillContainer, type Find } from './loot';
+import { Pot } from './pot';
+import { Rake } from './rake';
+import { type Input, type Mover, stepMover } from './move';
+import { type Phase, strangeEvents, type StrangeEvent, weatherAt } from './sky';
+import { NOTES } from './story';
+
+export interface Player extends Mover {
+  id: number; name: string; color: number; hp: number; warm: number; bat: number; light: boolean; items: LootId[]; pouch: Pouch; gear: Gear; fuel: number; cans: number; state: 'alive' | 'down' | 'dead' | 'left'; downT: number; hide: number; up: Upgrades; held: 0 | 1 | 2; mag: number; shots: number; payout: number; budget: number; ack: number; stepT: number; gone: boolean; goneT: number; sheltered: boolean; reviveBy: number; reloadT: number;
+}
+export interface Joiner { name: string; color: number; gear: Gear; up: Upgrades }
+export interface DoorState { open: boolean; locked: boolean; hp: number; barr: number; barrT: Tier }
+export interface SimEvent { e: string; x?: number; y?: number; z?: number; v?: number; l?: number; p?: number; d?: string | number; to?: number }
+export interface Fire { id: number; x: number; y: number; z: number; lvl: Level; t: number; kind: 'camp' | 'stove' | 'flare' }
+export type Cmd =
+  | { c: 'light'; on: boolean } | { c: 'door'; id: number } | { c: 'force'; id: number } | { c: 'search'; id: number } | { c: 'take'; id: number; i: number } | { c: 'drop'; i: number } | { c: 'pile'; id: number } | { c: 'hatch'; id: number }
+  | { c: 'hide'; id: number } | { c: 'unhide' } | { c: 'gen'; id: number } | { c: 'sell' } | { c: 'leave' } | { c: 'note'; id: number } | { c: 'revive'; id: number } | { c: 'fire'; id: number } | { c: 'med' } | { c: 'eat' } | { c: 'battery' } | { c: 'flare' }
+  | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | 1 | 2 } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number };
+export const stoves = props.map((p, i) => ({ p, i })).filter((q) => q.p.m === 'barrel_stove').map(({ p }, i) => ({ id: i, x: p.x, y: p.y, z: p.z }));
+const doorHp = { door: 130, barn: 220, window: 35 };
+const BATTERY_MAX = 1;
+
+export class Sim {
+  world = new World(); build = new Build(); pot = new Pot(); players = new Map<number, Player>(); rake: Rake;
+  night = 1; phase: Phase = 'day'; phaseT = 0; over = false; time = 0; rev = 1;
+  doors: DoorState[]; filled = new Map<number, Find[]>(); pilesLeft: number[]; genOk: boolean[]; genFuel: number[]; fires: Fire[] = []; drops: { id: number; item: LootId; x: number; y: number; z: number; lvl: Level }[] = []; notes: { id: number; note: string; x: number; y: number; z: number; lvl: Level }[] = []; snares: { id: number; x: number; z: number }[] = [];
+  events: SimEvent[] = []; strange: StrangeEvent[] = []; carcass: { x: number; z: number } | null = null; quiet = 0; fog = 0; rain = 0; private r: Rng; private nextId = 1; private genNoise = 0; private slowT = 0; nightsSurvived = 0;
+  constructor(public seed: number) {
+    this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed)));
+    const r = new Rng(hash('setup', seed));
+    this.doors = openings.map((o) => ({ open: o.kind === 'window' ? false : o.kind === 'barn' ? r.chance(0.35) : r.chance(o.inner ? 0.5 : 0.2), locked: false, hp: doorHp[o.kind], barr: 0, barrT: 0 as Tier }));
+    for (const o of openings) if (o.kind === 'door' && !o.inner && o.b > 0 && r.chance(0.45)) { this.doors[o.id].locked = true; this.doors[o.id].open = false; }
+    openings.forEach((o) => this.syncDoor(o.id));
+    this.pilesLeft = piles.map((p) => Math.round(p.amount * r.range(0.6, 1.25))); this.genOk = generators.map(() => false); r.shuffle([0, 1, 2, 3]).slice(0, r.chance(0.35) ? 2 : 1).forEach((i) => { this.genOk[i] = true; }); this.genFuel = generators.map(() => 0);
+    const spots = r.shuffle(noteSpots.map((_, i) => i)), texts = r.shuffle(NOTES.map((n) => n.id)); for (let i = 0; i < 8; i++) { const s = noteSpots[spots[i]]; this.notes.push({ id: i, note: texts[i], x: s.x, y: s.y, z: s.z, lvl: s.lvl }); }
+  }
+  /** Loot in a container right now. Rolled the first time anyone looks each night, from the seed alone. */
+  contents(id: number): Find[] { let f = this.filled.get(id); if (!f) this.filled.set(id, f = fillContainer(this.seed, id, this.night - 1)); return f; }
+  addPlayer(id: number, j: Joiner): Player {
+    const n = this.players.size, x = START.x + (n % 2 ? 1.2 : -1.2) * Math.ceil(n / 2), z = START.z + (n > 1 ? 1.4 : 0);
+    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { scrap: 0, wood: 0, metal: 0 }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, cans: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mag: 0, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, sheltered: false, reviveBy: 0, reloadT: 0 };
+    this.players.set(id, p); return p;
+  }
+  living() { return [...this.players.values()].filter((p) => p.state === 'alive' && !p.gone); }
+  inRun() { return [...this.players.values()].filter((p) => p.state === 'alive' || p.state === 'down'); }
+  emit(ev: SimEvent) { this.events.push(ev); }
+  sound(e: string, x: number, y: number, z: number, v = 1, l: number = 0) { this.emit({ e, x, y, z, v, l }); }
+  say(to: number, d: string) { this.emit({ e: 'say', d, to }); }
+  noise(x: number, z: number, lvl: Level, r: number, pid: number) { const p = this.players.get(pid); this.rake.hear(this, x, z, lvl, r * (buildingAt(x, z) && lvl === 0 ? 0.72 : 1) * (1 - this.rain * 0.3), p?.id ?? -1); }
+
+  // ---- movement -------------------------------------------------------------------------------------------------
+  input(id: number, i: Input) {
+    const p = this.players.get(id); if (!p || i.s <= p.ack) return; p.ack = i.s; i.dt = clamp(i.dt, 0, 0.1); if (p.budget < i.dt) return; p.budget -= i.dt;
+    if (p.state !== 'alive') { p.yaw = i.yaw; p.pitch = i.pitch; return; }
+    if (p.hide >= 0) { p.yaw = i.yaw; p.pitch = i.pitch; p.speed = 0; p.stam = Math.min(1, p.stam + PLAYER.staminaRegen * i.dt); return; }
+    const ran = stepMover(this.world, p, i); if (p.speed > 0.4) { p.stepT -= i.dt * p.speed; if (p.stepT <= 0) { p.stepT = ran ? 2.1 : 1.5; const base = ran ? NOISE.sprint : p.stance ? NOISE.crouch : NOISE.walk; this.noise(p.x, p.z, p.lvl, base * (1 - UPGRADES.quiet.per * p.up.quiet), id); } }
+    this.checkTraps(p, p.lvl, id);
+  }
+  private checkTraps(b: { x: number; y: number; z: number }, lvl: Level, pid: number) {
+    if (lvl !== 0) return; for (const k of ['cans', 'beartrap'] as const) {
+      const q = this.build.at(k, Math.floor(b.x / 2), Math.floor(b.z / 2), 0); if (!q) continue; const [cx, cz] = cellCenter(q.gx, q.gz);
+      if (k === 'cans') { const across = q.r % 2 === 0 ? Math.abs(b.z - cz) : Math.abs(b.x - cx); if (across < 0.35 && !q.open && !(pid >= 0 && this.players.get(pid)?.stance === 1)) { q.open = true; q.hp = 100; this.sound('cans', cx, q.y + 0.3, cz, 1, 0); this.noise(cx, cz, 0, NOISE.cans, pid); setT(this, q, 4); } }
+      else if (!q.open && Math.hypot(b.x - cx, b.z - cz) < 0.5) { q.open = true; this.rev++; this.sound('trap', cx, q.y + 0.1, cz, 1, 0); this.noise(cx, cz, 0, NOISE.trap, pid); if (pid < 0) this.rake.trap(this); else { const p = this.players.get(pid)!; this.hurt(p, 18, false); this.say(pid, 'You stepped in your own trap'); } }
+    }
+  }
+  // ---- doors, pieces -------------------------------------------------------------------------------------------
+  syncDoor(id: number) {
+    const o = openings[id], d = this.doors[id], solid = o.kind === 'window' ? d.hp > 0 || d.barr > 0 : (!d.open && d.hp > 0) || d.barr > 0; this.rev++;
+    if (!solid) { this.world.setSolid(1000 + id, null); return; }
+    const t = 0.06, w = o.w / 2, b: Box = o.axis === 'x' ? { x0: o.x - w, x1: o.x + w, z0: o.z - t, z1: o.z + t, y0: o.y, y1: o.y + o.h, lvl: 0, mat: 'door' } : { x0: o.x - t, x1: o.x + t, z0: o.z - w, z1: o.z + w, y0: o.y, y1: o.y + o.h, lvl: 0, mat: 'door' }; b.see = o.kind === 'window' || (d.open && d.barr > 0); this.world.setSolid(1000 + id, [b]);
+  }
+  syncPiece(p: Piece | undefined, id: number) { this.rev++; if (!p) { this.world.setSolid(10000 + id, null); return; } const b = pieceBoxes(p); this.world.setSolid(10000 + id, b.length ? b : null, blocksPath(p.k)); }
+  strength(ref: number): number { if (ref >= 10000) return this.build.pieces.get(ref - 10000)?.hp ?? 0; const d = this.doors[ref - 1000]; if (!d) return 0; const o = openings[ref - 1000]; return d.barr + (o.kind === 'window' ? d.hp : d.open ? 0 : d.hp * (d.locked ? 1.3 : 1)); }
+  isOpenable(ref: number) { if (ref >= 10000) return false; const o = openings[ref - 1000], d = this.doors[ref - 1000]; return !!o && o.kind !== 'window' && o.inner && d.barr <= 0; }
+  nudgeOpen(ref: number) { const d = this.doors[ref - 1000], o = openings[ref - 1000]; if (d && !d.open) { d.open = true; this.syncDoor(ref - 1000); this.sound('door_slow', o.x, o.y + 1, o.z, 1, 0); } }
+  damageRef(ref: number, n: number, quiet: boolean) {
+    if (ref >= 10000) { const p = this.build.pieces.get(ref - 10000); if (!p) return; const [x, z] = cellCenter(p.gx, p.gz), before = Math.floor(p.hp / 22); p.hp -= n; if (!quiet && Math.floor(p.hp / 22) !== before) this.sound(p.t === 2 ? 'hit_metal' : 'hit_wood', x, p.y + 1.2, z, 1, 0); if (p.hp <= 0) this.breakPiece(p.id, true); else this.slowT = Math.min(this.slowT, 0.2); return; }
+    const id = ref - 1000, d = this.doors[id], o = openings[id]; if (!d) return; const before = Math.floor((d.barr + d.hp) / 22);
+    if (d.barr > 0) { d.barr -= n; if (d.barr <= 0) { d.barr = 0; this.sound('break_wood', o.x, o.y + 1, o.z, 1, 0); this.syncDoor(id); } }
+    else { d.hp -= n; if (d.hp <= 0) { d.hp = 0; d.open = true; d.locked = false; this.sound(o.kind === 'window' ? 'glass' : 'break_wood', o.x, o.y + 0.6, o.z, 1, 0); this.syncDoor(id); return; } }
+    if (!quiet && Math.floor((d.barr + d.hp) / 22) !== before) this.sound(o.kind === 'window' && d.barr <= 0 ? 'glass_tap' : 'hit_wood', o.x, o.y + 1, o.z, 1, 0);
+  }
+  breakPiece(id: number, loud: boolean) { const gone = this.build.remove(id); for (const q of gone) { this.syncPiece(undefined, q.id); const [x, z] = cellCenter(q.gx, q.gz); if (loud || q.id !== id) this.sound(q.t === 2 ? 'break_metal' : 'break_wood', x, q.y + q.gy * 2.5 + 1, z, 1, 0); } return gone; }
+
+  // ---- harm ----------------------------------------------------------------------------------------------------
+  hurt(p: Player, n: number, byRake: boolean) {
+    if (p.state !== 'alive') return; p.hp -= n; this.emit({ e: byRake ? 'clawed' : 'hurt', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: n / 40, l: p.lvl });
+    if (p.hp > 0) return; p.hp = 0; p.hide = -1; p.light = false;
+    if (this.living().some((q) => q.id !== p.id)) { p.state = 'down'; p.downT = PLAYER.reviveWindow; this.emit({ e: 'down', p: p.id, d: p.name }); } else this.die(p);
+    if (!this.living().length) for (const q of this.players.values()) if (q.state === 'down') this.die(q);
+  }
+  die(p: Player) { p.state = 'dead'; p.items = []; p.gear = { ...NO_GEAR }; p.payout = 0; this.emit({ e: 'died', p: p.id, d: p.name }); this.checkOver(); }
+  checkOver() { if (!this.inRun().length) { this.over = true; this.pot.total = 0; } }
+  pullOut(p: Player) { const h = hides[p.hide]; p.hide = -1; if (h) { p.x = h.ex; p.z = h.ez; } this.emit({ e: 'pulled', p: p.id }); }
+  /** How bright a spot is, from fires, flares and powered lamps. 0 is moonlight, 1 is right beside a fire. */
+  lightAt(x: number, z: number, lvl: Level): number {
+    let v = 0; for (const f of this.fires) if (f.lvl === lvl) v = Math.max(v, 1 - Math.hypot(f.x - x, f.z - z) / (f.kind === 'flare' ? 9 : 7));
+    if (lvl === 0) { for (const l of lamps) if (this.genFuel[l.gen] > 0) v = Math.max(v, 1.1 - Math.hypot(l.x - x, l.z - z) / (l.kind === 'flood' ? 13 : 7)); for (const q of this.build.pieces.values()) if (q.k === 'floodlight' && this.powered(q)) { const [cx, cz] = cellCenter(q.gx, q.gz); v = Math.max(v, 1.15 - Math.hypot(cx - x, cz - z) / 14); } }
+    return clamp(v, 0, 1);
+  }
+  powered(q: Piece) { const [x, z] = cellCenter(q.gx, q.gz); return generators.some((g) => this.genFuel[g.id] > 0 && Math.hypot(g.x - x, g.z - z) < 45); }
+
+  // ---- commands ------------------------------------------------------------------------------------------------
+  command(id: number, m: Cmd) {
+    const p = this.players.get(id); if (!p || p.state !== 'alive' || this.over) return;
+    if (p.hide >= 0 && m.c !== 'unhide' && m.c !== 'med' && m.c !== 'eat' && m.c !== 'battery') return;
+    const close = (x: number, z: number, r = PLAYER.reach + 0.9) => Math.hypot(p.x - x, p.z - z) < r, loud = (r: number) => this.noise(p.x, p.z, p.lvl, r, id);
+    switch (m.c) {
+      case 'light': p.light = m.on && p.bat > 0; this.sound('click', p.x, p.y + 1.2, p.z, 0.5, p.lvl); break;
+      case 'door': { const o = openings[m.id], d = this.doors[m.id]; if (!o || o.kind === 'window' || p.lvl || !close(o.x, o.z, 3.8) || d.barr > 0 || d.hp <= 0) break; if (d.locked) { this.sound('locked', o.x, o.y + 1, o.z, 1, 0); this.say(id, 'Locked. Hold to force it. It will be loud.'); break; } d.open = !d.open; this.syncDoor(m.id); this.sound(o.kind === 'barn' ? 'barn_door' : d.open ? 'door_open' : 'door_close', o.x, o.y + 1, o.z, 1, 0); this.noise(o.x, o.z, 0, NOISE.door, id); break; }
+      case 'force': { const o = openings[m.id], d = this.doors[m.id]; if (!o || !d.locked || !close(o.x, o.z, 3.8)) break; d.locked = false; d.open = true; d.hp *= 0.6; this.syncDoor(m.id); this.sound('force', o.x, o.y + 1, o.z, 1, 0); this.noise(o.x, o.z, 0, NOISE.force, id); break; }
+      case 'search': { const c = containers[m.id]; if (!c || c.lvl !== p.lvl || !close(c.x, c.z)) break; const f = this.contents(m.id); this.sound('search', c.x, c.y, c.z, 0.8, c.lvl); loud(NOISE.search); this.emit({ e: 'found', to: id, d: JSON.stringify(f), v: m.id }); for (let i = f.length - 1; i >= 0; i--) this.takeFind(p, f, i, true); if (f.length) this.say(id, 'No room for the rest. Open your backpack to drop something.'); this.rev++; break; }
+      case 'take': { const c = containers[m.id]; if (c && c.lvl === p.lvl && close(c.x, c.z)) { this.takeFind(p, this.contents(m.id), m.i, false); this.rev++; } break; }
+      case 'drop': { const it = p.items[m.i]; if (!it) break; p.items.splice(m.i, 1); this.drops.push({ id: this.nextId++, item: it, x: p.x - Math.sin(p.yaw) * 0.7, y: p.y, z: p.z - Math.cos(p.yaw) * 0.7, lvl: p.lvl }); this.rev++; this.sound('drop', p.x, p.y, p.z, 0.7, p.lvl); break; }
+      case 'pickup': { const i = this.drops.findIndex((d) => d.id === m.id), d = this.drops[i]; if (!d || d.lvl !== p.lvl || !close(d.x, d.z)) break; if (!addLoot(p.items, d.item, backpackSlots(p.up.backpack))) { this.say(id, 'Backpack is full'); break; } this.drops.splice(i, 1); this.rev++; this.sound('take', p.x, p.y + 0.5, p.z, 0.7, p.lvl); break; }
+      case 'pile': { const q = piles[m.id]; if (!q || q.lvl !== p.lvl || !close(q.x, q.z, 3.9) || this.pilesLeft[m.id] <= 0) break; if (q.mat === 'fuel') { if (p.fuel >= 2) { this.say(id, 'You can carry two fuel cans'); break; } p.fuel++; this.pilesLeft[m.id]--; } else { const got = addMaterial(p.pouch, q.mat, Math.min(6, this.pilesLeft[m.id])); if (!got) { this.say(id, 'Your pouch is as heavy as you can carry'); break; } this.pilesLeft[m.id] -= got; } this.rev++; this.sound(q.mat === 'metal' ? 'gather_metal' : q.mat === 'fuel' ? 'gather_fuel' : 'gather_wood', q.x, q.y + 0.4, q.z, 0.8, q.lvl); loud(NOISE.search); break; }
+      case 'hatch': { const h = hatches[m.id]; if (!h) break; const down = p.lvl === 0; if (!close(down ? h.ax : h.bx, down ? h.az : h.bz)) break; p.lvl = down ? 1 : 0; const f = this.world.nearestFree(down ? h.bx : h.ax, down ? h.bz : h.az, p.lvl) ?? [h.bx, h.bz]; p.x = f[0]; p.z = f[1]; p.y = this.world.floorAt(p.x, p.z, down ? TUNNEL_Y : groundY(p.x, p.z) + 1, p.lvl); this.sound('hatch', p.x, p.y + 1, p.z, 1, p.lvl); loud(NOISE.door); break; }
+      case 'hide': { const h = hides[m.id]; if (!h || h.lvl !== p.lvl || !close(h.x, h.z, 3) || [...this.players.values()].some((q) => q.hide === m.id)) break; p.hide = m.id; p.x = h.x; p.z = h.z; p.light = false; p.speed = 0; if (this.phase === 'night') { this.rake.hideMemory.set(m.id, (this.rake.hideMemory.get(m.id) ?? 0) + 1); if (this.rake.lvl === p.lvl && Math.hypot(this.rake.x - p.x, this.rake.z - p.z) < 14 && this.world.sees(this.rake.x, this.rake.y + 1.7, this.rake.z, p.x, p.y + 1, p.z, p.lvl)) this.rake.hideMemory.set(m.id, 5); } this.sound('cloth', p.x, p.y + 0.5, p.z, 0.8, p.lvl); break; }
+      case 'unhide': { const h = hides[p.hide]; if (!h) break; p.hide = -1; p.x = h.ex; p.z = h.ez; this.sound('cloth', p.x, p.y + 0.5, p.z, 0.8, p.lvl); break; }
+      case 'gen': { const g = generators[m.id]; if (!g || p.lvl || !close(g.x, g.z)) break; if (!this.genOk[m.id]) { this.sound('gen_fail', g.x, g.y + 0.4, g.z, 1, 0); this.noise(g.x, g.z, 0, NOISE.door, id); this.say(id, 'Seized. This one will never run again.'); break; } if (p.fuel < 1) { this.say(id, 'It turns over, but it needs fuel'); this.sound('gen_fail', g.x, g.y + 0.4, g.z, 1, 0); break; } p.fuel--; this.genFuel[m.id] += SURVIVAL.fuelBurn; this.rev++; this.sound('gen_start', g.x, g.y + 0.4, g.z, 1, 0); break; }
+      case 'sell': { if (this.phase !== 'day' || p.lvl || !close(DROPBOX.x, DROPBOX.z)) break; const v = lootValue(p.items); if (!v) { this.say(id, 'Nothing to sell'); break; } p.items = []; this.pot.add(v); this.emit({ e: 'sold', p: id, v, x: DROPBOX.x, y: p.y + 1, z: DROPBOX.z, l: 0 }); break; }
+      case 'leave': { if (!this.gateOpen() || p.lvl || !close(GATE.x, GATE.z, 5.5)) break; this.pot.add(lootValue(p.items)); p.items = []; p.payout = this.pot.leave(Math.max(1, this.living().length)); p.state = 'left'; this.emit({ e: 'left', p: id, v: p.payout, d: p.name }); if (!this.living().length) for (const q of this.players.values()) if (q.state === 'down') this.die(q); this.checkOver(); break; }
+      case 'note': { const n = this.notes.find((q) => q.id === m.id); if (!n || n.lvl !== p.lvl || !close(n.x, n.z)) break; this.emit({ e: 'note', to: id, d: n.note }); break; }
+      case 'revive': { const q = this.players.get(m.id); if (!q || q.state !== 'down' || q.lvl !== p.lvl || !close(q.x, q.z)) break; q.state = 'alive'; q.hp = PLAYER.reviveHealth; this.emit({ e: 'revived', p: q.id, d: q.name }); break; }
+      case 'fire': { const st = stoves[m.id]; if (m.id < 100) { if (!st || p.lvl || !close(st.x, st.z)) break; this.feed(p, id, st.id, st, 'stove'); } else { const q = this.build.pieces.get(m.id - 100); if (!q || q.k !== 'campfire') break; const [x, z] = cellCenter(q.gx, q.gz); if (close(x, z)) this.feed(p, id, m.id, { x, y: q.y, z }, 'camp'); } break; }
+      case 'med': if (p.gear.medkit > 0 && p.hp < PLAYER.health) { p.gear.medkit--; p.hp = Math.min(PLAYER.health, p.hp + PLAYER.medkit); this.sound('bandage', p.x, p.y + 1, p.z, 0.8, p.lvl); } break;
+      case 'eat': if (p.cans > 0) { p.cans--; p.food = Math.min(1, p.food + SURVIVAL.food); this.sound('eat', p.x, p.y + 1.4, p.z, 0.8, p.lvl); } break;
+      case 'battery': if (p.gear.batteries > 0 && p.bat < 0.9) { p.gear.batteries--; p.bat = BATTERY_MAX; this.sound('click', p.x, p.y + 1.2, p.z, 0.8, p.lvl); } break;
+      case 'flare': if (p.gear.flare > 0) { p.gear.flare--; this.fires.push({ id: 5000 + this.nextId++, x: p.x - Math.sin(p.yaw) * 1.6, y: p.y, z: p.z - Math.cos(p.yaw) * 1.6, lvl: p.lvl, t: SURVIVAL.flareBurn, kind: 'flare' }); this.sound('flare', p.x, p.y + 0.3, p.z, 1, p.lvl); if (this.rake.lvl === p.lvl && Math.hypot(this.rake.x - p.x, this.rake.z - p.z) < 9 && this.rake.active) this.rake.drive(this, 9); } break;
+      case 'board': { const o = openings[m.id], d = this.doors[m.id]; if (!o || p.lvl || !close(o.x, o.z, 3.8) || d.barr > 0) break; const mat = TIERS[m.t]?.mat, cost = PIECES.barricade.cost; if (!mat || p.pouch[mat] < cost) { this.say(id, `Needs ${cost} ${TIERS[m.t].name.toLowerCase()}`); break; } p.pouch[mat] -= cost; if (o.kind !== 'window') d.open = d.hp <= 0; d.barr = maxHp('barricade', m.t); d.barrT = m.t; this.syncDoor(m.id); this.sound('hammer', o.x, o.y + 1, o.z, 1, 0); this.noise(o.x, o.z, 0, NOISE.hammer, id); break; }
+      case 'build': {
+        if (p.lvl || !PIECES[m.k] || !TIERS[m.t]) break; const [cx, cz] = cellCenter(m.gx, m.gz); if (!close(cx, cz, 6.5)) break; const mat = TRAP_MAT[m.k] ?? TIERS[m.t].mat, cost = PIECES[m.k].cost; if (p.pouch[mat] < cost) { this.say(id, `Needs ${cost} ${mat}`); break; } const c = this.build.check(m.k, m.gx, m.gz, m.gy, m.r); if (!c.ok) { this.say(id, c.why); break; }
+        const boxes = pieceBoxes({ ...c.piece, id: 0, t: m.t, hp: 1 }); if (m.k !== 'foundation' && m.k !== 'roof' && [...this.players.values()].some((q) => q.state === 'alive' && !q.lvl && boxes.some((b) => q.x + 0.28 > b.x0 && q.x - 0.28 < b.x1 && q.z + 0.28 > b.z0 && q.z - 0.28 < b.z1 && b.y1 > q.y + 0.4 && b.y0 < q.y + 1.7))) { this.say(id, 'Someone is standing there'); break; }
+        p.pouch[mat] -= cost; const q = this.build.add(c.piece, isTrap(m.k) ? 0 : m.t); this.syncPiece(q, q.id); if (m.k === 'foundation') for (const w of this.players.values()) if (!w.lvl && Math.abs(w.x - cx) < 1.3 && Math.abs(w.z - cz) < 1.3) w.y = Math.max(w.y, q.y); this.sound(mat === 'metal' ? 'hammer_metal' : 'hammer', cx, q.y + 1, cz, 1, 0); this.noise(cx, cz, 0, NOISE.hammer * (isTrap(m.k) ? 0.5 : 1), id); break;
+      }
+      case 'pdoor': { const q = this.build.pieces.get(m.id); if (!q || q.k !== 'door' || p.lvl) break; const [x, z] = cellCenter(q.gx, q.gz); if (!close(x, z, 4)) break; q.open = !q.open; this.syncPiece(q, q.id); this.sound(q.open ? 'door_open' : 'door_close', x, q.y + 1, z, 1, 0); this.noise(x, z, 0, NOISE.door, id); break; }
+      case 'repair': {
+        if (m.id >= 10000) { const q = this.build.pieces.get(m.id - 10000); if (!q || p.lvl) break; const [x, z] = cellCenter(q.gx, q.gz), full = maxHp(q.k, q.t), mat = TRAP_MAT[q.k] ?? TIERS[q.t].mat; if (!close(x, z, 5.5) || q.hp >= full) break; if (p.pouch[mat] < REPAIR_COST) { this.say(id, `Needs ${REPAIR_COST} ${mat}`); break; } p.pouch[mat] -= REPAIR_COST; q.hp = Math.min(full, q.hp + full * REPAIR_FRACTION); this.rev++; this.sound(q.t === 2 ? 'hammer_metal' : 'hammer', x, q.y + 1, z, 1, 0); this.noise(x, z, 0, NOISE.hammer, id); }
+        else { const o = openings[m.id - 1000], d = this.doors[m.id - 1000]; if (!o || p.lvl || !close(o.x, o.z, 3.8)) break; const mat = d.barr > 0 ? TIERS[d.barrT].mat : 'wood'; if (p.pouch[mat] < REPAIR_COST) { this.say(id, `Needs ${REPAIR_COST} ${mat}`); break; } if (d.barr > 0) d.barr = Math.min(maxHp('barricade', d.barrT), d.barr + maxHp('barricade', d.barrT) * REPAIR_FRACTION); else if (o.kind !== 'window') d.hp = Math.min(doorHp[o.kind], d.hp + doorHp[o.kind] * REPAIR_FRACTION); else break; p.pouch[mat] -= REPAIR_COST; this.syncDoor(m.id - 1000); this.sound('hammer', o.x, o.y + 1, o.z, 1, 0); this.noise(o.x, o.z, 0, NOISE.hammer, id); }
+        break;
+      }
+      case 'unbuild': { if (m.id < 10000) { const o = openings[m.id - 1000], d = this.doors[m.id - 1000]; if (o && d.barr > 0 && close(o.x, o.z, 3.8)) { d.barr = 0; addMaterial(p.pouch, TIERS[d.barrT].mat, 1); this.syncDoor(m.id - 1000); this.sound('pry', o.x, o.y + 1, o.z, 1, 0); this.noise(o.x, o.z, 0, NOISE.door, id); } break; } const q = this.build.pieces.get(m.id - 10000); if (!q || p.lvl) break; const [x, z] = cellCenter(q.gx, q.gz); if (!close(x, z, 5.5)) break; addMaterial(p.pouch, TRAP_MAT[q.k] ?? TIERS[q.t].mat, Math.floor(PIECES[q.k].cost * REFUND)); this.fires = this.fires.filter((f) => f.id !== q.id + 100); this.breakPiece(q.id, false); this.sound('pry', x, q.y + 1, z, 1, 0); this.noise(x, z, 0, NOISE.door, id); break; }
+      case 'disarm': { const q = this.build.pieces.get(m.id); if (!q || q.k !== 'beartrap' || !q.open) break; const [x, z] = cellCenter(q.gx, q.gz); if (close(x, z)) { q.open = false; this.rev++; this.sound('trap_set', x, q.y, z, 1, 0); } break; }
+      case 'hold': { const h = m.h; if (h === 1 && !p.gear.pistol) break; if (h === 2 && !p.gear.shotgun) break; p.held = h; if (h) { this.reload(p); this.sound('gun_ready', p.x, p.y + 1.2, p.z, 0.7, p.lvl); } break; }
+      case 'shoot': this.shoot(p, m.yaw, m.pitch); break;
+    }
+  }
+  private feed(p: Player, id: number, fid: number, at: { x: number; y: number; z: number }, kind: 'stove' | 'camp') {
+    if (p.pouch.wood < 1 && p.pouch.scrap < 2) { this.say(id, 'Needs 1 wood or 2 scrap to burn'); return; } if (p.pouch.wood >= 1) p.pouch.wood--; else p.pouch.scrap -= 2;
+    const key = kind === 'stove' ? fid : fid, f = this.fires.find((q) => q.id === key && q.kind === kind); if (f) f.t = Math.min(f.t + SURVIVAL.fireBurn, SURVIVAL.fireBurn * 2.5); else this.fires.push({ id: key, x: at.x, y: at.y, z: at.z, lvl: 0, t: SURVIVAL.fireBurn, kind }); this.rev++; this.sound('match', at.x, at.y + 0.4, at.z, 0.9, 0);
+  }
+  private takeFind(p: Player, f: Find[], i: number, quiet: boolean) {
+    const it = f[i]; if (!it) return; let ok = true;
+    if (it in LOOT) ok = addLoot(p.items, it as LootId, backpackSlots(p.up.backpack)); else if (it === 'food') { ok = p.cans < 4; if (ok) p.cans++; } else if (it === 'fuel') { ok = p.fuel < 2; if (ok) p.fuel++; } else { const g = it as GearId; ok = p.gear[g] < GEAR[g].max; if (ok) p.gear[g] += GEAR[g].gives > 1 ? Math.ceil(GEAR[g].gives / 2) : 1; }
+    if (ok) f.splice(i, 1); else if (!quiet) this.say(p.id, 'No room');
+  }
+  private reload(p: Player) { const a = p.held === 1 ? 'pistolAmmo' : 'shells', cap = p.held === 1 ? 6 : 2; if (p.mag <= 0 || p.mag > cap) { p.mag = Math.min(cap, p.gear[a]); p.reloadT = p.held === 1 ? 1.4 : 1.9; } }
+  private shoot(p: Player, yaw: number, pitch: number) {
+    if (!p.held || p.reloadT > 0) return; const a = p.held === 1 ? 'pistolAmmo' as const : 'shells' as const; if (p.gear[a] <= 0 || p.mag <= 0) { this.sound('gun_empty', p.x, p.y + 1.4, p.z, 0.8, p.lvl); this.reload(p); return; }
+    p.gear[a]--; p.mag--; p.reloadT = p.held === 1 ? 0.35 : 0.9; const loudness = p.held === 1 ? NOISE.pistol : NOISE.shotgun; this.emit({ e: p.held === 1 ? 'pistol' : 'shotgun', p: p.id, x: p.x, y: p.y + 1.45, z: p.z, v: 1, l: p.lvl, d: `${yaw.toFixed(3)},${pitch.toFixed(3)}` });
+    const k = this.rake; let hit = false; if (k.active && k.lvl === p.lvl) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz), ang = Math.atan2(-dx, -dz), off = Math.abs(((ang - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), spread = p.held === 1 ? 0.05 + 0.5 / Math.max(1, d) : 0.1 + 0.6 / Math.max(1, d), dy = Math.abs(Math.atan2(k.y + 1.2 - (p.y + 1.5), d) - pitch); if (d < (p.held === 1 ? 45 : 22) && off < spread && dy < spread + 0.35 / Math.max(1, d) * 2 && this.world.sees(p.x, p.y + 1.5, p.z, k.x, k.y + 1.2, k.z, p.lvl)) hit = true; }
+    if (hit) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: k.lvl }); k.drive(this, p.held === 1 ? RAKE_PISTOL : RAKE_SHOTGUN); } else this.noise(p.x, p.z, p.lvl, loudness, p.id);
+    if (p.mag <= 0 && p.gear[a] > 0) { this.reload(p); this.sound(p.held === 1 ? 'reload' : 'reload_shells', p.x, p.y + 1.2, p.z, 0.8, p.lvl); }
+  }
+  gateOpen() { return this.phase === 'day' && this.night > 1; }
+
+  // ---- time ----------------------------------------------------------------------------------------------------
+  update(dt: number) {
+    if (this.over) return; this.time += dt; this.phaseT += dt; const w = weatherAt(this.seed, this.night, this.phase, this.phaseT); this.fog = w.fog; this.rain = w.rain;
+    if (this.phase === 'day' && this.phaseT >= TIME.day) this.dusk(); else if (this.phase === 'night' && this.phaseT >= TIME.night) this.dawn();
+    for (const p of this.players.values()) this.tickPlayer(p, dt);
+    for (const f of this.fires) f.t -= dt * (f.kind === 'camp' && this.rain > 0.2 ? 1.8 : 1); if (this.fires.some((f) => f.t <= 0)) { this.fires = this.fires.filter((f) => f.t > 0); this.rev++; }
+    this.genNoise -= dt; for (const g of generators) if (this.genFuel[g.id] > 0) { this.genFuel[g.id] -= dt; if (this.genFuel[g.id] <= 0) { this.genFuel[g.id] = 0; this.rev++; this.sound('gen_stop', g.x, g.y + 0.4, g.z, 1, 0); } else if (this.genNoise < 0) this.noise(g.x, g.z, 0, NOISE.generator, -1); } if (this.genNoise < 0) this.genNoise = 6;
+    for (const s of [...timers.get(this) ?? []]) { s.t -= dt; if (s.t <= 0) { s.p.open = false; timers.get(this)!.delete(s); } }
+    this.quiet = Math.max(0, this.quiet - dt); while (this.phase === 'night' && this.strange.length && this.phaseT > this.strange[0].t) this.happen(this.strange.shift()!);
+    this.rake.update(this, dt); if (this.rake.active && this.rake.state !== 'trapped') this.checkTraps(this.rake, this.rake.lvl, -1);
+    this.slowT -= dt; if (this.slowT <= 0) { this.slowT = 1; if (this.rake.clawing >= 0) this.rev++; }
+  }
+  private happen(e: StrangeEvent) {
+    this.emit({ e: 'strange', d: e.kind, x: e.x, z: e.z, y: groundY(e.x, e.z) }); if (e.kind === 'silence') this.quiet = 40;
+    if (e.kind === 'carcass') { const ps = this.living(); for (let i = 0; i < 14; i++) { const p = ps[0]; if (!p) break; const a = this.r.range(0, 6.28), x = p.x + Math.cos(a) * 20, z = p.z + Math.sin(a) * 20, f = this.world.nearestFree(x, z, 0); if (f && !buildingAt(f[0], f[1], 1) && !ps.some((q) => this.world.sees(q.x, q.y + 1.6, q.z, f[0], groundY(f[0], f[1]) + 0.5, f[1], 0))) { this.carcass = { x: f[0], z: f[1] }; this.rev++; break; } } }
+    if (e.kind === 'radios') { const p = this.living()[0]; if (p) this.noise(p.x, p.z, p.lvl, NOISE.radio, p.id); }
+  }
+  private dusk() { this.phase = 'night'; this.phaseT = 0; this.strange = strangeEvents(this.seed, this.night); this.carcass = null; this.rake.wake(this); this.emit({ e: 'dusk', v: this.night }); this.rev++; }
+  private dawn() {
+    this.nightsSurvived++; const pay = nightPay(this.night); this.pot.add(pay); this.pot.sunrise(); this.phase = 'day'; this.phaseT = 0; this.night++; this.filled.clear(); this.rake.sleep(); this.rake.hunts = 0; const r = new Rng(hash('restock', this.seed, this.night)); piles.forEach((q, i) => { this.pilesLeft[i] = Math.min(Math.round(q.amount * 1.25), this.pilesLeft[i] + Math.round(q.amount * r.range(0.15, 0.4))); }); this.emit({ e: 'dawn', v: pay, d: this.night - 1 }); this.rev++;
+  }
+  private tickPlayer(p: Player, dt: number) {
+    p.budget = Math.min(0.4, p.budget + dt * 1.06); p.reloadT = Math.max(0, p.reloadT - dt);
+    if (p.gone) { p.goneT += dt; if (p.goneT > 90 && p.state === 'alive') { p.state = 'dead'; this.checkOver(); } }
+    if (p.state === 'down') { p.downT -= dt; if (p.downT <= 0) this.die(p); return; } if (p.state !== 'alive') return;
+    const hardy = 1 - UPGRADES.hardy.per * p.up.hardy, inside = p.lvl === 1 || !!buildingAt(p.x, p.z) || !!this.build.at('roof', Math.floor(p.x / 2), Math.floor(p.z / 2), 0); p.sheltered = inside;
+    let fire = 0; for (const f of this.fires) if (f.lvl === p.lvl) fire = Math.max(fire, 1 - Math.hypot(f.x - p.x, f.z - p.z) / 5.5);
+    let cold = (this.phase === 'night' ? SURVIVAL.coldNight : 0) * (inside ? 0.4 : 1) + (inside ? 0 : this.rain * SURVIVAL.coldRain * 1.6); if (this.phase === 'day' && this.rain < 0.15) cold -= SURVIVAL.warmShelter; p.warm = clamp(p.warm - cold * hardy * dt + fire * SURVIVAL.warmFire * dt, 0, 1); if (p.warm <= 0) { p.hp -= SURVIVAL.coldDamage * dt; if (p.hp <= 0) this.hurt(p, 1, false); }
+    p.food = Math.max(0, p.food - SURVIVAL.hunger * hardy * dt * (p.speed > 3.5 ? 1.8 : 1));
+    if (p.light) { p.bat -= (p.gear.flashlight ? SURVIVAL.batteryGood : SURVIVAL.batteryWeak) * (1 - UPGRADES.battery.per * p.up.battery) * dt; if (p.bat <= 0) { p.bat = 0; p.light = false; this.sound('click', p.x, p.y + 1.2, p.z, 0.5, p.lvl); } } else p.bat = Math.min(p.gear.flashlight ? 0.12 : 0.3, p.bat) === p.bat && p.bat < (p.gear.flashlight ? 0.12 : 0.3) ? p.bat + dt / 240 : p.bat;
+  }
+  carried(p: Player) { return slotsUsed(p.items); }
+}
+import { RAKE } from '../data/balance';
+const RAKE_PISTOL = RAKE.driveOffPistol, RAKE_SHOTGUN = RAKE.driveOffShotgun;
+const timers = new WeakMap<Sim, Set<{ p: Piece; t: number }>>();
+function setT(s: Sim, p: Piece, t: number) { if (!timers.has(s)) timers.set(s, new Set()); timers.get(s)!.add({ p, t }); s.rev++; }
