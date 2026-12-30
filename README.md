@@ -23,6 +23,8 @@ A day lasts about eight minutes and a night about six. Search buildings, sell wh
 
 It cannot be killed. It hears you, sees your light and remembers where you were.
 
+Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
+
 ![A camp somebody left behind](docs/day.jpg)
 
 ![Wind crossing the stock pond in the rain](docs/pond.jpg)
@@ -31,10 +33,13 @@ It cannot be killed. It hears you, sees your light and remembers where you were.
 |---|---|---|---|
 | Move, look | WASD, mouse | Sticks | Left thumb, right thumb |
 | Use, search, revive | E | A | Hand button |
-| Run, crouch | Shift, Ctrl or C | LT or L3, B | Run button, watch the prompts |
+| Run, crouch | Shift, Ctrl or C | LT (no gun out) or L3, B | Run button, watch the prompts |
 | Flashlight | F | X | Torch button |
 | Build | B | LB | Hammer button |
 | Backpack | Tab | Y | Bag button |
+| Change gun, shoot | Q, left mouse | RB, RT | Gun button, target button |
+| Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
+| Make things | K | In the backpack | In the backpack |
 
 To play with friends, one person taps Go with friends, then Start a group. The others enter the four letters or scan the code. The fastest computer runs the game for everyone, and that device has to stay open.
 

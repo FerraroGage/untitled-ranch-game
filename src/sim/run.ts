@@ -1,7 +1,8 @@
 /** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
-import { GEAR, LOOT, NOISE, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
+import { GEAR, GUNS, LOOT, NOISE, RECIPES, reloadTime, type GunId, type RecipeId, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
-import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, buildingAt, containers, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, waterDepth } from './layout';
+import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, benches, buildingAt, containers, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, waterDepth } from './layout';
+import { Vector3 } from 'three';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
 import { addLoot, addMaterial, lootValue, slotsUsed, type Pouch } from './backpack';
@@ -13,7 +14,7 @@ import { type Phase, strangeEvents, type StrangeEvent, weatherAt } from './sky';
 import { NOTES } from './story';
 
 export interface Player extends Mover {
-  id: number; name: string; color: number; hp: number; warm: number; bat: number; light: boolean; items: LootId[]; pouch: Pouch; gear: Gear; fuel: number; cans: number; state: 'alive' | 'down' | 'dead' | 'left'; downT: number; hide: number; up: Upgrades; held: 0 | 1 | 2; mag: number; shots: number; payout: number; budget: number; ack: number; stepT: number; gone: boolean; goneT: number; sheltered: boolean; reviveBy: number; reloadT: number;
+  id: number; name: string; color: number; hp: number; warm: number; bat: number; light: boolean; items: LootId[]; pouch: Pouch; gear: Gear; fuel: number; cans: number; state: 'alive' | 'down' | 'dead' | 'left'; downT: number; hide: number; up: Upgrades; held: 0 | GunId; mags: [number, number, number, number]; loading: number; wantLoad: boolean; make: { k: RecipeId; t: number; x: number; z: number; beat: number } | null; shots: number; payout: number; budget: number; ack: number; stepT: number; gone: boolean; goneT: number; sheltered: boolean; reviveBy: number; reloadT: number;
 }
 export interface Joiner { name: string; color: number; gear: Gear; up: Upgrades }
 export interface DoorState { open: boolean; locked: boolean; hp: number; barr: number; barrT: Tier }
@@ -21,8 +22,8 @@ export interface SimEvent { e: string; x?: number; y?: number; z?: number; v?: n
 export interface Fire { id: number; x: number; y: number; z: number; lvl: Level; t: number; kind: 'camp' | 'stove' | 'flare' }
 export type Cmd =
   | { c: 'light'; on: boolean } | { c: 'door'; id: number } | { c: 'force'; id: number } | { c: 'search'; id: number } | { c: 'take'; id: number; i: number } | { c: 'drop'; i: number } | { c: 'pile'; id: number } | { c: 'hatch'; id: number }
-  | { c: 'hide'; id: number } | { c: 'unhide' } | { c: 'gen'; id: number } | { c: 'sell' } | { c: 'leave' } | { c: 'note'; id: number } | { c: 'revive'; id: number } | { c: 'fire'; id: number } | { c: 'med' } | { c: 'eat' } | { c: 'battery' } | { c: 'flare' }
-  | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | 1 | 2 } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number };
+  | { c: 'hide'; id: number } | { c: 'unhide' } | { c: 'gen'; id: number } | { c: 'sell' } | { c: 'leave' } | { c: 'note'; id: number } | { c: 'revive'; id: number } | { c: 'fire'; id: number } | { c: 'med' } | { c: 'eat' } | { c: 'battery' } | { c: 'flare' } | { c: 'bandage' } | { c: 'lure'; yaw: number; pitch: number } | { c: 'reload' } | { c: 'make'; k: RecipeId } | { c: 'stop' }
+  | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | GunId } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number };
 export const stoves = props.map((p, i) => ({ p, i })).filter((q) => q.p.m === 'barrel_stove').map(({ p }, i) => ({ id: i, x: p.x, y: p.y, z: p.z }));
 const doorHp = { door: 130, barn: 220, window: 35 };
 const BATTERY_MAX = 1;
@@ -30,7 +31,7 @@ const BATTERY_MAX = 1;
 export class Sim {
   world = new World(); build = new Build(); pot = new Pot(); players = new Map<number, Player>(); rake: Rake;
   night = 1; phase: Phase = 'day'; phaseT = 0; over = false; time = 0; rev = 1;
-  doors: DoorState[]; filled = new Map<number, Find[]>(); pilesLeft: number[]; genOk: boolean[]; genFuel: number[]; fires: Fire[] = []; drops: { id: number; item: LootId; x: number; y: number; z: number; lvl: Level }[] = []; notes: { id: number; note: string; x: number; y: number; z: number; lvl: Level }[] = []; snares: { id: number; x: number; z: number }[] = [];
+  doors: DoorState[]; filled = new Map<number, Find[]>(); pilesLeft: number[]; genOk: boolean[]; genFuel: number[]; fires: Fire[] = []; drops: { id: number; item: LootId; x: number; y: number; z: number; lvl: Level }[] = []; notes: { id: number; note: string; x: number; y: number; z: number; lvl: Level }[] = []; snares: { id: number; x: number; z: number }[] = []; lures: { t: number; n: number; x: number; y: number; z: number; lvl: Level }[] = [];
   events: SimEvent[] = []; strange: StrangeEvent[] = []; carcass: { x: number; z: number } | null = null; quiet = 0; fog = 0; rain = 0; private r: Rng; private nextId = 1; private genNoise = 0; private slowT = 0; nightsSurvived = 0;
   constructor(public seed: number) {
     this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed)));
@@ -45,8 +46,8 @@ export class Sim {
   contents(id: number): Find[] { let f = this.filled.get(id); if (!f) this.filled.set(id, f = fillContainer(this.seed, id, this.night - 1)); return f; }
   addPlayer(id: number, j: Joiner): Player {
     const n = this.players.size, x = START.x + (n % 2 ? 1.2 : -1.2) * Math.ceil(n / 2), z = START.z + (n > 1 ? 1.4 : 0);
-    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { scrap: 0, wood: 0, metal: 0 }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, cans: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mag: 0, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, sheltered: false, reviveBy: 0, reloadT: 0 };
-    this.players.set(id, p); return p;
+    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { scrap: 0, wood: 0, metal: 0 }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, cans: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: [0, 0, 0, 0], loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, sheltered: false, reviveBy: 0, reloadT: 0 };
+    for (const g of [1, 2, 3] as GunId[]) p.mags[g] = Math.min(GUNS[g].cap, p.gear[GUNS[g].ammo]); this.players.set(id, p); return p;
   }
   living() { return [...this.players.values()].filter((p) => p.state === 'alive' && !p.gone); }
   inRun() { return [...this.players.values()].filter((p) => p.state === 'alive' || p.state === 'down'); }
@@ -91,7 +92,7 @@ export class Sim {
 
   // ---- harm ----------------------------------------------------------------------------------------------------
   hurt(p: Player, n: number, byRake: boolean) {
-    if (p.state !== 'alive') return; p.hp -= n; this.emit({ e: byRake ? 'clawed' : 'hurt', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: n / 40, l: p.lvl });
+    if (p.state !== 'alive') return; p.make = null; p.hp -= n; this.emit({ e: byRake ? 'clawed' : 'hurt', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: n / 40, l: p.lvl });
     if (p.hp > 0) return; p.hp = 0; p.hide = -1; p.light = false;
     if (this.living().some((q) => q.id !== p.id)) { p.state = 'down'; p.downT = PLAYER.reviveWindow; this.emit({ e: 'down', p: p.id, d: p.name }); } else this.die(p);
     if (!this.living().length) for (const q of this.players.values()) if (q.state === 'down') this.die(q);
@@ -110,7 +111,7 @@ export class Sim {
   // ---- commands ------------------------------------------------------------------------------------------------
   command(id: number, m: Cmd) {
     const p = this.players.get(id); if (!p || p.state !== 'alive' || this.over) return;
-    if (p.hide >= 0 && m.c !== 'unhide' && m.c !== 'med' && m.c !== 'eat' && m.c !== 'battery') return;
+    if (p.hide >= 0 && m.c !== 'unhide' && m.c !== 'med' && m.c !== 'eat' && m.c !== 'battery' && m.c !== 'bandage') return;
     const close = (x: number, z: number, r = PLAYER.reach + 0.9) => Math.hypot(p.x - x, p.z - z) < r, loud = (r: number) => this.noise(p.x, p.z, p.lvl, r, id);
     switch (m.c) {
       case 'light': p.light = m.on && p.bat > 0; this.sound('click', p.x, p.y + 1.2, p.z, 0.5, p.lvl); break;
@@ -131,6 +132,8 @@ export class Sim {
       case 'revive': { const q = this.players.get(m.id); if (!q || q.state !== 'down' || q.lvl !== p.lvl || !close(q.x, q.z)) break; q.state = 'alive'; q.hp = PLAYER.reviveHealth; this.emit({ e: 'revived', p: q.id, d: q.name }); break; }
       case 'fire': { const st = stoves[m.id]; if (m.id < 100) { if (!st || p.lvl || !close(st.x, st.z)) break; this.feed(p, id, st.id, st, 'stove'); } else { const q = this.build.pieces.get(m.id - 100); if (!q || q.k !== 'campfire') break; const [x, z] = cellCenter(q.gx, q.gz); if (close(x, z)) this.feed(p, id, m.id, { x, y: q.y, z }, 'camp'); } break; }
       case 'med': if (p.gear.medkit > 0 && p.hp < PLAYER.health) { p.gear.medkit--; p.hp = Math.min(PLAYER.health, p.hp + PLAYER.medkit); this.sound('bandage', p.x, p.y + 1, p.z, 0.8, p.lvl); } break;
+      case 'bandage': if (p.gear.bandage > 0 && p.hp < PLAYER.health) { p.gear.bandage--; p.hp = Math.min(PLAYER.health, p.hp + PLAYER.bandage); this.sound('bandage', p.x, p.y + 1, p.z, 0.8, p.lvl); } break;
+      case 'lure': this.throwLure(p, m.yaw, m.pitch); break; case 'make': this.startMaking(p, m.k); break; case 'stop': p.make = null; break;
       case 'eat': if (p.cans > 0) { p.cans--; p.food = Math.min(1, p.food + SURVIVAL.food); this.sound('eat', p.x, p.y + 1.4, p.z, 0.8, p.lvl); } break;
       case 'battery': if (p.gear.batteries > 0 && p.bat < 0.9) { p.gear.batteries--; p.bat = BATTERY_MAX; this.sound('click', p.x, p.y + 1.2, p.z, 0.8, p.lvl); } break;
       case 'flare': if (p.gear.flare > 0) { p.gear.flare--; this.fires.push({ id: 5000 + this.nextId++, x: p.x - Math.sin(p.yaw) * 1.6, y: p.y, z: p.z - Math.cos(p.yaw) * 1.6, lvl: p.lvl, t: SURVIVAL.flareBurn, kind: 'flare' }); this.sound('flare', p.x, p.y + 0.3, p.z, 1, p.lvl); if (this.rake.lvl === p.lvl && Math.hypot(this.rake.x - p.x, this.rake.z - p.z) < 9 && this.rake.active) this.rake.drive(this, 9); } break;
@@ -148,7 +151,8 @@ export class Sim {
       }
       case 'unbuild': { if (m.id < 10000) { const o = openings[m.id - 1000], d = this.doors[m.id - 1000]; if (o && d.barr > 0 && close(o.x, o.z, 3.8)) { d.barr = 0; addMaterial(p.pouch, TIERS[d.barrT].mat, 1); this.syncDoor(m.id - 1000); this.sound('pry', o.x, o.y + 1, o.z, 1, 0); this.noise(o.x, o.z, 0, NOISE.door, id); } break; } const q = this.build.pieces.get(m.id - 10000); if (!q || p.lvl) break; const [x, z] = cellCenter(q.gx, q.gz); if (!close(x, z, 5.5)) break; addMaterial(p.pouch, TRAP_MAT[q.k] ?? TIERS[q.t].mat, Math.floor(PIECES[q.k].cost * REFUND)); this.fires = this.fires.filter((f) => f.id !== q.id + 100); this.breakPiece(q.id, false); this.sound('pry', x, q.y + 1, z, 1, 0); this.noise(x, z, 0, NOISE.door, id); break; }
       case 'disarm': { const q = this.build.pieces.get(m.id); if (!q || q.k !== 'beartrap' || !q.open) break; const [x, z] = cellCenter(q.gx, q.gz); if (close(x, z)) { q.open = false; this.rev++; this.sound('trap_set', x, q.y, z, 1, 0); } break; }
-      case 'hold': { const h = m.h; if (h === 1 && !p.gear.pistol) break; if (h === 2 && !p.gear.shotgun) break; p.held = h; if (h) { this.reload(p); this.sound('gun_ready', p.x, p.y + 1.2, p.z, 0.7, p.lvl); } break; }
+      case 'hold': { const h = m.h; if (h === p.held || (h && !p.gear[GUNS[h].gear])) break; p.held = h; p.loading = 0; p.wantLoad = false; if (h) { p.reloadT = GUNS[h].draw; p.wantLoad = p.mags[h] <= 0; this.sound('gun_ready', p.x, p.y + 1.2, p.z, 0.7, p.lvl); } break; }
+      case 'reload': if (p.held && p.reloadT <= 0) this.reload(p); break;
       case 'shoot': this.shoot(p, m.yaw, m.pitch); break;
     }
   }
@@ -161,13 +165,31 @@ export class Sim {
     if (it in LOOT) ok = addLoot(p.items, it as LootId, backpackSlots(p.up.backpack)); else if (it === 'food') { ok = p.cans < 4; if (ok) p.cans++; } else if (it === 'fuel') { ok = p.fuel < 2; if (ok) p.fuel++; } else { const g = it as GearId; ok = p.gear[g] < GEAR[g].max; if (ok) p.gear[g] += GEAR[g].gives > 1 ? Math.ceil(GEAR[g].gives / 2) : 1; }
     if (ok) f.splice(i, 1); else if (!quiet) this.say(p.id, 'No room');
   }
-  private reload(p: Player) { const a = p.held === 1 ? 'pistolAmmo' : 'shells', cap = p.held === 1 ? 6 : 2; if (p.mag <= 0 || p.mag > cap) { p.mag = Math.min(cap, p.gear[a]); p.reloadT = p.held === 1 ? 1.4 : 1.9; } }
+  // ---- guns ----------------------------------------------------------------------------------------------------
+  /** Starts filling the gun in hand. The rounds only count once the hands are done. */
+  private reload(p: Player) {
+    if (!p.held || p.loading) return; const G = GUNS[p.held], have = Math.min(G.cap, p.gear[G.ammo]), n = have - p.mags[p.held]; if (n <= 0) return; p.loading = p.held; p.reloadT = reloadTime(p.held, n); p.make = null; this.emit({ e: 'reload', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: 1, l: p.lvl, d: `${p.held},${n},${p.mags[p.held] <= 0 ? 1 : 0}` });
+  }
   private shoot(p: Player, yaw: number, pitch: number) {
-    if (!p.held || p.reloadT > 0) return; const a = p.held === 1 ? 'pistolAmmo' as const : 'shells' as const; if (p.gear[a] <= 0 || p.mag <= 0) { this.sound('gun_empty', p.x, p.y + 1.4, p.z, 0.8, p.lvl); this.reload(p); return; }
-    p.gear[a]--; p.mag--; p.reloadT = p.held === 1 ? 0.35 : 0.9; const loudness = p.held === 1 ? NOISE.pistol : NOISE.shotgun; this.emit({ e: p.held === 1 ? 'pistol' : 'shotgun', p: p.id, x: p.x, y: p.y + 1.45, z: p.z, v: 1, l: p.lvl, d: `${yaw.toFixed(3)},${pitch.toFixed(3)}` });
-    const k = this.rake; let hit = false; if (k.active && k.lvl === p.lvl) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz), ang = Math.atan2(-dx, -dz), off = Math.abs(((ang - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), spread = p.held === 1 ? 0.05 + 0.5 / Math.max(1, d) : 0.1 + 0.6 / Math.max(1, d), dy = Math.abs(Math.atan2(k.y + 1.2 - (p.y + 1.5), d) - pitch); if (d < (p.held === 1 ? 45 : 22) && off < spread && dy < spread + 0.35 / Math.max(1, d) * 2 && this.world.sees(p.x, p.y + 1.5, p.z, k.x, k.y + 1.2, k.z, p.lvl)) hit = true; }
-    if (hit) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: k.lvl }); k.drive(this, p.held === 1 ? RAKE_PISTOL : RAKE_SHOTGUN); } else this.noise(p.x, p.z, p.lvl, loudness, p.id);
-    if (p.mag <= 0 && p.gear[a] > 0) { this.reload(p); this.sound(p.held === 1 ? 'reload' : 'reload_shells', p.x, p.y + 1.2, p.z, 0.8, p.lvl); }
+    if (!p.held || p.loading || p.reloadT > 0.07) return; const g = p.held, G = GUNS[g]; p.make = null; if (p.gear[G.ammo] <= 0 || p.mags[g] <= 0) { this.sound('gun_empty', p.x, p.y + 1.4, p.z, 0.8, p.lvl); p.reloadT = 0.25; p.wantLoad = true; return; }
+    p.gear[G.ammo]--; p.mags[g]--; p.shots++; const last = p.mags[g] <= 0; p.reloadT = last ? 0.45 : G.gap; p.wantLoad = last; this.emit({ e: G.gear, p: p.id, x: p.x, y: p.y + 1.45, z: p.z, v: 1, l: p.lvl, d: `${yaw.toFixed(3)},${pitch.toFixed(3)}` });
+    const k = this.rake, before = k.state; let hit = false; if (k.active && k.lvl === p.lvl) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz), ang = Math.atan2(-dx, -dz), off = Math.abs(((ang - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), spread = G.spread + G.wide / Math.max(1, d), dy = Math.abs(Math.atan2(k.y + 1.2 - (p.y + 1.5), d) - pitch); if (d < G.range && off < spread && dy < spread + 0.7 / Math.max(1, d) && this.world.sees(p.x, p.y + 1.5, p.z, k.x, k.y + 1.2, k.z, p.lvl)) hit = true; }
+    if (hit) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: k.lvl }); k.drive(this, G.drive); } else { this.noise(p.x, p.z, p.lvl, G.noise, p.id); k.shotAt(this, p, G.noise, before); }
+  }
+  // ---- making things -------------------------------------------------------------------------------------------
+  /** Why a thing cannot be made right now, or an empty string. */
+  cannotMake(p: Player, k: RecipeId): string { return recipeProblem(p.pouch, p.items, p.gear, k, benches.some((b) => b.lvl === p.lvl && Math.hypot(b.x - p.x, b.z - p.z) < 3)); }
+  private startMaking(p: Player, k: RecipeId) { const R = RECIPES[k]; if (!R || p.make || p.loading) return; const why = this.cannotMake(p, k); if (why) { this.say(p.id, why); return; } p.make = { k, t: 0, x: p.x, z: p.z, beat: 0.25 }; }
+  private tickMaking(p: Player, dt: number) {
+    const m = p.make!, R = RECIPES[m.k]; if (p.state !== 'alive' || p.hide >= 0 || Math.hypot(p.x - m.x, p.z - m.z) > 0.6) { p.make = null; if (p.state === 'alive') this.say(p.id, 'You stopped working on it'); return; }
+    m.t += dt / (1 - UPGRADES.builder.per * p.up.builder); m.beat -= dt; if (m.beat <= 0 && m.t < R.time - 0.4) { m.beat = R.bench ? 0.85 + this.r.range(0, 0.5) : 1.2 + this.r.range(0, 0.5); this.sound(R.bench ? 'work' : 'fiddle', p.x, p.y + 1, p.z, R.bench ? 0.75 : 0.6, p.lvl); this.noise(p.x, p.z, p.lvl, R.bench ? NOISE.bench : NOISE.craft, p.id); }
+    if (m.t < R.time) return; p.make = null; const why = this.cannotMake(p, m.k); if (why) { this.say(p.id, why); return; }
+    for (const [k, n] of Object.entries(R.mats) as [MatId, number][]) p.pouch[k] -= n; for (const [k, n] of Object.entries(R.loot) as [LootId, number][]) for (let i = 0; i < n; i++) p.items.splice(p.items.indexOf(k), 1); p.gear[R.gives] = Math.min(GEAR[R.gives].max, p.gear[R.gives] + R.n); this.emit({ e: 'made', to: p.id, d: m.k, v: R.n }); this.sound(R.gives === 'rifle' ? 'bolt_close' : 'take', p.x, p.y + 1, p.z, 0.8, p.lvl);
+  }
+  /** A tin with bolts in it. It lands, rattles on for a while, and anything listening goes to see. */
+  private throwLure(p: Player, yaw: number, pitch: number) {
+    if (p.gear.lure <= 0) return; p.gear.lure--; p.make = null; const up = clamp(pitch, -0.6, 0.7), dir = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), reach = clamp(13 + up * 16, 3, 22), eye = new Vector3(p.x, p.y + 1.5, p.z), d = Math.max(0.4, Math.min(reach, this.world.ray(eye, dir.clone(), reach + 0.4, p.lvl) - 0.4)), x = p.x + dir.x * d, z = p.z + dir.z * d, y = this.world.floorAt(x, z, p.y + 1.4, p.lvl);
+    this.lures.push({ t: 0.35 + d * 0.045, n: 5, x, y, z, lvl: p.lvl }); this.emit({ e: 'throw', p: p.id, x: p.x, y: p.y + 1.45, z: p.z, l: p.lvl, d: `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}` });
   }
   gateOpen() { return this.phase === 'day' && this.night > 1; }
 
@@ -179,6 +201,7 @@ export class Sim {
     for (const f of this.fires) f.t -= dt * (f.kind === 'camp' && this.rain > 0.2 ? 1.8 : 1); if (this.fires.some((f) => f.t <= 0)) { this.fires = this.fires.filter((f) => f.t > 0); this.rev++; }
     this.genNoise -= dt; for (const g of generators) if (this.genFuel[g.id] > 0) { this.genFuel[g.id] -= dt; if (this.genFuel[g.id] <= 0) { this.genFuel[g.id] = 0; this.rev++; this.sound('gen_stop', g.x, g.y + 0.4, g.z, 1, 0); } else if (this.genNoise < 0) this.noise(g.x, g.z, 0, NOISE.generator, -1); } if (this.genNoise < 0) this.genNoise = 6;
     for (const s of [...timers.get(this) ?? []]) { s.t -= dt; if (s.t <= 0) { s.p.open = false; timers.get(this)!.delete(s); } }
+    for (const l of this.lures) { l.t -= dt; if (l.t <= 0 && l.n > 0) { l.n--; l.t = this.r.range(1.1, 2.4); this.sound('cans', l.x, l.y + 0.1, l.z, l.n === 4 ? 1 : 0.7, l.lvl); this.noise(l.x, l.z, l.lvl, NOISE.lure, -1); this.rake.lured(this); } } this.lures = this.lures.filter((l) => l.n > 0);
     this.quiet = Math.max(0, this.quiet - dt); while (this.phase === 'night' && this.strange.length && this.phaseT > this.strange[0].t) this.happen(this.strange.shift()!);
     this.rake.update(this, dt); if (this.rake.active && this.rake.state !== 'trapped') this.checkTraps(this.rake, this.rake.lvl, -1);
     this.slowT -= dt; if (this.slowT <= 0) { this.slowT = 1; if (this.rake.clawing >= 0) this.rev++; }
@@ -193,7 +216,7 @@ export class Sim {
     this.nightsSurvived++; const pay = nightPay(this.night); this.pot.add(pay); this.pot.sunrise(); this.phase = 'day'; this.phaseT = 0; this.night++; this.filled.clear(); this.rake.sleep(); this.rake.hunts = 0; const r = new Rng(hash('restock', this.seed, this.night)); piles.forEach((q, i) => { this.pilesLeft[i] = Math.min(Math.round(q.amount * 1.25), this.pilesLeft[i] + Math.round(q.amount * r.range(0.15, 0.4))); }); this.emit({ e: 'dawn', v: pay, d: this.night - 1 }); this.rev++;
   }
   private tickPlayer(p: Player, dt: number) {
-    p.budget = Math.min(0.4, p.budget + dt * 1.06); p.reloadT = Math.max(0, p.reloadT - dt);
+    p.budget = Math.min(0.4, p.budget + dt * 1.06); p.reloadT = Math.max(0, p.reloadT - dt); if (p.reloadT <= 0) { if (p.loading) { const G = GUNS[p.loading as GunId]; p.mags[p.loading as GunId] = Math.min(G.cap, p.gear[G.ammo]); p.loading = 0; } else if (p.wantLoad) { p.wantLoad = false; this.reload(p); } } if (p.make) this.tickMaking(p, dt);
     if (p.gone) { p.goneT += dt; if (p.goneT > 90 && p.state === 'alive') { p.state = 'dead'; this.checkOver(); } }
     if (p.state === 'down') { p.downT -= dt; if (p.downT <= 0) this.die(p); return; } if (p.state !== 'alive') return;
     const hardy = 1 - UPGRADES.hardy.per * p.up.hardy, inside = p.lvl === 1 || !!buildingAt(p.x, p.z) || !!this.build.at('roof', Math.floor(p.x / 2), Math.floor(p.z / 2), 0); p.sheltered = inside;
@@ -204,7 +227,10 @@ export class Sim {
   }
   carried(p: Player) { return slotsUsed(p.items); }
 }
-import { RAKE } from '../data/balance';
-const RAKE_PISTOL = RAKE.driveOffPistol, RAKE_SHOTGUN = RAKE.driveOffShotgun;
+/** Shared by the host, which decides, and the backpack page, which explains. */
+export function recipeProblem(pouch: Pouch, items: readonly string[], gear: Gear, k: RecipeId, bench: boolean): string {
+  const R = RECIPES[k]; if (gear[R.gives] >= GEAR[R.gives].max) return GEAR[R.gives].max === 1 ? 'You already have one' : 'You cannot carry more'; if (R.bench && !bench) return 'Needs the workbench';
+  for (const [m, n] of Object.entries(R.mats) as [MatId, number][]) if (pouch[m] < n) return `Needs ${n} ${m}`; for (const [l, n] of Object.entries(R.loot) as [LootId, number][]) if (items.filter((i) => i === l).length < n) return `Needs ${n > 1 ? n + ' ' : ''}${LOOT[l].name.toLowerCase()}`; return '';
+}
 const timers = new WeakMap<Sim, Set<{ p: Piece; t: number }>>();
 function setT(s: Sim, p: Piece, t: number) { if (!timers.has(s)) timers.set(s, new Set()); timers.get(s)!.add({ p, t }); s.rev++; }

@@ -27,19 +27,47 @@ export const MATS: Record<MatId, { name: string; weight: number }> = {
 };
 export const POUCH_WEIGHT = 90;
 
-export type GearId = 'flashlight' | 'batteries' | 'medkit' | 'flare' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells';
-export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string }> = {
+export type GearId = 'flashlight' | 'batteries' | 'medkit' | 'bandage' | 'flare' | 'lure' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
+/** `made` things cannot be bought. You put them together on the ranch. */
+export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; made?: boolean }> = {
   flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther' },
   batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge' },
   medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Restores 60 health' },
+  bandage: { name: 'Bandage', price: 0, gives: 1, max: 6, note: 'Restores 25 health', made: true },
   flare: { name: 'Flare', price: 25, gives: 1, max: 9, note: 'Burns for 40 seconds' },
-  pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Drives it off for a while' },
+  lure: { name: 'Rattle can', price: 0, gives: 1, max: 4, note: 'Throw it. It goes to look', made: true },
+  pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Six shots. Drives it off for a while' },
   pistolAmmo: { name: 'Pistol rounds', price: 40, gives: 6, max: 48, note: '6 rounds' },
-  shotgun: { name: 'Shotgun', price: 700, gives: 1, max: 1, note: 'Drives it off for longer' },
+  shotgun: { name: 'Shotgun', price: 700, gives: 1, max: 1, note: 'Two shots, very loud. Drives it off for longer' },
   shells: { name: 'Shotgun shells', price: 60, gives: 4, max: 32, note: '4 shells' },
+  rifle: { name: 'Old rifle', price: 0, gives: 1, max: 1, note: 'Five shots, heard everywhere. Drives it off longest', made: true },
+  rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 25, note: '5 rounds' },
 };
 export type Gear = Record<GearId, number>;
-export const NO_GEAR: Gear = { flashlight: 0, batteries: 0, medkit: 0, flare: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0 };
+export const NO_GEAR: Gear = { flashlight: 0, batteries: 0, medkit: 0, bandage: 0, flare: 0, lure: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0, rifle: 0, rifleAmmo: 0 };
+
+export type GunId = 1 | 2 | 3;
+/** cap: shots before reloading. reload: seconds, plus each for every round put in by hand. gap: seconds between shots. noise: how far it is heard. drive: how long a hit keeps it away. deaf: what one shot does to your ears, 0 to 1. */
+export const GUNS: Record<GunId, { gear: 'pistol' | 'shotgun' | 'rifle'; ammo: 'pistolAmmo' | 'shells' | 'rifleAmmo'; cap: number; reload: number; each: number; gap: number; draw: number; noise: number; drive: number; range: number; spread: number; wide: number; deaf: number; count: string }> = {
+  1: { gear: 'pistol', ammo: 'pistolAmmo', cap: 6, reload: 2.1, each: 0, gap: 0.2, draw: 0.35, noise: 130, drive: 38, range: 45, spread: 0.05, wide: 0.5, deaf: 0.34, count: 'rounds' },
+  2: { gear: 'shotgun', ammo: 'shells', cap: 2, reload: 2.9, each: 0, gap: 0.42, draw: 0.45, noise: 175, drive: 70, range: 22, spread: 0.1, wide: 0.6, deaf: 0.62, count: 'shells' },
+  3: { gear: 'rifle', ammo: 'rifleAmmo', cap: 5, reload: 1.5, each: 0.36, gap: 1.2, draw: 0.5, noise: 230, drive: 90, range: 95, spread: 0.022, wide: 0.42, deaf: 0.78, count: 'rounds' },
+};
+export const reloadTime = (g: GunId, n: number) => GUNS[g].reload + GUNS[g].each * n;
+
+export type RecipeId = 'bandage' | 'lure' | 'flare' | 'radio' | 'cell' | 'pistolAmmo' | 'shells' | 'rifleAmmo' | 'rifle';
+/** Things you can put together on the ranch. bench: only at a workbench, and it can be heard. */
+export const RECIPES: Record<RecipeId, { name: string; gives: GearId; n: number; mats: Partial<Record<MatId, number>>; loot: Partial<Record<LootId, number>>; time: number; bench: boolean }> = {
+  bandage: { name: 'Bandage', gives: 'bandage', n: 1, mats: { scrap: 3 }, loot: {}, time: 4, bench: false },
+  lure: { name: 'Rattle can', gives: 'lure', n: 1, mats: { scrap: 3 }, loot: { copper: 1 }, time: 4, bench: false },
+  flare: { name: 'Flare', gives: 'flare', n: 1, mats: { scrap: 3, wood: 2 }, loot: {}, time: 5, bench: false },
+  radio: { name: 'Batteries from a radio', gives: 'batteries', n: 3, mats: {}, loot: { radio: 1 }, time: 5, bench: false },
+  cell: { name: 'Battery', gives: 'batteries', n: 1, mats: { scrap: 2 }, loot: { copper: 1 }, time: 6, bench: true },
+  pistolAmmo: { name: 'Pistol rounds', gives: 'pistolAmmo', n: 4, mats: { metal: 2 }, loot: { copper: 1 }, time: 7, bench: true },
+  shells: { name: 'Shotgun shells', gives: 'shells', n: 2, mats: { scrap: 3 }, loot: { copper: 1 }, time: 6, bench: true },
+  rifleAmmo: { name: 'Rifle rounds', gives: 'rifleAmmo', n: 3, mats: { metal: 2 }, loot: { copper: 2 }, time: 8, bench: true },
+  rifle: { name: 'Mend the antique rifle', gives: 'rifle', n: 1, mats: { metal: 4, wood: 3 }, loot: { rifle: 1, tools: 1 }, time: 14, bench: true },
+};
 
 export const TOKEN_PRICE = 100;
 export const UPGRADE_COST = [2, 4, 8, 15, 25];
@@ -60,7 +88,7 @@ export const PLAYER = {
   radius: 0.3, height: 1.78, eye: 1.66, crouchEye: 1.0, crouchHeight: 1.15,
   walk: 2.5, sprint: 4.7, crouch: 1.25, step: 0.42, reach: 2.6,
   staminaDrain: 1 / 9, staminaRegen: 1 / 13,
-  health: 100, medkit: 60, reviveWindow: 45, reviveTime: 4, reviveHealth: 35,
+  health: 100, medkit: 60, bandage: 25, reviveWindow: 45, reviveTime: 4, reviveHealth: 35,
 };
 export const SURVIVAL = {
   coldNight: 1 / 340, coldRain: 1 / 480, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
@@ -68,7 +96,7 @@ export const SURVIVAL = {
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
 /** How far each noise carries, in meters, before walls and upgrades. */
-export const NOISE = { crouch: 2.5, walk: 8, sprint: 19, door: 13, force: 30, hammer: 27, search: 7, cans: 32, trap: 26, pistol: 95, shotgun: 120, generator: 24, radio: 26 };
+export const NOISE = { crouch: 2.5, walk: 8, sprint: 19, door: 13, force: 30, hammer: 27, search: 7, cans: 32, trap: 26, craft: 7, bench: 17, lure: 62, generator: 24, radio: 26 };
 
 export type Tier = 0 | 1 | 2;
 export const TIERS = [
@@ -100,7 +128,7 @@ export const RAKE = {
   stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, flee: 6.4,
   sight: 21, lightBonus: 1.8, crouchSight: 0.55, darkStill: 0.75,
   damage: 34, damageN1: 24, windup: 0.75, reach: 1.9, cooldown: 1.7,
-  breakDps: 26, breakPerNight: 5, driveOffPistol: 38, driveOffShotgun: 70, trapHold: 9,
+  breakDps: 26, breakPerNight: 5, trapHold: 9,
   minSpawn: 55,
 };
 /** Boldness from 0 (only watches) to 1 (hunts freely). */

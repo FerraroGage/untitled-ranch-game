@@ -41,6 +41,15 @@ export class Rake implements Body {
     if (this.state === 'distant' && this.calm <= 0 && radius > 22) this.t = Math.min(this.t, this.r.range(1, 5));
     if (this.state === 'watch' && radius > 40) this.t = 0;
   }
+  private nerves = 0;
+  /** A shot that missed. Close by it flinches and backs off, but less each time and less as the nights go on. Far off it answers, and comes. */
+  shotAt(sim: Sim, p: Player, noise: number, was: RakeState) {
+    if (this.state === 'asleep' || this.state === 'trapped' || this.state === 'retreat') return; const d = dist(this, p), bold = boldness(sim.night); if (this.lvl === p.lvl && d < 20) { const chance = clamp(0.82 - bold * 0.45 - this.nerves * 0.22 + (noise - 130) / 400 - (was === 'attack' ? 0.25 : 0), 0.06, 0.92); this.nerves = Math.min(4, this.nerves + 1); if (this.r.chance(chance)) { this.calm = Math.max(this.calm, this.r.range(4, 9)); sim.sound('rake_breath', this.x, this.y + 1.5, this.z, 1, this.lvl); this.set('retreat', this.r.range(4, 8)); } else if (was === 'watch' || was === 'stalk' || was === 'test') { if (this.mayHunt(sim) && this.r.chance(0.3 + bold * 0.5)) this.beginHunt(sim); } return; }
+    if (d < noise && this.r.chance(0.55)) this.callT = Math.min(this.callT, this.r.range(2.5, 5.5));
+  }
+  /** Something rattles in the dark. While it is not chasing anyone, it wants to know what that was. */
+  lured(sim: Sim) { if (!this.known || this.known.lvl !== this.lvl || this.knownAge > 0.1) return; if (this.state === 'watch' || this.state === 'test' || (this.state === 'hunt' && this.target >= 0 && !this.sightOf(sim))) this.set('stalk', this.r.range(9, 15)); else if (this.state === 'stalk') this.t = Math.max(this.t, 9); this.goal = null; }
+  private sightOf(sim: Sim) { const p = sim.players.get(this.target); return !!p && this.canSee(sim, p); }
   drive(sim: Sim, seconds: number) { if (this.state === 'asleep') return; this.driven = seconds * (1.15 - boldness(sim.night) * 0.55); this.calm = Math.max(this.calm, 12); sim.sound('rake_hurt', this.x, this.y + 1.6, this.z, 1, 1); this.set('retreat', this.driven); }
   trap(sim: Sim) { sim.sound('rake_hurt', this.x, this.y + 1.2, this.z, 1, 1); this.set('trapped', RAKE.trapHold); }
 
@@ -60,7 +69,7 @@ export class Rake implements Body {
 
   update(sim: Sim, dt: number) {
     if (this.state === 'asleep') return;
-    this.t -= dt; this.knownAge += dt; this.calm -= dt; this.cooldown -= dt; this.callT -= dt; this.speed = 0;
+    this.t -= dt; this.knownAge += dt; this.nerves = Math.max(0, this.nerves - dt / 45); this.calm -= dt; this.cooldown -= dt; this.callT -= dt; this.speed = 0;
     const bold = boldness(sim.night), ps = sim.living(); if (!ps.length) return;
     let p = sim.players.get(this.target); if (!p || p.state !== 'alive') { p = ps.reduce((a, b) => dist(this, a) < dist(this, b) ? a : b); this.target = p.id; }
     let seen: Player | null = null; for (const q of ps) if (this.canSee(sim, q) && (!seen || dist(this, q) < dist(this, seen))) seen = q;

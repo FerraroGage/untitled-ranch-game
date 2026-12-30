@@ -241,3 +241,5 @@ for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F],
   const x0 = -50, x1 = 82, z0 = -106, z1 = 16;
   for (let z = z0; z < z1; z += S) { let s = NaN; for (let x = x0; x <= x1; x += S) { const cx = x + S / 2, cz = z + S / 2, solid = !open(cx, cz) && (open(cx + S, cz) || open(cx - S, cz) || open(cx, cz + S) || open(cx, cz - S) || open(cx + S, cz + S) || open(cx - S, cz - S) || open(cx + S, cz - S) || open(cx - S, cz + S)); if (solid && Number.isNaN(s)) s = x; if (!solid && !Number.isNaN(s)) { boxes.push({ x0: s, x1: x, z0: z, z1: z + S, y0: TUNNEL_Y - 1, y1: TUNNEL_Y + 5, lvl: 1, mat: 'rock' }); s = NaN; } } }
 }
+/** Places with a vice or a drill, where the harder things can be made. */
+export const benches = props.filter((p) => p.m === 'bench_vice_01' || p.m === 'old_drill_press').map((p) => ({ x: p.x, y: p.y, z: p.z, lvl: p.lvl }));

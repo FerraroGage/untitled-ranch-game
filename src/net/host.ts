@@ -1,6 +1,6 @@
 /** Runs the world for everyone. In single player it has exactly one guest: the same device. */
 import { PROTOCOL } from '../config';
-import { NO_GEAR, NO_UPGRADES } from '../data/balance';
+import { NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
 import { Sim, type Player } from '../sim/run';
 import { RAKE_STATES } from '../sim/rake';
 import { fromClient, type LobbyPlayer, type Self, type Slow, type ToClient } from './protocol';
@@ -58,4 +58,4 @@ export class Host {
   }
   private slow(): Slow { const s = this.sim!; return { t: 'slow', rev: s.rev, doors: s.doors.map((d) => ({ open: d.open, locked: d.locked, hp: Math.round(d.hp), barr: Math.round(d.barr), barrT: d.barrT })), pieces: [...s.build.pieces.values()].map((p) => ({ ...p, hp: Math.round(p.hp), y: r3(p.y) })), piles: s.pilesLeft, gens: s.genFuel.map(Math.round), fires: s.fires.map((f) => ({ ...f, t: Math.round(f.t) })), drops: s.drops, notes: s.notes, carcass: s.carcass, searched: [...s.filled.entries()].filter(([, f]) => !f.length).map(([i]) => i) }; }
 }
-export function view(p: Player): Self { return { hp: r2(p.hp), warm: r3(p.warm), food: r3(p.food), stam: p.stam, tired: p.tired, bat: r3(p.bat), light: p.light, items: p.items, pouch: { ...p.pouch }, gear: { ...p.gear }, fuel: p.fuel, cans: p.cans, held: p.held, mag: p.mag, hide: p.hide, payout: p.payout, ack: p.ack, x: p.x, y: p.y, z: p.z, vy: p.vy, lvl: p.lvl, st: p.state, downT: p.downT, sheltered: p.sheltered, ground: p.ground, reload: p.reloadT }; }
+export function view(p: Player): Self { return { hp: r2(p.hp), warm: r3(p.warm), food: r3(p.food), stam: p.stam, tired: p.tired, bat: r3(p.bat), light: p.light, items: p.items, pouch: { ...p.pouch }, gear: { ...p.gear }, fuel: p.fuel, cans: p.cans, held: p.held, mag: p.held ? p.mags[p.held] : 0, make: p.make && { k: p.make.k, t: r3(Math.min(1, p.make.t / RECIPES[p.make.k].time)) }, hide: p.hide, payout: p.payout, ack: p.ack, x: p.x, y: p.y, z: p.z, vy: p.vy, lvl: p.lvl, st: p.state, downT: p.downT, sheltered: p.sheltered, ground: p.ground, reload: p.reloadT }; }

@@ -13,6 +13,14 @@ Choices made while building, so they can be changed later.
 - **Single player is a host with one guest**: the same code path as co-op.
 - **The creature** is an original sculpt made for this game. The CGTrader model needs a login, is tagged "no AI", and a public web game would hand its files to anyone. It sits behind one interface (the `Creature` class in `src/render/rig.ts`), so swapping it is one change.
 - **Guns** fire where you look, and a hit drives the Rake off. It has no health.
+- **Guns hold a few rounds** (pistol 6, shotgun 2, rifle 5) and are loaded by hand, piece by piece. Your own shot happens at once on your screen and the host decides what it hit.
+- **A shot is a trade.** A hit drives the Rake off. A near miss usually makes it flinch, less each time and less on later nights. Anywhere else it tells the Rake where you are.
+- **Loud shots hurt your ears.** Everything goes dull and a thin tone rings for some seconds, worse indoors and underground, and a little if a friend fires next to you. The ringing can be turned off in Settings.
+- **The world reacts to shots.** Birds leave the trees, animals and insects go quiet for up to 40 seconds, and at night something may answer.
+- **Gun sounds are recordings** of real guns, layered from several microphones. The ringing tone is a recorded wine glass.
+- **Making things takes time and you must stand still.** Bandages, flares, rattle cans and radio batteries can be made anywhere. Batteries, ammunition and mending the antique rifle need a workbench, and hammering there can be heard outside. Single player does not pause for it.
+- **The rifle cannot be bought.** It has to be found and mended, and it is the loudest thing in the game.
+- **Resolution looks after itself.** When drawing runs late the picture is drawn with fewer pixels and sharpened, down to half. It climbs back slowly and remembers which step was too much. It leaves the picture alone when the processor is the slow part.
 - **Flat batteries** slowly recover a little charge, so nobody is left with no light at all.
 - **No open-source license.** The game may be sold, so the code stays all rights reserved. Assets keep their own licenses, listed in `CREDITS.md`.
 - **Closing the game mid-run** loses the pot and what you carried, like dying, but the gear you brought comes home. Otherwise closing the window would be a way to dodge a death.

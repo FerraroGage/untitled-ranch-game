@@ -1,5 +1,5 @@
 /** Messages between devices. Everything that arrives is checked here before the game sees it. */
-import { GEAR, PIECES, UPGRADES, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
+import { GEAR, PIECES, RECIPES, UPGRADES, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
 import type { Cmd, SimEvent, Joiner, Fire, DoorState } from '../sim/run';
 import type { Input } from '../sim/move';
 import type { Piece } from '../sim/building';
@@ -10,8 +10,8 @@ export const makeCode = (rand = Math.random) => Array.from({ length: 4 }, () => 
 export const cleanCode = (s: string) => { const c = s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); return c.length === 4 && [...c].every((l) => LETTERS.includes(l)) ? c : null; };
 
 export type Num = number;
-export interface PlayerView { id: number; name: string; color: number; x: Num; y: Num; z: Num; lvl: 0 | 1; yaw: Num; pitch: Num; speed: Num; st: 'alive' | 'down' | 'dead' | 'left'; crouch: boolean; light: boolean; good: boolean; held: 0 | 1 | 2; hide: boolean; downT: Num; gone: boolean; bat: Num }
-export interface Self { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; items: string[]; pouch: { scrap: Num; wood: Num; metal: Num }; gear: Gear; fuel: Num; cans: Num; held: 0 | 1 | 2; mag: Num; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num }
+export interface PlayerView { id: number; name: string; color: number; x: Num; y: Num; z: Num; lvl: 0 | 1; yaw: Num; pitch: Num; speed: Num; st: 'alive' | 'down' | 'dead' | 'left'; crouch: boolean; light: boolean; good: boolean; held: 0 | 1 | 2 | 3; hide: boolean; downT: Num; gone: boolean; bat: Num }
+export interface Self { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; items: string[]; pouch: { scrap: Num; wood: Num; metal: Num }; gear: Gear; fuel: Num; cans: Num; held: 0 | 1 | 2 | 3; mag: Num; make: { k: RecipeId; t: Num } | null; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num }
 export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num; speed: Num; crouch: boolean; claw: boolean }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; me: Self; over: boolean }
 export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[] }
@@ -29,12 +29,13 @@ export const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\
 export function cleanGear(v: unknown): Gear { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(GEAR) as GearId[]).map((k) => [k, int(o[k], 0, GEAR[k].max) ? o[k] : 0])) as Gear; }
 export function cleanUp(v: unknown): Upgrades { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(UPGRADES) as UpgradeId[]).map((k) => [k, int(o[k], 0, 5) ? o[k] : 0])) as Upgrades; }
 const input = (v: unknown): v is Input => obj(v) && int(v.s) && n(v.mx, -1.01, 1.01) && n(v.mz, -1.01, 1.01) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) && b(v.sprint) && b(v.crouch) && n(v.dt, 0, 0.11);
-const withId = ['door', 'force', 'search', 'pile', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup'], plain = ['unhide', 'sell', 'leave', 'med', 'eat', 'battery', 'flare'];
+const withId = ['door', 'force', 'search', 'pile', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup'], plain = ['unhide', 'sell', 'leave', 'med', 'eat', 'battery', 'flare', 'bandage', 'reload', 'stop'];
 export function validCmd(v: unknown): Cmd | null {
   if (!obj(v) || typeof v.c !== 'string') return null; const c = v.c;
   if (withId.includes(c)) return int(v.id) ? { c, id: v.id } as Cmd : null; if (plain.includes(c)) return { c } as Cmd;
   if (c === 'light') return b(v.on) ? { c, on: v.on } : null; if (c === 'take') return int(v.id) && int(v.i, 0, 40) ? { c, id: v.id, i: v.i } : null; if (c === 'drop') return int(v.i, 0, 40) ? { c, i: v.i } : null;
-  if (c === 'hold') return int(v.h, 0, 2) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
+  if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null; if (c === 'lure') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null;
+  if (c === 'hold') return int(v.h, 0, 3) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
   if (c === 'build') return typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) && int(v.gx, -100, 100) && int(v.gz, -100, 100) && int(v.gy, 0, 3) && int(v.r, 0, 3) ? { c, k: v.k as 'wall', t: v.t as 0, gx: v.gx, gz: v.gz, gy: v.gy, r: v.r } : null;
   return null;
 }
@@ -51,8 +52,8 @@ export function fromClient(v: unknown): ToHost | null {
   return null;
 }
 const pos = (v: unknown) => obj(v) && n(v.x, -500, 500) && n(v.y, -100, 200) && n(v.z, -500, 500) && int(v.lvl, 0, 1);
-const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, 3) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 2);
-const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.fuel, v.cans, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload].every((q) => n(q, -1e6, 1e9)) && Array.isArray(v.items) && v.items.length < 64 && v.items.every((i: unknown) => str(i, 12)) && obj(v.pouch) && obj(v.gear) && ['alive', 'down', 'dead', 'left'].includes(v.st);
+const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, 3) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 3);
+const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.fuel, v.cans, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload].every((q) => n(q, -1e6, 1e9)) && Array.isArray(v.items) && v.items.length < 64 && v.items.every((i: unknown) => str(i, 12)) && obj(v.pouch) && obj(v.gear) && int(v.held, 0, 3) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
 const list = (v: unknown, max: number, f: (q: any) => boolean) => Array.isArray(v) && v.length <= max && v.every(f);
 /** Checks a message from the host. */
 export function fromHost(v: unknown): ToClient | null {

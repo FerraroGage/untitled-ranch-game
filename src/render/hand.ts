@@ -26,6 +26,8 @@ export class Hand {
     const at = (n: string) => this.bones[n].getWorldPosition(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0); for (const f of FINGERS) this.axis[f] = at(f + '-distal').sub(at(f + '-proximal')).setY(0).normalize().cross(up).normalize(); this.axis.thumb = at('thumb-distal').sub(at('thumb-metacarpal')).normalize().cross(up).normalize();
     const c = new THREE.Mesh(Hand.cuff, Hand.cloth); this.sleeve.add(c); this.group.add(g, this.sleeve); if (left) this.group.scale.x = -1;
   }
+  /** Where the thumb and first finger meet in a pose, for putting them exactly on something small. */
+  pinch(p: Pose) { this.pose(p); this.group.updateMatrixWorld(true); const a = this.bones['index-distal'], b = this.bones['thumb-distal'], c = this.bones['index-intermediate'], v = (o: THREE.Object3D) => this.group.worldToLocal(o.getWorldPosition(new THREE.Vector3())), i = v(a), k = v(c); return i.clone().add(i.clone().sub(k).multiplyScalar(0.55)).lerp(v(b), 0.45).multiply(this.group.scale); }
   pose(p: Pose) {
     const w = p.wrist ?? [0, 0]; this.sleeve.rotation.set(w[0], w[1], 0, 'YXZ');
     FINGERS.forEach((f, i) => { const c = p[f], s = (p.spread ?? 0) * (1.2 - i) * 0.5; (['-proximal', '-intermediate', '-distal'] as const).forEach((k, j) => { const b = this.bones[f + k]; b.quaternion.setFromAxisAngle(this.axis[f], -c[j]); if (!j) { this.e.set(0, s, 0); b.quaternion.premultiply(this.q.setFromEuler(this.e)); } }); });

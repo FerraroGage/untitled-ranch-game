@@ -99,6 +99,11 @@ The creature, the coats, the glove leather and stitching, and the deer were made
 
 | Name | Author | License |
 |---|---|---|
+| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak and contributors | CC0 |
+| [Equipment Clicks III](https://opengameart.org/content/equipment-clicks-iii) | LFA | CC0 |
+| [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo | CC0 |
+| [Handgun reload sound effect](https://opengameart.org/content/handgun-reload-sound-effect) | zer0_sol | CC0 |
+| [Gun reload sound effects](https://opengameart.org/content/gun-reload-sound-effects) | BMacZero | CC0 |
 | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck | CC0 |
 | [80 CC0 creature SFX 2](https://opengameart.org/content/80-cc0-creture-sfx-2) | rubberduck | CC0 |
 | [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 |

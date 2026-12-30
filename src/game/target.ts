@@ -1,5 +1,5 @@
 /** Finds the one thing the Use button would act on, and where a new piece would go. */
-import { DROPBOX, GATE, buildingAt, containers, generators, groundY, hatches, hides, openings, piles } from '../sim/layout';
+import { DROPBOX, GATE, benches, buildingAt, containers, generators, groundY, hatches, hides, openings, piles } from '../sim/layout';
 import { stoves, type Cmd } from '../sim/run';
 import { PIECES, PLAYER, TIERS, TRAP_MAT, UPGRADES, WALL_H, type PieceKind, type Tier } from '../data/balance';
 import { LOOT, type LootId } from '../data/balance';
@@ -19,6 +19,7 @@ export function findTarget(c: Client, yaw: number, pitch: number, searched: Set<
   piles.forEach((p, i) => { if (p.lvl === me.lvl && s.piles[i] > 0) add(p.x, p.y + 0.4, p.z, 3.4, 0.8, () => ({ key: 'p' + i, kind: 'pile', text: p.mat === 'fuel' ? 'Take a fuel can' : `Gather ${NAMES[p.mat]}`, hold: p.mat === 'fuel' ? 0.5 : 0.85, cmd: { c: 'pile', id: i } })); });
   for (const h of hides) if (h.lvl === me.lvl) add(h.x, h.y + 0.5, h.z, 2.3, 0.5, () => ({ key: 'h' + h.id, kind: 'hide', text: h.name.toLowerCase().startsWith('under') || h.name.toLowerCase().startsWith('in') || h.name.toLowerCase().startsWith('behind') ? `Hide ${h.name.toLowerCase()}` : `Hide: ${h.name.toLowerCase()}`, hold: 0.45, cmd: { c: 'hide', id: h.id } }));
   for (const h of hatches) { const down = me.lvl === 0, x = down ? h.ax : h.bx, z = down ? h.az : h.bz; add(x, (down ? groundOr(x, z) : -8.4) + 0.3, z, 2.9, 0.85, () => ({ key: 'hatch' + h.id, kind: 'hatch', text: down ? 'Climb down' : 'Climb up', hold: 0.6, cmd: { c: 'hatch', id: h.id } })); }
+  benches.forEach((v, i) => { if (v.lvl === me.lvl) add(v.x, v.y + 0.15, v.z, 2.6, 0.45, () => ({ key: 'w' + i, kind: 'bench', text: 'Use the workbench', hold: 0, cmd: { c: 'stop' } })); });
   if (!me.lvl) {
     openings.forEach((o, i) => { const d = s.doors[i]; if (!d || Math.abs(o.x - ex) > 4.5 || Math.abs(o.z - ez) > 4.5) return; if (d.barr > 0) add(o.x, o.y + o.h / 2, o.z, 2.6, 0.55, () => ({ key: 'b' + i, kind: 'pry', text: 'Pry the boards off', hold: 1.4, cmd: { c: 'unbuild', id: 1000 + i } })); else if (o.kind !== 'window' && d.hp > 0) add(o.x, Math.min(o.y + 1.1, ey), o.z, o.kind === 'barn' ? 3.6 : 2.7, o.kind === 'barn' ? 1.2 : 0.5, () => d.locked ? { key: 'l' + i, kind: 'locked', text: 'Locked. Hold to force it', hold: 1.7, cmd: { c: 'force', id: i }, tap: { c: 'door', id: i } } : { key: 'o' + i, kind: 'door', text: d.open ? 'Close' : 'Open', hold: 0, cmd: { c: 'door', id: i } }); });
     for (const g of generators) add(g.x, g.y + 0.35, g.z, 2.8, 0.5, () => ({ key: 'g' + g.id, kind: 'gen', text: s.gens[g.id] > 0 ? (me.fuel ? `Add fuel (runs ${Math.ceil(s.gens[g.id] / 60)} more min)` : 'Running') : me.fuel ? 'Fuel it and start it' : 'Try the generator', hold: 1.3, cmd: { c: 'gen', id: g.id } }));
