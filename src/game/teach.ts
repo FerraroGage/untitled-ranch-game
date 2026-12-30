@@ -1,0 +1,30 @@
+/** Short prompts on the first day. Each one appears when it is useful and goes away once you have done it. */
+import type { Client } from '../net/client';
+import type { Input } from '../input/input';
+import { BUILDINGS } from '../sim/layout';
+interface Step { id: string; when: (c: Client) => boolean; done: (c: Client, f: Flags) => boolean; text: (d: Input['device']) => string; max?: number }
+export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean }
+const k = (d: Input['device'], key: string, pad: string, touch: string) => d === 'touch' ? touch : `<kbd>${d === 'pad' ? pad : key}</kbd>`;
+const day = (c: Client, t = 0) => c.fast!.phase === 'day' && c.fast!.night === 1 && c.fast!.pt > t, night = (c: Client, t = 0) => c.fast!.phase === 'night' && c.fast!.pt > t;
+const STEPS: Step[] = [
+  { id: 'move', when: () => true, done: (_, f) => f.moved > 5 && f.looked > 0.6, text: (d) => d === 'touch' ? 'Left thumb walks. Push it all the way to run. Right thumb looks around.' : d === 'pad' ? 'Left stick walks, right stick looks.' : '<kbd>W A S D</kbd> to walk, mouse to look, <kbd>Shift</kbd> to run.' },
+  { id: 'house', when: (c) => day(c), done: (c) => BUILDINGS.some((b) => Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 13), text: () => 'You have until dark. Follow the road to the farmhouse.', max: 90 },
+  { id: 'search', when: (c) => day(c), done: (_, f) => f.searched > 1, text: (d) => `Search drawers, shelves and crates. Hold ${k(d, 'E', 'A', 'the hand button')}.`, max: 90 },
+  { id: 'bag', when: (c) => (c.me?.items.length ?? 0) > 0, done: (_, f) => f.bag, text: (d) => `Loot sells at the drop box by the gate. ${k(d, 'Tab', 'Y', 'The backpack button')} shows what you carry, and a map.`, max: 40 },
+  { id: 'gather', when: (c) => day(c, 60), done: (_, f) => f.gathered > 1, text: () => 'Gather wood and scrap from piles. You need it to board up doors and windows.', max: 80 },
+  { id: 'build', when: (c) => (c.me?.pouch.wood ?? 0) + (c.me?.pouch.scrap ?? 0) >= 4, done: (_, f) => f.built > 0, text: (d) => `${k(d, 'B', 'LB', 'The hammer button')} to build. Pick Barricade and look at a window or door to board it up.`, max: 80 },
+  { id: 'watch', when: (c) => day(c, 300), done: (_, f) => f.watch, text: (d) => `Hold ${k(d, 'T', 'the right stick', 'the watch button')} to check the time. Dark comes at half past six.`, max: 30 },
+  { id: 'light', when: (c) => night(c), done: (_, f) => f.lit, text: (d) => `${k(d, 'F', 'X', 'The flashlight button')} for your light. It helps you see, and helps other things see you.`, max: 30 },
+  { id: 'quiet', when: (c) => night(c, 25), done: (_, f) => f.crouched > 3, text: (d) => `Noise carries. ${k(d, 'Ctrl', 'B', 'The crouch button')} to move quietly. Running can be heard far away.`, max: 25 },
+  { id: 'insects', when: (c) => night(c, 60), done: () => false, text: () => 'Listen to the insects. When they stop, get inside and keep still.', max: 14 },
+  { id: 'warm', when: (c) => (c.me?.warm ?? 1) < 0.5, done: (_, f) => f.fire, text: () => 'You are getting cold. Light a stove or a campfire. Wood or scrap will burn.', max: 25 },
+  { id: 'gate', when: (c) => c.fast!.phase === 'day' && c.fast!.night === 2, done: (_, f) => f.sold, text: () => 'You made it. Sell loot at the drop box. Walk out of the gate to keep your pay, or stay another night for more.', max: 60 },
+];
+export class Teach {
+  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false }; private gap = 2.5;
+  constructor(private taught: string[], private save: () => void) {}
+  update(c: Client, dt: number, d: Input['device'], busy: boolean): string | null {
+    if (!c.fast || !c.me || c.me.st !== 'alive') return null; if (this.now) { this.t += dt; if (this.now.done(c, this.flags) || this.t > (this.now.max ?? 60)) { this.taught.push(this.now.id); this.save(); this.now = null; this.gap = 1.6; return null; } return busy ? null : this.now.text(d); }
+    this.gap -= dt; if (this.gap > 0) return null; for (const s of STEPS) if (!this.taught.includes(s.id)) { if (s.done(c, this.flags) && s.id !== 'move') { this.taught.push(s.id); this.save(); continue; } if (s.when(c)) { this.now = s; this.t = 0; return null; } } return null;
+  }
+}
