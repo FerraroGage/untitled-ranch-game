@@ -24,6 +24,9 @@ Choices made while building, so they can be changed later.
 - **Things on the ground** are placed from one seed. Stones are cut out of two scanned sets, then stretched, turned and sunk, so no two match. They are only for looks and never block you.
 - **Seeing through doors.** Inside a building, only what lines up with a door or window is drawn. The moon's shadows and the nearest lamp's shadows refresh on alternate frames.
 - **The far screech** is made of real recordings: elk, barn owl and fox, slowed and echoed. You hear it while the Rake roams. When it is close, the animals go quiet instead.
+- **Music** was written for the game and is played with recorded notes from real instruments: strumstick, harmonica, fiddle, upright piano, cellos, double bass and bowed psaltery. `tools/music.py` is the score.
+- **The two day tunes each have a sour twin** in the same timing. The game slides from one to the other as the day runs out, when you are hurt, or in rain. There are long gaps between tunes.
+- **Silence is the warning.** Music stops dead when the Rake is near. If it hunts you there is a second of nothing, then the chase music. Hiding is silent. Music has its own volume slider.
 - **Its eyes** show as two faint points in the dark from about 60 meters, before the body can be seen. They fade up close.
 - **It freezes for half a second** when it spots you, then drops to all fours. That gives you a moment to react.
 - **The hand** uses an open WebXR hand for its shape and joints, with a leather glove made for this game over it.

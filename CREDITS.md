@@ -1,6 +1,6 @@
 # Credits
 
-The creature, the coats, the glove leather and stitching, and the deer were made for this game with the scripts in `tools`. Everything else is listed here with its author, license and link. Sounds were cut and levelled, never synthesized.
+The creature, the coats, the glove leather and stitching, and the deer were made for this game with the scripts in `tools`. Everything else is listed here with its author, license and link. Sounds were cut and levelled, never synthesized. The music was written for this game and is played with recorded notes from real instruments.
 
 ## Scanned models
 
@@ -114,6 +114,13 @@ The creature, the coats, the glove leather and stitching, and the deer were made
 | [BigSoundBank recordings (doors, footsteps, weather, insects, engine, guns and more)](https://bigsoundbank.com/) | Joseph Sardin | CC0 |
 | [Yellowstone Sound Library (coyotes, wolves, elk, red fox, loon, raven, squirrel, fire, wind)](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm) | National Park Service | public domain |
 | [National Park sound gallery (Denali wolf, Yosemite spotted owl, Great Sand Dunes elk and coyotes, Great Basin poorwill)](https://www.nps.gov/subjects/sound/gallery.htm) | National Park Service | public domain |
+
+## Music
+
+| Name | Author | License |
+|---|---|---|
+| [Versilian Community Sample Library (strumstick, harmonica, upright piano, bowed psaltery, bass drum)](https://github.com/sgossner/VCSL) | Versilian Studios and contributors | CC0 |
+| [VSCO 2 Community Edition (fiddle, cellos, violas, double bass)](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | CC0 |
 
 ## Typefaces
 
