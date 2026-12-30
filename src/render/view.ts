@@ -4,7 +4,7 @@ import { BUILDINGS, FENCE, GATE, TUNNEL_Y, buildingAt, generators, groundY, hatc
 import { PLAYER, type LootId, type Tier } from '../data/balance';
 import { angDiff, clamp, lerp, noise2, smooth } from '../core/rng';
 import { clockAt, darkness, weatherAt, type Weather } from '../sim/sky';
-import { cellCenter, type Piece } from '../sim/building';
+import { cellCenter, isTrap, type Piece } from '../sim/building';
 import type { Client } from '../net/client';
 import type { SimEvent } from '../sim/run';
 import { Builder, Kit, type Level, QUALITY, type Quality, U, roofsOnMap, roomOf } from './kit';
@@ -106,4 +106,4 @@ export class View {
   /** Lowers the resolution when frames take too long, raises it again when there is room. */
   autoScale(ms: number) { const goal = 1000 / this.q.fps; if (ms > goal * 1.18) this.post.setScale(Math.max(0.5, this.post.scale - 0.08)); else if (ms < goal * 0.8 || (ms < goal * 1.03 && this.q.fps >= 60)) this.post.setScale(Math.min(1, this.post.scale + 0.04)); }
 }
-let roofKey = ''; function roofsOnMapIf(kit: Kit, list: Piece[]) { const r = list.filter((p) => p.k === 'roof'), k = r.map((p) => p.id).join(); if (k === roofKey) return; roofKey = k; roofsOnMap(kit.map, r.map((p) => ({ x: p.gx * 2, z: p.gz * 2, y: p.y + (p.gy + 1) * 2.5 }))); }
+let roofKey = ''; function roofsOnMapIf(kit: Kit, list: Piece[]) { const r = list.filter((p) => p.k === 'roof'), bare = list.filter((p) => p.gy === 0 && (p.k === 'foundation' || isTrap(p.k))), k = r.map((p) => p.id).join() + '|' + bare.map((p) => p.id).join(); if (k === roofKey) return; roofKey = k; roofsOnMap(kit.map, r.map((p) => ({ x: p.gx * 2, z: p.gz * 2, y: p.y + (p.gy + 1) * 2.5 })), bare.map((p) => { const [x, z] = cellCenter(p.gx, p.gz); return { x, z, r: p.k === 'foundation' ? 1.25 : 0.65 }; })); }

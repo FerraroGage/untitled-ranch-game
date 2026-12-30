@@ -31,9 +31,10 @@ export function makeMap() {
   return { map: t, height: ht, data: d.slice() };
 }
 /** Player roofs keep the sky and the lamps of others out. */
-export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z: number; y: number }[]) {
+export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z: number; y: number }[], bare: { x: number; z: number; r: number }[] = []) {
   const d = m.map.image.data as unknown as Uint8Array; d.set(m.data); const M = (HALF * 2) / MAP;
   for (const r of roofs) for (let j = Math.floor((r.z + HALF) / M); j < (r.z + 2 + HALF) / M; j++) for (let i = Math.floor((r.x + HALF) / M); i < (r.x + 2 + HALF) / M; i++) { const k = (j * MAP + i) * 4; d[k] = Math.min(d[k], 60); d[k + 1] = 7 * 30; d[k + 3] = clamp(Math.round((r.y + 6) * 8), 0, 254); }
+  for (const b of bare) for (let j = Math.max(0, Math.floor((b.z - b.r + HALF) / M)); j < Math.min(MAP, (b.z + b.r + HALF) / M); j++) for (let i = Math.max(0, Math.floor((b.x - b.r + HALF) / M)); i < Math.min(MAP, (b.x + b.r + HALF) / M); i++) d[(j * MAP + i) * 4 + 2] = Math.max(d[(j * MAP + i) * 4 + 2], 210);
   m.map.needsUpdate = true;
 }
 export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind: { value: 0.4 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 } };
