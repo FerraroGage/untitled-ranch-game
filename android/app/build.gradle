@@ -7,9 +7,11 @@ android {
         applicationId "io.github.ferrarogage.ranch"
         minSdk 26
         targetSdk 36
-        versionName "1.4.0"
-        versionCode 10400
+        versionName "1.5.0"
+        versionCode 10500
+        buildConfigField "String", "UPDATES", "\"https://github.com/FerraroGage/untitled-ranch-game/releases/download/\""
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
         // Set these to sign with your own key. Without them the release build is left unsigned.
         if (System.getenv("RANCH_KEYSTORE")) own {
@@ -19,7 +21,11 @@ android {
             keyPassword System.getenv("RANCH_KEYSTORE_PASSWORD")
         }
     }
-    buildTypes { release { signingConfig signingConfigs.findByName("own") } }
+    buildTypes {
+        release { signingConfig signingConfigs.findByName("own") }
+        // Test builds can fetch their update from the computer running the emulator.
+        debug { if (System.getenv("RANCH_UPDATES")) buildConfigField "String", "UPDATES", "\"${System.getenv("RANCH_UPDATES")}\"" }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 

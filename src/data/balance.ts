@@ -27,9 +27,12 @@ export const MATS: Record<MatId, { name: string; weight: number }> = {
 };
 export const POUCH_WEIGHT = 90;
 
-export type GearId = 'flashlight' | 'batteries' | 'medkit' | 'bandage' | 'flare' | 'lure' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
+export type GearId = 'axe' | 'spade' | 'pick' | 'flashlight' | 'batteries' | 'medkit' | 'bandage' | 'flare' | 'lure' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
 /** `made` things cannot be bought. You put them together on the ranch. */
 export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; made?: boolean }> = {
+  axe: { name: 'Axe', price: 30, gives: 1, max: 1, note: 'Cuts down trees for wood' },
+  spade: { name: 'Shovel', price: 25, gives: 1, max: 1, note: 'Digs up what is buried' },
+  pick: { name: 'Pickaxe', price: 45, gives: 1, max: 1, note: 'Breaks rusty boulders for metal' },
   flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther' },
   batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge' },
   medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Restores 60 health' },
@@ -44,7 +47,7 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 25, note: '5 rounds' },
 };
 export type Gear = Record<GearId, number>;
-export const NO_GEAR: Gear = { flashlight: 0, batteries: 0, medkit: 0, bandage: 0, flare: 0, lure: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0, rifle: 0, rifleAmmo: 0 };
+export const NO_GEAR: Gear = { axe: 0, spade: 0, pick: 0, flashlight: 0, batteries: 0, medkit: 0, bandage: 0, flare: 0, lure: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0, rifle: 0, rifleAmmo: 0 };
 
 export type GunId = 1 | 2 | 3;
 /** cap: shots before reloading. reload: seconds, plus each for every round put in by hand. gap: seconds between shots. noise: how far it is heard. drive: how long a hit keeps it away. deaf: what one shot does to your ears, 0 to 1. */
@@ -55,9 +58,19 @@ export const GUNS: Record<GunId, { gear: 'pistol' | 'shotgun' | 'rifle'; ammo: '
 };
 export const reloadTime = (g: GunId, n: number) => GUNS[g].reload + GUNS[g].each * n;
 
-export type RecipeId = 'bandage' | 'lure' | 'flare' | 'radio' | 'cell' | 'pistolAmmo' | 'shells' | 'rifleAmmo' | 'rifle';
+export type WorkId = 'chop' | 'dig' | 'mine';
+/** Work with tools. swing: seconds for one stroke. hits: strokes to finish. noise: how far each one is heard. */
+export const WORK: Record<WorkId, { gear: 'axe' | 'spade' | 'pick'; n: 1 | 2 | 3; swing: number; hits: number; noise: number; tired: number }> = {
+  chop: { gear: 'axe', n: 1, swing: 0.95, hits: 5, noise: 40, tired: 0.045 }, dig: { gear: 'spade', n: 2, swing: 1.25, hits: 4, noise: 13, tired: 0.03 }, mine: { gear: 'pick', n: 3, swing: 1.1, hits: 5, noise: 52, tired: 0.05 },
+};
+/** wood: what one tree gives. fall: seconds from the last stroke to the ground. crash: how far that is heard. */
+export const TREE = { wood: 15, fall: 2.3, crash: 85, spots: 7 };
+export type RecipeId = 'axe' | 'spade' | 'pick' | 'bandage' | 'lure' | 'flare' | 'radio' | 'cell' | 'pistolAmmo' | 'shells' | 'rifleAmmo' | 'rifle';
 /** Things you can put together on the ranch. bench: only at a workbench, and it can be heard. */
 export const RECIPES: Record<RecipeId, { name: string; gives: GearId; n: number; mats: Partial<Record<MatId, number>>; loot: Partial<Record<LootId, number>>; time: number; bench: boolean }> = {
+  axe: { name: 'Axe', gives: 'axe', n: 1, mats: { scrap: 3, wood: 2 }, loot: {}, time: 5, bench: false },
+  spade: { name: 'Shovel', gives: 'spade', n: 1, mats: { scrap: 3, wood: 2 }, loot: {}, time: 5, bench: false },
+  pick: { name: 'Pickaxe', gives: 'pick', n: 1, mats: { scrap: 5, wood: 3 }, loot: {}, time: 7, bench: false },
   bandage: { name: 'Bandage', gives: 'bandage', n: 1, mats: { scrap: 3 }, loot: {}, time: 4, bench: false },
   lure: { name: 'Rattle can', gives: 'lure', n: 1, mats: { scrap: 3 }, loot: { copper: 1 }, time: 4, bench: false },
   flare: { name: 'Flare', gives: 'flare', n: 1, mats: { scrap: 3, wood: 2 }, loot: {}, time: 5, bench: false },

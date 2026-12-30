@@ -7,12 +7,14 @@ import type { Client, Uplink } from './client';
 
 const OPTIONS = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
 export const BLOCKED = 'This network is blocking the connection. School and guest Wi-Fi often do. Try a phone hotspot or home Wi-Fi.';
+const NO_SERVER = 'Could not reach the meeting server. Check your internet connection.';
+const reached = (peer: Peer) => new Promise<'open' | 'taken' | 'fail'>((done) => { const timer = setTimeout(() => done('fail'), 12000); peer.once('open', () => { clearTimeout(timer); done('open'); }); peer.once('error', (e) => { clearTimeout(timer); done(e.type === 'unavailable-id' ? 'taken' : 'fail'); }); });
 /** Two channels: one that must arrive in order, one where only the newest matters. */
 export async function openRoom(getHost: () => Host, onState: (s: string) => void, wanted?: string): Promise<{ code: string; close(): void }> {
-  for (let tries = 0; tries < 6; tries++) {
+  let fails = 0; for (let tries = 0; tries < 6; tries++) {
     const code = wanted && tries === 0 ? wanted : makeCode(); const peer = new Peer(PEER_PREFIX + code, OPTIONS);
-    const ok = await new Promise<'open' | 'taken' | 'fail'>((done) => { const timer = setTimeout(() => done('fail'), 12000); peer.once('open', () => { clearTimeout(timer); done('open'); }); peer.once('error', (e) => { clearTimeout(timer); done(e.type === 'unavailable-id' ? 'taken' : 'fail'); }); });
-    if (ok === 'taken') { peer.destroy(); continue; } if (ok === 'fail') { peer.destroy(); throw new Error('Could not reach the meeting server. Check your internet connection.'); }
+    const ok = await reached(peer);
+    if (ok === 'taken') { peer.destroy(); continue; } if (ok === 'fail') { peer.destroy(); if (++fails > 2) throw new Error(NO_SERVER); if (wanted) tries = -1; await new Promise((r) => setTimeout(r, 900 * fails)); continue; }
     const pair = new Map<string, { main: DataConnection; quick?: DataConnection; end?: ReturnType<Host['connect']> }>();
     peer.on('connection', (c) => {
       const key = String((c.metadata as { k?: unknown } | undefined)?.k ?? '').slice(0, 40); if (!key) { c.close(); return; }
@@ -27,8 +29,9 @@ export async function openRoom(getHost: () => Host, onState: (s: string) => void
 }
 /** Joins a room. Resolves once messages can flow. */
 export async function joinRoom(code: string, client: () => Client, onLost: () => void): Promise<Uplink> {
-  const peer = new Peer(OPTIONS), key = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  await new Promise<void>((ok, no) => { const t = setTimeout(() => no(new Error('Could not reach the meeting server. Check your internet connection.')), 12000); peer.once('open', () => { clearTimeout(t); ok(); }); peer.once('error', () => { clearTimeout(t); no(new Error('Could not reach the meeting server. Check your internet connection.')); }); }).catch((e) => { peer.destroy(); throw e; });
+  const key = Math.random().toString(36).slice(2) + Date.now().toString(36); let peer!: Peer;
+  // Phones drop a connection now and then, so one failure is not the end.
+  for (let go = 0; ; go++) { peer = new Peer(OPTIONS); if (await reached(peer) === 'open') break; peer.destroy(); if (go >= 2) throw new Error(NO_SERVER); await new Promise((r) => setTimeout(r, 900 * (go + 1))); }
   const main = peer.connect(PEER_PREFIX + code, { reliable: true, label: 'main', metadata: { k: key } });
   await new Promise<void>((ok, no) => { const t = setTimeout(() => no(new Error(BLOCKED)), 16000); main.once('open', () => { clearTimeout(t); ok(); }); peer.on('error', (e) => { clearTimeout(t); no(new Error(e.type === 'peer-unavailable' ? `Nobody is using the code ${code}. Check the letters.` : BLOCKED)); }); }).catch((e) => { peer.destroy(); throw e; });
   const quick = peer.connect(PEER_PREFIX + code, { reliable: false, label: 'quick', metadata: { k: key } }); main.on('data', (d) => client().receive(d)); quick.on('data', (d) => client().receive(d));

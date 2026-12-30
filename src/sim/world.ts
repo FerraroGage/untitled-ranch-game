@@ -58,6 +58,8 @@ export class World {
     this.solids.set(ref, list);
     for (const b of list) { b.ref = ref; this.hash.add(b); if (blocksPath) this.markPortal(ref, b); }
   }
+  /** Takes away something that was always there, like a tree. Paths still go around the spot. */
+  clear(b: Box) { this.hash.remove(b); }
   markPortal(ref: number, b: Box) {
     const g = 0.24, m = this.portals[b.lvl];
     for (let z = Math.ceil((b.z0 - g + HALF) / NAV - 0.5); z <= Math.floor((b.z1 + g + HALF) / NAV - 0.5); z++) for (let x = Math.ceil((b.x0 - g + HALF) / NAV - 0.5); x <= Math.floor((b.x1 + g + HALF) / NAV - 0.5); x++) m.set(z * NW + x, ref);

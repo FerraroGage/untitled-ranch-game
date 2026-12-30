@@ -1,7 +1,7 @@
 {
   "name": "untitled-ranch-game-desktop",
   "productName": "Untitled Ranch Game",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Untitled Ranch Game for Windows",
   "author": "FerraroGage",
@@ -21,6 +21,7 @@
     },
     "files": [
       "main.cjs",
+      "preload.cjs",
       {
         "from": "../dist",
         "to": "app",
@@ -47,7 +48,22 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "../tools/icon.ico",
       "uninstallerIcon": "../tools/icon.ico",
-      "differentialPackage": false
-    }
+      "differentialPackage": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "FerraroGage",
+        "repo": "untitled-ranch-game"
+      }
+    ],
+    "afterPack": "./trim.cjs",
+    "compression": "maximum"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "semver": "^7.7.3"
   }
 }

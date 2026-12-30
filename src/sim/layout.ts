@@ -13,7 +13,7 @@ export interface Hatch { id: number; name: string; ax: number; az: number; bx: n
 export interface Generator { id: number; name: string; x: number; y: number; z: number; b: number }
 export interface Lamp { x: number; y: number; z: number; b: number; gen: number; kind: 'bulb' | 'flood' }
 export interface NoteSpot { x: number; y: number; z: number; lvl: Level; b: number }
-export interface Tree { x: number; z: number; y: number; s: number; r: number; k: number }
+export interface Tree { x: number; z: number; y: number; s: number; r: number; k: number; /** What blocks your way, for trees inside the fence. Only these can be cut. */ box?: Box }
 interface OpenSpec { side: Side; at: number; w: number; kind: 'door' | 'barn' | 'window' }
 interface Part { axis: 'x' | 'z'; at: number; from: number; to: number; door?: number }
 export interface Building { i: number; id: string; name: string; x: number; z: number; w: number; d: number; h: number; style: 'house' | 'barn' | 'bunk' | 'shed' | 'hut'; danger: number; open: OpenSpec[]; parts: Part[]; y: number; surface: 'wood' | 'dirt' | 'concrete' }
@@ -232,7 +232,7 @@ for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F],
     if (!ok) continue;
     const t: Tree = { x, z, y: groundY(x, z) - 0.15, s: r.range(0.75, 1.3), r: r.range(0, 6.283), k: r.chance(0.07) ? 2 : r.int(0, 1) };
     trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
-    if (far < F) boxes.push({ x0: x - 0.22 * t.s, x1: x + 0.22 * t.s, z0: z - 0.22 * t.s, z1: z + 0.22 * t.s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
+    if (far < F) boxes.push(t.box = { x0: x - 0.22 * t.s, x1: x + 0.22 * t.s, z0: z - 0.22 * t.s, z1: z + 0.22 * t.s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
   }
 }
 // Solid ground around the tunnels: walls along every edge of the dug-out shape.
@@ -243,3 +243,12 @@ for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F],
 }
 /** Places with a vice or a drill, where the harder things can be made. */
 export const benches = props.filter((p) => p.m === 'bench_vice_01' || p.m === 'old_drill_press').map((p) => ({ x: p.x, y: p.y, z: p.z, lvl: p.lvl }));
+
+/** Boulders with iron in them, and patches of loose soil where something may be buried. */
+export interface Boulder { x: number; z: number; y: number; s: number; r: number; box: Box }
+export const boulders: Boulder[] = [], digs: { x: number; z: number; y: number; r: number }[] = [];
+{
+  const r = new Rng(55217), clear = (x: number, z: number, m: number) => Math.max(Math.abs(x), Math.abs(z)) < F - 4 && roadDist(x, z) > 2.4 + m && !buildingAt(x, z, 2.5 + m) && pondEdge(x, z) > 1.5 + m && !CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 5) && Math.hypot(x - TOWER.x, z - TOWER.z) > 6 && Math.hypot(x - WELL.x, z - WELL.z) > 6 && !boxes.some((b) => b.lvl === 0 && x > b.x0 - m - 0.7 && x < b.x1 + m + 0.7 && z > b.z0 - m - 0.7 && z < b.z1 + m + 0.7) && !piles.some((p) => !p.lvl && Math.hypot(p.x - x, p.z - z) < 3) && !digs.some((d) => Math.hypot(d.x - x, d.z - z) < 14);
+  for (let i = 0; i < 4000 && boulders.length < 26; i++) { const x = r.range(-F, F), z = r.range(-F, F), s = r.range(0.95, 1.5); if (!clear(x, z, s * 0.6) || boulders.some((b) => Math.hypot(b.x - x, b.z - z) < 17)) continue; const y = groundY(x, z) - 0.12, b: Box = { x0: x - 0.5 * s, x1: x + 0.5 * s, z0: z - 0.5 * s, z1: z + 0.5 * s, y0: y - 1, y1: y + 0.72 * s, lvl: 0, mat: 'boulder', see: true }; boxes.push(b); boulders.push({ x, z, y, s, r: r.range(0, 6.283), box: b }); }
+  for (let i = 0; i < 4000 && digs.length < 24; i++) { const x = r.range(-F, F), z = r.range(-F, F); if (clear(x, z, 0.6)) digs.push({ x, z, y: groundY(x, z), r: r.range(0, 6.283) }); }
+}

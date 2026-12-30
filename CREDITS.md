@@ -38,6 +38,7 @@ The creature, the coats, the glove leather and stitching, and the deer were made
 | [Metal Tool Chest](https://polyhaven.com/a/metal_tool_chest) | Yann Kervran, John Hutcheson | CC0 |
 | [Drill 01](https://polyhaven.com/a/Drill_01) | Fernando Quinn | CC0 |
 | [Cross Pein Hammer](https://polyhaven.com/a/cross_pein_hammer) | Tics | CC0 |
+| [Hatchet](https://polyhaven.com/a/hatchet) | James Ray Cock, Ulan Cabanilla | CC0 |
 | [Wooden Axe](https://polyhaven.com/a/wooden_axe) | Ulan Cabanilla | CC0 |
 | [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) | James Ray Cock | CC0 |
 | [Covered Car](https://polyhaven.com/a/covered_car) | MP | CC0 |
@@ -50,7 +51,6 @@ The creature, the coats, the glove leather and stitching, and the deer were made
 | [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium) | Rob Tuytel, Rico Cilliers | CC0 |
 | [Service Pistol](https://polyhaven.com/a/service_pistol) | Mateusz Sadek | CC0 |
 | [Bolt Action Rifle 7.62](https://polyhaven.com/a/bolt_action_rifle_7_62) | Mateusz Sadek | CC0 |
-| [Vintage Flashlight](https://polyhaven.com/a/vintage_flashlight) | Omar M. El-Safy | CC0 |
 | [Small Plastic Torch](https://polyhaven.com/a/small_plastic_torch) | Abiyyu Panggalih (Abiyyu_xyz) | CC0 |
 | [Digital Wrist Watch](https://polyhaven.com/a/digital_wrist_watch) | Adrian C | CC0 |
 | [Vintage Pocket Watch](https://polyhaven.com/a/vintage_pocket_watch) | Tal Swicegood | CC0 |
@@ -59,6 +59,8 @@ The creature, the coats, the glove leather and stitching, and the deer were made
 | [Can Rusted](https://polyhaven.com/a/can_rusted) | Rahul Chaudhary | CC0 |
 | [Russian Food Cans 01](https://polyhaven.com/a/russian_food_cans_01) | Kosan Aziz | CC0 |
 | [Metal Toolbox](https://polyhaven.com/a/metal_toolbox) | Mateusz Sadek | CC0 |
+| [Rusted Spade 01](https://polyhaven.com/a/rusted_spade_01) | Blemonade | CC0 |
+| [Namaqualand Boulder 05](https://polyhaven.com/a/namaqualand_boulder_05) | Jenelle van Heerden, Dario Barresi | CC0 |
 | [WebXR generic hand (shape and joints under the glove)](https://github.com/immersive-web/webxr-input-profiles) | Amazon | MIT |
 
 ## Surfaces

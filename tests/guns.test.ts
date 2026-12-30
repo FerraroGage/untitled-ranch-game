@@ -32,3 +32,9 @@ describe('automatic resolution', () => {
   it('comes back when the heavy moment is over', () => { const a = new AutoScale(30); run(a, 6, (s) => 60 * s * s); run(a, 90, (s) => 9 * s * s); expect(a.scale).toBe(1); });
   it('does not blur the picture when the processor is the slow part', () => { const a = new AutoScale(30); run(a, 10, () => 5, 50); expect(a.scale).toBe(1); });
 });
+describe('cutting detail', () => {
+  const go = (a: AutoScale, sec: number, cost: (cut: number, s: number) => [number, number]) => { let t = 0; while (t < sec) { const [cpu, gpu] = cost(a.cut, a.scale), ms = Math.max(1000 / 30, cpu + gpu); t += ms / 1000; a.frame(ms, cpu, gpu); } };
+  it('cuts far detail, not sharpness, when the processor is slow', () => { const a = new AutoScale(30); go(a, 12, (c) => [70 / c, 5]); expect(a.scale).toBe(1); expect(70 / a.cut).toBeLessThan(38); expect(a.stuck).toBe(0); });
+  it('goes all the way on a very slow device, and says so', () => { const a = new AutoScale(30); go(a, 40, (c, s) => [30, 400 * s * s / Math.sqrt(c)]); expect(a.scale).toBe(0.5); expect(a.cut).toBeGreaterThan(3); expect(a.stuck).toBeGreaterThan(6); });
+  it('brings detail back when there is room again', () => { const a = new AutoScale(30); go(a, 12, (c) => [70 / c, 5]); go(a, 120, () => [6, 5]); expect(a.cut).toBe(1); });
+});

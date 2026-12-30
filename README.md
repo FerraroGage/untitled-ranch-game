@@ -15,13 +15,15 @@ A first-person survival horror game for one to four people. You take a caretaker
 | iPhone and iPad | Open the [game](https://ferrarogage.github.io/untitled-ranch-game/) in Safari, tap Share, then Add to Home Screen. |
 | Anything else | Play in a browser with WebGL 2. After the first visit it also works offline. |
 
-All versions play together.
+All versions play together. The Windows and Android versions update themselves from v1.5.0 on, and your progress stays on the device. On an old or slow device, choose Lowest under Settings, Picture quality.
 
 ## How it works
 
 A day lasts about eight minutes and a night about six. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep the pot. Stay and the next night pays more. Die and you lose the pot, your loot and the gear you brought.
 
 It cannot be killed. It hears you, sees your light and remembers where you were.
+
+Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood from trees, scrap from soft soil, metal from rusty boulders. Every swing can be heard.
 
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
@@ -33,6 +35,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 |---|---|---|---|
 | Move, look | WASD, mouse | Sticks | Left thumb, right thumb |
 | Use, search, revive | E | A | Hand button |
+| Chop, dig, mine | Hold E | Hold A | Hold the hand button |
 | Run, crouch | Shift, Ctrl or C | LT (no gun out) or L3, B | Run button, watch the prompts |
 | Flashlight | F | X | Torch button |
 | Build | B | LB | Hammer button |

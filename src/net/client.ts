@@ -4,7 +4,7 @@ import type { Upgrades, Gear } from '../data/balance';
 import { angDiff, lerp } from '../core/rng';
 import { World } from '../sim/world';
 import { Build, blocksPath, pieceBoxes, type Piece } from '../sim/building';
-import { openings, type Box } from '../sim/layout';
+import { boulders, openings, trees, type Box } from '../sim/layout';
 import { type Input, type Mover, stepMover } from '../sim/move';
 import type { Cmd, SimEvent } from '../sim/run';
 import { fromHost, type Fast, type LobbyPlayer, type PlayerView, type RakeView, type Self, type Slow, type ToHost } from './protocol';
@@ -39,9 +39,12 @@ export class Client {
     if (me.st === 'alive' && me.hide < 0) for (const i of this.pending) stepMover(this.world, p, i);
     if (!first) { p.yaw = yaw; p.pitch = pitch; } p.stance = stance; p.speed = speed; const jump = first || ol !== p.lvl || Math.hypot(ox - p.x, oz - p.z) > 2.5; if (jump) { this.errX = this.errY = this.errZ = 0; } else { this.errX += ox - p.x; this.errY += oy - p.y; this.errZ += oz - p.z; }
   }
+  /** Trees and boulders that no longer block the way. */
+  private gone = new Set<number>();
   private applySlow(s: Slow) {
     const seen = new Set<number>(); const set = (ref: number, key: string, make: () => Box[] | null, path = true) => { seen.add(ref); if (this.solid.get(ref) === key) return; this.solid.set(ref, key); this.world.setSolid(ref, make(), path); };
     s.doors.forEach((d, i) => { const o = openings[i]; if (!o) return; const solid = o.kind === 'window' ? d.hp > 0 || d.barr > 0 : (!d.open && d.hp > 0) || d.barr > 0; set(1000 + i, solid ? 'y' : 'n', () => { if (!solid) return null; const t = 0.06, w = o.w / 2; return [o.axis === 'x' ? { x0: o.x - w, x1: o.x + w, z0: o.z - t, z1: o.z + t, y0: o.y, y1: o.y + o.h, lvl: 0, mat: 'door', see: o.kind === 'window' } : { x0: o.x - t, x1: o.x + t, z0: o.z - w, z1: o.z + w, y0: o.y, y1: o.y + o.h, lvl: 0, mat: 'door', see: o.kind === 'window' }]; }); });
+    for (const f of s.felled) if (!this.gone.has(f.i)) { this.gone.add(f.i); const b = trees[f.i].box; if (b) this.world.clear(b); } s.rocks.forEach((q, i) => { if (q <= 0 && !this.gone.has(-1 - i)) { this.gone.add(-1 - i); this.world.clear(boulders[i].box); } });
     for (const p of s.pieces) set(10000 + p.id, p.open ? 'o' : 'c', () => { const b = pieceBoxes(p as Piece); return b.length ? b : null; }, blocksPath(p.k)); for (const r of [...this.solid.keys()]) if (!seen.has(r)) { this.world.setSolid(r, null); this.solid.delete(r); } this.build.load(s.pieces as Piece[]);
   }
   /** Moves right away on this device, and tells the host. */

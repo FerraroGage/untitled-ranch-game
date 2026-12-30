@@ -10,11 +10,14 @@ import { BUILDINGS, CAMPS, HALF, buildingAt, dug, groundY, openings, roadDist, t
 import { clamp, smooth } from '../core/rng';
 
 export type Level = 'low' | 'medium' | 'high';
-export interface Quality { level: Level; scale: number; msaa: number; spotShadow: number; sunShadow: number; pointShadow: number; points: number; grass: number; grassR: number; lod0: number; lod1: number; far: number; ground: number; ao: boolean; aniso: number; rain: number; fps: number; lod: number }
-export const QUALITY: Record<Level, Quality> = {
-  low: { level: 'low', scale: 1, msaa: 0, spotShadow: 512, sunShadow: 0, pointShadow: 0, points: 3, grass: 2200, grassR: 15, lod0: 9, lod1: 30, far: 110, ground: 156, ao: false, aniso: 2, rain: 500, fps: 30, lod: 1 },
-  medium: { level: 'medium', scale: 1, msaa: 2, spotShadow: 1024, sunShadow: 1024, pointShadow: 0, points: 4, grass: 7000, grassR: 24, lod0: 18, lod1: 50, far: 160, ground: 200, ao: true, aniso: 4, rain: 1200, fps: 60, lod: 0 },
-  high: { level: 'high', scale: 1, msaa: 4, spotShadow: 2048, sunShadow: 2048, pointShadow: 512, points: 6, grass: 16000, grassR: 34, lod0: 30, lod1: 75, far: 230, ground: 288, ao: true, aniso: 8, rain: 2400, fps: 60, lod: 0 },
+/** What a player can pick. Lowest is low with everything costly taken out. */
+export type Choice = Level | 'lowest';
+export interface Quality { level: Level; scale: number; msaa: number; spotShadow: number; sunShadow: number; pointShadow: number; points: number; grass: number; grassR: number; lod0: number; lod1: number; far: number; ground: number; ao: boolean; aniso: number; rain: number; fps: number; lod: number; /** How much sooner things turn into simpler versions. */ cut: number; min?: boolean; /** Most pixels ever drawn, before automatic scaling. */ pixels: number }
+export const QUALITY: Record<Choice, Quality> = {
+  lowest: { level: 'low', min: true, scale: 1, msaa: 0, spotShadow: 256, sunShadow: 0, pointShadow: 0, points: 2, grass: 1200, grassR: 12, lod0: 8, lod1: 20, far: 95, ground: 104, ao: false, aniso: 1, rain: 260, fps: 30, lod: 1, cut: 1.55, pixels: 4.6e5 },
+  low: { level: 'low', scale: 1, msaa: 0, spotShadow: 512, sunShadow: 0, pointShadow: 0, points: 3, grass: 2200, grassR: 15, lod0: 9, lod1: 19, far: 130, ground: 156, ao: false, aniso: 2, rain: 500, fps: 30, lod: 1, cut: 1, pixels: 1.0e6 },
+  medium: { level: 'medium', scale: 1, msaa: 2, spotShadow: 1024, sunShadow: 1024, pointShadow: 0, points: 4, grass: 7000, grassR: 24, lod0: 15, lod1: 28, far: 190, ground: 200, ao: true, aniso: 4, rain: 1200, fps: 60, lod: 0, cut: 1, pixels: 2.3e6 },
+  high: { level: 'high', scale: 1, msaa: 4, spotShadow: 2048, sunShadow: 2048, pointShadow: 512, points: 6, grass: 16000, grassR: 34, lod0: 26, lod1: 40, far: 260, ground: 288, ao: true, aniso: 8, rain: 2400, fps: 60, lod: 0, cut: 1, pixels: 5e6 },
 };
 const MAP = 1024;
 /** One picture of the whole ranch from above: open sky, which building, dirt, and ceiling height. */
@@ -44,7 +47,9 @@ export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z:
   for (const b of bare) for (let j = Math.max(0, Math.floor((b.z - b.r + HALF) / M)); j < Math.min(MAP, (b.z + b.r + HALF) / M); j++) for (let i = Math.max(0, Math.floor((b.x - b.r + HALF) / M)); i < Math.min(MAP, (b.x + b.r + HALF) / M); i++) d[(j * MAP + i) * 4 + 2] = Math.max(d[(j * MAP + i) * 4 + 2], 210);
   m.map.needsUpdate = true;
 }
-export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind, uBlow, uRain: { value: 0 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, uMist: { value: 0 } };
+export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind, uBlow, uRain: { value: 0 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, uMist: { value: 0 }, /** How much detail is being cut to keep up, 1 for none. */ uCut: { value: 1 }, /** Where trees become pictures, and where they end. */ uTree: { value: new THREE.Vector2(30, 110) } };
+/** On the lowest setting every surface uses a much simpler sum for shine. */
+export const cheap = { on: false };
 export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
 const PARS = `
 uniform sampler2D uMap; uniform sampler2D uHeight; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
@@ -54,9 +59,11 @@ float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
 type Extra = { key?: string; vert?: string; vertPars?: string; frag?: string; fragPars?: string; uniforms?: Record<string, THREE.IUniform>; desat?: number; wet?: boolean; wind?: boolean; normalFrag?: string; after?: string };
 /** Adds what every surface on the ranch shares: indoor darkness, lamps kept to their own room, wet ground and fog. */
 export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
+  if (cheap.on) { const q = m as unknown as THREE.MeshStandardMaterial; if (q.normalMap) q.normalMap = null; }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, x.uniforms ?? {});
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime; uniform vec3 uCam; uniform sampler2D uHeight;\n${WIND}\n${x.vertPars ?? ''}`)
+    if (cheap.on) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', 'vec3 specularBRDF = material.specularColor * pow( saturate( dot( geometryNormal, normalize( directLight.direction + geometryViewDir ) ) ), mix( 90., 6., material.roughness ) ) * mix( 4., .3, material.roughness );')).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>'.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(/radiance \+= getIBLRadiance\([^;]*;/g, 'radiance += iblIrradiance * .3;')) + '\n//maps');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime; uniform vec3 uCam; uniform float uCut; uniform vec2 uTree; uniform sampler2D uHeight;\n${WIND}\n${x.vertPars ?? ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${x.vert ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 w_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw_=instanceMatrix*w_;\n#endif\nvWP=(modelMatrix*w_).xyz; }`);
     const begin = THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color *= roomMask(uRooms[ i ]);')
@@ -65,10 +72,10 @@ export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
       .replace('#include <map_fragment>', `#include <map_fragment>\n${x.desat ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),${x.desat.toFixed(2)});` : ''}\n${x.frag ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${x.normalFrag ?? ''}\nvec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 gN_=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(gN_,cameraPosition-vWP)<0.) gN_=-gN_; readRoom(vWP,gN_);\n${x.wet === false ? '' : 'float wet_=gRoom<.5?uWet*gSky*smoothstep(-.4,.7,wN_.y):0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.42+.06,wet_); diffuseColor.rgb*=1.-.38*wet_;'}`)
       .replace('#include <lights_fragment_begin>', begin)
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\nirradiance=irradiance*gSky+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
+      .replace(cheap.on ? '//maps' : '#include <lights_fragment_maps>', `${cheap.on ? '' : '#include <lights_fragment_maps>'}\n#if defined( RE_IndirectDiffuse )\nirradiance=irradiance*gSky+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
       .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6)); if(uMist>0.&&gRoom<.5){ float up_=vWP.y-texture2D(uHeight,(vWP.xz+150.)/300.).r; vec2 q_=vWP.xz*.055+vec2(uTime*.021,uTime*.013); float n_=.5+.5*sin(q_.x+sin(q_.y*1.7)*1.4)*sin(q_.y*1.3+cos(q_.x*.8)*1.6); f_=max(f_,uMist*(.25+.75*n_)*exp(-max(0.,up_-.15)*1.15)*(1.-exp(-d_*d_*.0035))); } if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
   };
-  m.customProgramCacheKey = () => `ranch|${x.key ?? ''}|${x.desat ?? 0}|${x.wet === false}`; return m;
+  m.customProgramCacheKey = () => `ranch|${cheap.on ? 1 : 0}|${x.key ?? ''}|${x.desat ?? 0}|${x.wet === false}`; return m;
 }
 /** Surfaces: meters per tile, tint, how gray, bump. */
 const SETS: Record<string, { tex: string; m: number; tint?: [number, number, number]; desat?: number; bump?: number; rough?: number; metal?: number; side?: boolean; dry?: boolean }> = {
@@ -84,12 +91,15 @@ export class Kit {
   constructor(public r: THREE.WebGLRenderer, public q: Quality) {
     this.map = makeMap(q.ground); U.uMap.value = this.map.map; U.uHeight.value = this.map.height; this.ktx = new KTX2Loader(this.mgr).setTranscoderPath('basis/').detectSupport(r); this.ktx.setWorkerLimit(q.level === 'low' ? 2 : 4); this.gltf = new GLTFLoader(this.mgr).setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
   }
-  tex(name: string, srgb = false): Promise<THREE.Texture> { let p = this.texs.get(name); if (!p) { p = this.ktx.loadAsync(`tex/${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
+  tex(name: string, srgb = false): Promise<THREE.Texture> {
+    // The lowest setting leaves out bumps and roughness, which is also a much smaller download.
+    if (this.q.min && /_(normal|arm)$/.test(name)) { const flat = new THREE.DataTexture(new Uint8Array(name.endsWith('arm') ? [255, 220, 0, 255] : [128, 128, 255, 255]), 1, 1); flat.needsUpdate = true; return Promise.resolve(flat); }
+    let p = this.texs.get(name); if (!p) { p = this.ktx.loadAsync(`tex/${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
   mat(name: string): THREE.MeshStandardMaterial {
     let m = this.mats.get(name); if (m) return m; const s = SETS[name]; m = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(...(s.tint ?? [1, 1, 1])), roughness: s.rough ?? 1, metalness: s.metal ?? 0, vertexColors: true, normalScale: new THREE.Vector2(s.bump ?? 1, -(s.bump ?? 1)) }), { desat: s.desat, ...(s.dry ? { wet: false, normalFrag: 'roughnessFactor=1.;' } : {}), key: s.dry ? 'dry' : '' }); m.name = name; this.mats.set(name, m); return m;
   }
   /** Fills in the pictures for every surface asked for so far. */
-  async loadMats() { await Promise.all([...this.mats].map(([n, m]) => [n.replace(/I$/, ''), m] as const).filter(([n]) => SETS[n]).map(async ([n, m]) => { const t = SETS[n].tex, [c, nn, arm] = await Promise.all([this.tex(t + '_color', true), this.tex(t + '_normal'), this.tex(t + '_arm')]); m.map = c; m.normalMap = nn; m.roughnessMap = arm; m.needsUpdate = true; })); }
+  async loadMats() { await Promise.all([...this.mats].map(([n, m]) => [n.replace(/I$/, ''), m] as const).filter(([n]) => SETS[n]).map(async ([n, m]) => { const t = SETS[n].tex, [c, nn, arm] = await Promise.all([this.tex(t + '_color', true), this.tex(t + '_normal'), this.tex(t + '_arm')]); m.map = c; if (!this.q.min) { m.normalMap = nn; m.roughnessMap = arm; } m.needsUpdate = true; })); }
   async model(name: string): Promise<THREE.Group> {
     const have = this.models.get(name); if (have) return have; const g = await this.gltf.loadAsync(`models/${name}.glb`);
     const fix = FIX[name]; if (fix) { const w = new THREE.Group(); w.add(...g.scene.children); w.scale.set(...fix.s); w.position.y = fix.y ?? 0; w.rotation.y = fix.r ?? 0; g.scene.add(w); } g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const l = Array.isArray(m.material) ? m.material : [m.material]; for (const q of l) { const s = q as THREE.MeshStandardMaterial; if (s.map) s.map.anisotropy = this.q.aniso; for (const t of [s.normalMap, s.roughnessMap, s.metalnessMap, s.aoMap]) if (t && t.colorSpace !== THREE.NoColorSpace) { t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; } s.envMapIntensity = 1; if (!s.userData.p) { patch(s, { wet: true }); s.userData.p = 1; } } m.castShadow = m.receiveShadow = true; } }); this.models.set(name, g.scene); return g.scene;

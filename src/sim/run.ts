@@ -1,12 +1,12 @@
 /** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
-import { GEAR, GUNS, LOOT, NOISE, RECIPES, reloadTime, type GunId, type RecipeId, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
+import { GEAR, GUNS, LOOT, NOISE, RECIPES, reloadTime, type GunId, type RecipeId, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, TREE, WORK, type WorkId, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
-import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, benches, buildingAt, containers, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, waterDepth } from './layout';
+import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, containers, digs, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, trees, waterDepth } from './layout';
 import { Vector3 } from 'three';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
 import { addLoot, addMaterial, lootValue, slotsUsed, type Pouch } from './backpack';
-import { fillContainer, type Find } from './loot';
+import { fillContainer, rollLoot, type Find } from './loot';
 import { Pot } from './pot';
 import { Rake } from './rake';
 import { type Input, type Mover, stepMover } from './move';
@@ -14,16 +14,18 @@ import { type Phase, strangeEvents, type StrangeEvent, weatherAt } from './sky';
 import { NOTES } from './story';
 
 export interface Player extends Mover {
-  id: number; name: string; color: number; hp: number; warm: number; bat: number; light: boolean; items: LootId[]; pouch: Pouch; gear: Gear; fuel: number; cans: number; state: 'alive' | 'down' | 'dead' | 'left'; downT: number; hide: number; up: Upgrades; held: 0 | GunId; mags: [number, number, number, number]; loading: number; wantLoad: boolean; make: { k: RecipeId; t: number; x: number; z: number; beat: number } | null; shots: number; payout: number; budget: number; ack: number; stepT: number; gone: boolean; goneT: number; sheltered: boolean; reviveBy: number; reloadT: number;
+  id: number; name: string; color: number; hp: number; warm: number; bat: number; light: boolean; items: LootId[]; pouch: Pouch; gear: Gear; fuel: number; cans: number; state: 'alive' | 'down' | 'dead' | 'left'; downT: number; hide: number; up: Upgrades; held: 0 | GunId; mags: [number, number, number, number]; loading: number; wantLoad: boolean; make: { k: RecipeId; t: number; x: number; z: number; beat: number } | null; shots: number; payout: number; budget: number; ack: number; stepT: number; gone: boolean; goneT: number; sheltered: boolean; reviveBy: number; reloadT: number; /** The tool in hand, how long it stays there, and when the next stroke may land. */ tool: 0 | 1 | 2 | 3; toolT: number; nextWork: number;
 }
 export interface Joiner { name: string; color: number; gear: Gear; up: Upgrades }
 export interface DoorState { open: boolean; locked: boolean; hp: number; barr: number; barrT: Tier }
 export interface SimEvent { e: string; x?: number; y?: number; z?: number; v?: number; l?: number; p?: number; d?: string | number; to?: number }
 export interface Fire { id: number; x: number; y: number; z: number; lvl: Level; t: number; kind: 'camp' | 'stove' | 'flare' }
 export type Cmd =
-  | { c: 'light'; on: boolean } | { c: 'door'; id: number } | { c: 'force'; id: number } | { c: 'search'; id: number } | { c: 'take'; id: number; i: number } | { c: 'drop'; i: number } | { c: 'pile'; id: number } | { c: 'hatch'; id: number }
+  | { c: 'light'; on: boolean } | { c: 'door'; id: number } | { c: 'force'; id: number } | { c: 'search'; id: number } | { c: 'take'; id: number; i: number } | { c: 'drop'; i: number } | { c: 'pile'; id: number } | { c: 'log'; id: number } | { c: 'hatch'; id: number }
   | { c: 'hide'; id: number } | { c: 'unhide' } | { c: 'gen'; id: number } | { c: 'sell' } | { c: 'leave' } | { c: 'note'; id: number } | { c: 'revive'; id: number } | { c: 'fire'; id: number } | { c: 'med' } | { c: 'eat' } | { c: 'battery' } | { c: 'flare' } | { c: 'bandage' } | { c: 'lure'; yaw: number; pitch: number } | { c: 'reload' } | { c: 'make'; k: RecipeId } | { c: 'stop' }
-  | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | GunId } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number };
+  | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | GunId } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number } | { c: 'work'; k: WorkId; id: number };
+/** A tree on the ground: which one, the way it fell, and the wood still in it. */
+export interface Felled { i: number; a: number; left: number }
 export const stoves = props.map((p, i) => ({ p, i })).filter((q) => q.p.m === 'barrel_stove').map(({ p }, i) => ({ id: i, x: p.x, y: p.y, z: p.z }));
 const doorHp = { door: 130, barn: 220, window: 35 };
 const BATTERY_MAX = 1;
@@ -32,6 +34,7 @@ export class Sim {
   world = new World(); build = new Build(); pot = new Pot(); players = new Map<number, Player>(); rake: Rake;
   night = 1; phase: Phase = 'day'; phaseT = 0; over = false; time = 0; rev = 1;
   doors: DoorState[]; filled = new Map<number, Find[]>(); pilesLeft: number[]; genOk: boolean[]; genFuel: number[]; fires: Fire[] = []; drops: { id: number; item: LootId; x: number; y: number; z: number; lvl: Level }[] = []; notes: { id: number; note: string; x: number; y: number; z: number; lvl: Level }[] = []; snares: { id: number; x: number; z: number }[] = []; lures: { t: number; n: number; x: number; y: number; z: number; lvl: Level }[] = [];
+  felled: Felled[] = []; rocks: number[] = boulders.map(() => WORK.mine.hits); soil: number[] = digs.map(() => 0); private bark = new Map<number, number>(); private falling: { i: number; a: number; t: number; p: number }[] = [];
   events: SimEvent[] = []; strange: StrangeEvent[] = []; carcass: { x: number; z: number } | null = null; quiet = 0; fog = 0; rain = 0; private r: Rng; private nextId = 1; private genNoise = 0; private slowT = 0; nightsSurvived = 0;
   constructor(public seed: number) {
     this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed)));
@@ -40,13 +43,13 @@ export class Sim {
     for (const o of openings) if (o.kind === 'door' && !o.inner && o.b > 0 && r.chance(0.45)) { this.doors[o.id].locked = true; this.doors[o.id].open = false; }
     openings.forEach((o) => this.syncDoor(o.id));
     this.pilesLeft = piles.map((p) => Math.round(p.amount * r.range(0.6, 1.25))); this.genOk = generators.map(() => false); r.shuffle([0, 1, 2, 3]).slice(0, r.chance(0.35) ? 2 : 1).forEach((i) => { this.genOk[i] = true; }); this.genFuel = generators.map(() => 0);
-    const spots = r.shuffle(noteSpots.map((_, i) => i)), texts = r.shuffle(NOTES.map((n) => n.id)); for (let i = 0; i < 8; i++) { const s = noteSpots[spots[i]]; this.notes.push({ id: i, note: texts[i], x: s.x, y: s.y, z: s.z, lvl: s.lvl }); }
+    this.turnSoil(); const spots = r.shuffle(noteSpots.map((_, i) => i)), texts = r.shuffle(NOTES.map((n) => n.id)); for (let i = 0; i < 8; i++) { const s = noteSpots[spots[i]]; this.notes.push({ id: i, note: texts[i], x: s.x, y: s.y, z: s.z, lvl: s.lvl }); }
   }
   /** Loot in a container right now. Rolled the first time anyone looks each night, from the seed alone. */
   contents(id: number): Find[] { let f = this.filled.get(id); if (!f) this.filled.set(id, f = fillContainer(this.seed, id, this.night - 1)); return f; }
   addPlayer(id: number, j: Joiner): Player {
     const n = this.players.size, x = START.x + (n % 2 ? 1.2 : -1.2) * Math.ceil(n / 2), z = START.z + (n > 1 ? 1.4 : 0);
-    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { scrap: 0, wood: 0, metal: 0 }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, cans: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: [0, 0, 0, 0], loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, sheltered: false, reviveBy: 0, reloadT: 0 };
+    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { scrap: 0, wood: 0, metal: 0 }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, cans: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: [0, 0, 0, 0], loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, sheltered: false, reviveBy: 0, reloadT: 0, tool: 0, toolT: 0, nextWork: 0 };
     for (const g of [1, 2, 3] as GunId[]) p.mags[g] = Math.min(GUNS[g].cap, p.gear[GUNS[g].ammo]); this.players.set(id, p); return p;
   }
   living() { return [...this.players.values()].filter((p) => p.state === 'alive' && !p.gone); }
@@ -122,6 +125,8 @@ export class Sim {
       case 'drop': { const it = p.items[m.i]; if (!it) break; p.items.splice(m.i, 1); this.drops.push({ id: this.nextId++, item: it, x: p.x - Math.sin(p.yaw) * 0.7, y: p.y, z: p.z - Math.cos(p.yaw) * 0.7, lvl: p.lvl }); this.rev++; this.sound('drop', p.x, p.y, p.z, 0.7, p.lvl); break; }
       case 'pickup': { const i = this.drops.findIndex((d) => d.id === m.id), d = this.drops[i]; if (!d || d.lvl !== p.lvl || !close(d.x, d.z)) break; if (!addLoot(p.items, d.item, backpackSlots(p.up.backpack))) { this.say(id, 'Backpack is full'); break; } this.drops.splice(i, 1); this.rev++; this.sound('take', p.x, p.y + 0.5, p.z, 0.7, p.lvl); break; }
       case 'pile': { const q = piles[m.id]; if (!q || q.lvl !== p.lvl || !close(q.x, q.z, 3.9) || this.pilesLeft[m.id] <= 0) break; if (q.mat === 'fuel') { if (p.fuel >= 2) { this.say(id, 'You can carry two fuel cans'); break; } p.fuel++; this.pilesLeft[m.id]--; } else { const got = addMaterial(p.pouch, q.mat, Math.min(6, this.pilesLeft[m.id])); if (!got) { this.say(id, 'Your pouch is as heavy as you can carry'); break; } this.pilesLeft[m.id] -= got; } this.rev++; this.sound(q.mat === 'metal' ? 'gather_metal' : q.mat === 'fuel' ? 'gather_fuel' : 'gather_wood', q.x, q.y + 0.4, q.z, 0.8, q.lvl); loud(NOISE.search); break; }
+      case 'work': this.work(p, m.k, m.id); break;
+      case 'log': { const f = this.felled.find((q) => q.i === m.id), t = trees[m.id]; if (!f || p.lvl || f.left <= 0 || this.falling.some((q) => q.i === m.id)) break; const d = clamp((p.x - t.x) * Math.sin(f.a) + (p.z - t.z) * Math.cos(f.a), 0, 8), x = t.x + Math.sin(f.a) * d, z = t.z + Math.cos(f.a) * d; if (!close(x, z, 3.4)) break; const got = addMaterial(p.pouch, 'wood', Math.min(5, f.left)); if (!got) { this.say(id, 'Your pouch is as heavy as you can carry'); break; } f.left -= got; this.rev++; this.sound('gather_wood', x, t.y + 0.4, z, 0.9, 0); loud(NOISE.search); break; }
       case 'hatch': { const h = hatches[m.id]; if (!h) break; const down = p.lvl === 0; if (!close(down ? h.ax : h.bx, down ? h.az : h.bz)) break; p.lvl = down ? 1 : 0; const f = this.world.nearestFree(down ? h.bx : h.ax, down ? h.bz : h.az, p.lvl) ?? [h.bx, h.bz]; p.x = f[0]; p.z = f[1]; p.y = this.world.floorAt(p.x, p.z, down ? TUNNEL_Y : groundY(p.x, p.z) + 1, p.lvl); this.sound('hatch', p.x, p.y + 1, p.z, 1, p.lvl); loud(NOISE.door); break; }
       case 'hide': { const h = hides[m.id]; if (!h || h.lvl !== p.lvl || !close(h.x, h.z, 3) || [...this.players.values()].some((q) => q.hide === m.id)) break; p.hide = m.id; p.x = h.x; p.z = h.z; p.light = false; p.speed = 0; if (this.phase === 'night') { this.rake.hideMemory.set(m.id, (this.rake.hideMemory.get(m.id) ?? 0) + 1); if (this.rake.lvl === p.lvl && Math.hypot(this.rake.x - p.x, this.rake.z - p.z) < 14 && this.world.sees(this.rake.x, this.rake.y + 1.7, this.rake.z, p.x, p.y + 1, p.z, p.lvl)) this.rake.hideMemory.set(m.id, 5); } this.sound('cloth', p.x, p.y + 0.5, p.z, 0.8, p.lvl); break; }
       case 'unhide': { const h = hides[p.hide]; if (!h) break; p.hide = -1; p.x = h.ex; p.z = h.ez; this.sound('cloth', p.x, p.y + 0.5, p.z, 0.8, p.lvl); break; }
@@ -176,6 +181,25 @@ export class Sim {
     const k = this.rake, before = k.state; let hit = false; if (k.active && k.lvl === p.lvl) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz), ang = Math.atan2(-dx, -dz), off = Math.abs(((ang - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), spread = G.spread + G.wide / Math.max(1, d), dy = Math.abs(Math.atan2(k.y + 1.2 - (p.y + 1.5), d) - pitch); if (d < G.range && off < spread && dy < spread + 0.7 / Math.max(1, d) && this.world.sees(p.x, p.y + 1.5, p.z, k.x, k.y + 1.2, k.z, p.lvl)) hit = true; }
     if (hit) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: k.lvl }); k.drive(this, G.drive); } else { this.noise(p.x, p.z, p.lvl, G.noise, p.id); k.shotAt(this, p, G.noise, before); }
   }
+  // ---- work with tools -----------------------------------------------------------------------------------------
+  /** Fresh patches of loose soil each morning. Nobody knows what turns it over. */
+  private turnSoil() { const r = new Rng(hash('soil', this.seed, this.night)); this.soil = digs.map(() => 0); r.shuffle(digs.map((_, i) => i)).slice(0, TREE.spots).forEach((i) => { this.soil[i] = WORK.dig.hits; }); }
+  private work(p: Player, k: WorkId, id: number) {
+    const W = WORK[k], at = k === 'chop' ? trees[id] : k === 'mine' ? boulders[id] : digs[id]; if (!at || p.lvl || p.gear[W.gear] < 1 || Math.hypot(p.x - at.x, p.z - at.z) > 3.4 || this.time < p.nextWork) return;
+    if (k === 'chop' ? !trees[id].box || this.felled.some((f) => f.i === id) || this.falling.some((f) => f.i === id) : (k === 'mine' ? this.rocks : this.soil)[id] <= 0) return;
+    p.nextWork = this.time + W.swing * 0.8; p.make = null; p.stam = Math.max(0, p.stam - W.tired); p.tool = W.n; p.toolT = W.swing + 0.5; this.sound(k, at.x, k === 'chop' ? p.y + 1 : at.y + 0.3, at.z, 1, 0); this.noise(at.x, at.z, 0, W.noise, p.id); this.rev++;
+    if (k === 'chop') {
+      const n = (this.bark.get(id) ?? Math.round(W.hits * clamp(trees[id].s, 0.8, 1.3))) - 1; this.bark.set(id, n); if (n > 0) return;
+      const a = Math.atan2(at.x - p.x, at.z - p.z) + this.r.range(-0.25, 0.25); this.falling.push({ i: id, a, t: TREE.fall, p: p.id }); this.world.clear(trees[id].box!); this.emit({ e: 'tree_crack', x: at.x, y: at.y + 1, z: at.z, v: 1, l: 0 }); this.felled.push({ i: id, a: Math.round(a * 1000) / 1000, left: Math.round(TREE.wood * trees[id].s) }); return;
+    }
+    if (k === 'mine') { const n = --this.rocks[id], got = addMaterial(p.pouch, 'metal', n % 2 ? 1 : 2) + addMaterial(p.pouch, 'scrap', 1); if (!got) this.say(p.id, 'Your pouch is as heavy as you can carry'); if (n <= 0) { this.world.clear(boulders[id].box); this.sound('rock_break', at.x, at.y + 0.3, at.z, 1, 0); addMaterial(p.pouch, 'metal', 2); } return; }
+    if (--this.soil[id] > 0) return; const r = new Rng(hash('buried', this.seed, this.night, id)); addMaterial(p.pouch, 'scrap', r.int(3, 6)); if (!r.chance(0.6)) { this.say(p.id, 'Only scrap down here'); return; }
+    const it = rollLoot(r, 0.55, this.night); if (addLoot(p.items, it, backpackSlots(p.up.backpack))) this.say(p.id, `Buried here: ${LOOT[it].name.toLowerCase()}`); else { this.drops.push({ id: this.nextId++, item: it, x: at.x, y: at.y, z: at.z, lvl: 0 }); this.say(p.id, 'Something was buried here, but your backpack is full'); }
+  }
+  /** Trees on their way down. Everything hears them land, and it does not like being under one. */
+  private tickTrees(dt: number) {
+    for (const f of this.falling) { f.t -= dt; if (f.t > 0) continue; const t = trees[f.i], dx = Math.sin(f.a), dz = Math.cos(f.a), k = this.rake; this.sound('tree_fall', t.x + dx * 4, t.y + 0.5, t.z + dz * 4, 1, 0); this.noise(t.x + dx * 4, t.z + dz * 4, 0, TREE.crash, f.p); if (k.active && !k.lvl) { const ax = k.x - t.x, az = k.z - t.z, along = ax * dx + az * dz, off = Math.abs(ax * dz - az * dx); if (along > 0.5 && along < 9.5 * t.s && off < 1.3) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: 0 }); k.drive(this, 45); } } } if (this.falling.length) this.falling = this.falling.filter((f) => f.t > 0);
+  }
   // ---- making things -------------------------------------------------------------------------------------------
   /** Why a thing cannot be made right now, or an empty string. */
   cannotMake(p: Player, k: RecipeId): string { return recipeProblem(p.pouch, p.items, p.gear, k, benches.some((b) => b.lvl === p.lvl && Math.hypot(b.x - p.x, b.z - p.z) < 3)); }
@@ -197,7 +221,7 @@ export class Sim {
   update(dt: number) {
     if (this.over) return; this.time += dt; this.phaseT += dt; const w = weatherAt(this.seed, this.night, this.phase, this.phaseT); this.fog = w.fog; this.rain = w.rain;
     if (this.phase === 'day' && this.phaseT >= TIME.day) this.dusk(); else if (this.phase === 'night' && this.phaseT >= TIME.night) this.dawn();
-    for (const p of this.players.values()) this.tickPlayer(p, dt);
+    if (this.falling.length) this.tickTrees(dt); for (const p of this.players.values()) { if (p.tool && (p.toolT -= dt) <= 0) p.tool = 0; this.tickPlayer(p, dt); }
     for (const f of this.fires) f.t -= dt * (f.kind === 'camp' && this.rain > 0.2 ? 1.8 : 1); if (this.fires.some((f) => f.t <= 0)) { this.fires = this.fires.filter((f) => f.t > 0); this.rev++; }
     this.genNoise -= dt; for (const g of generators) if (this.genFuel[g.id] > 0) { this.genFuel[g.id] -= dt; if (this.genFuel[g.id] <= 0) { this.genFuel[g.id] = 0; this.rev++; this.sound('gen_stop', g.x, g.y + 0.4, g.z, 1, 0); } else if (this.genNoise < 0) this.noise(g.x, g.z, 0, NOISE.generator, -1); } if (this.genNoise < 0) this.genNoise = 6;
     for (const s of [...timers.get(this) ?? []]) { s.t -= dt; if (s.t <= 0) { s.p.open = false; timers.get(this)!.delete(s); } }
@@ -213,7 +237,7 @@ export class Sim {
   }
   private dusk() { this.phase = 'night'; this.phaseT = 0; this.strange = strangeEvents(this.seed, this.night); this.carcass = null; this.rake.wake(this); this.emit({ e: 'dusk', v: this.night }); this.rev++; }
   private dawn() {
-    this.nightsSurvived++; const pay = nightPay(this.night); this.pot.add(pay); this.pot.sunrise(); this.phase = 'day'; this.phaseT = 0; this.night++; this.filled.clear(); this.rake.sleep(); this.rake.hunts = 0; const r = new Rng(hash('restock', this.seed, this.night)); piles.forEach((q, i) => { this.pilesLeft[i] = Math.min(Math.round(q.amount * 1.25), this.pilesLeft[i] + Math.round(q.amount * r.range(0.15, 0.4))); }); this.emit({ e: 'dawn', v: pay, d: this.night - 1 }); this.rev++;
+    this.nightsSurvived++; const pay = nightPay(this.night); this.pot.add(pay); this.pot.sunrise(); this.phase = 'day'; this.phaseT = 0; this.night++; this.filled.clear(); this.turnSoil(); this.rake.sleep(); this.rake.hunts = 0; const r = new Rng(hash('restock', this.seed, this.night)); piles.forEach((q, i) => { this.pilesLeft[i] = Math.min(Math.round(q.amount * 1.25), this.pilesLeft[i] + Math.round(q.amount * r.range(0.15, 0.4))); }); this.emit({ e: 'dawn', v: pay, d: this.night - 1 }); this.rev++;
   }
   private tickPlayer(p: Player, dt: number) {
     p.budget = Math.min(0.4, p.budget + dt * 1.06); p.reloadT = Math.max(0, p.reloadT - dt); if (p.reloadT <= 0) { if (p.loading) { const G = GUNS[p.loading as GunId]; p.mags[p.loading as GunId] = Math.min(G.cap, p.gear[G.ammo]); p.loading = 0; } else if (p.wantLoad) { p.wantLoad = false; this.reload(p); } } if (p.make) this.tickMaking(p, dt);

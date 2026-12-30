@@ -1,12 +1,13 @@
 /** Finds the one thing the Use button would act on, and where a new piece would go. */
-import { DROPBOX, GATE, benches, buildingAt, containers, generators, groundY, hatches, hides, openings, piles } from '../sim/layout';
+import { DROPBOX, GATE, benches, boulders, buildingAt, containers, digs, generators, groundY, hatches, hides, openings, piles, trees } from '../sim/layout';
 import { stoves, type Cmd } from '../sim/run';
-import { PIECES, PLAYER, TIERS, TRAP_MAT, UPGRADES, WALL_H, type PieceKind, type Tier } from '../data/balance';
+import { PIECES, PLAYER, TIERS, WORK, type WorkId, TRAP_MAT, UPGRADES, WALL_H, type PieceKind, type Tier } from '../data/balance';
 import { LOOT, type LootId } from '../data/balance';
 import { cellCenter, isEdge, isTrap, maxHp, type Piece } from '../sim/building';
 import type { Client } from '../net/client';
 import { NOTES } from '../sim/story';
 export interface Target { key: string; text: string; hold: number; cmd: Cmd; x: number; y: number; z: number; tap?: Cmd; kind: string }
+const CUT = trees.map((t, i) => ({ t, i })).filter((q) => q.t.box);
 const NAMES: Record<string, string> = { scrap: 'scrap', wood: 'wood', metal: 'metal', fuel: 'fuel can' };
 export function findTarget(c: Client, yaw: number, pitch: number, searched: Set<number>): Target | null {
   const me = c.me; if (!me || me.st !== 'alive' || !c.slow || !c.fast) return null; if (me.hide >= 0) return { key: 'unhide', kind: 'hide', text: 'Come out', hold: 0, cmd: { c: 'unhide' }, x: me.x, y: me.y, z: me.z };
@@ -21,6 +22,12 @@ export function findTarget(c: Client, yaw: number, pitch: number, searched: Set<
   for (const h of hatches) { const down = me.lvl === 0, x = down ? h.ax : h.bx, z = down ? h.az : h.bz; add(x, (down ? groundOr(x, z) : -8.4) + 0.3, z, 2.9, 0.85, () => ({ key: 'hatch' + h.id, kind: 'hatch', text: down ? 'Climb down' : 'Climb up', hold: 0.6, cmd: { c: 'hatch', id: h.id } })); }
   benches.forEach((v, i) => { if (v.lvl === me.lvl) add(v.x, v.y + 0.15, v.z, 2.6, 0.45, () => ({ key: 'w' + i, kind: 'bench', text: 'Use the workbench', hold: 0, cmd: { c: 'stop' } })); });
   if (!me.lvl) {
+    // Work with tools. Without the right one, looking straight at the thing says what it takes.
+    const work = (k: WorkId, id: number, x: number, y: number, z: number, reach: number, size: number, text: string, lack: string) => { const W = WORK[k], has = me.gear[W.gear] > 0; add(x, y, z, has ? reach : reach * 0.8, has ? size : size * 0.4, () => has ? { key: k + id, kind: 'work', text, hold: W.swing, cmd: { c: 'work', k, id } } : { key: k + id, kind: 'need', text: lack, hold: 0, cmd: { c: 'stop' } }); };
+    for (const { t, i } of CUT) { const d = Math.hypot(t.x - ex, t.z - ez); if (d > 2.5 || s.felled.some((f) => f.i === i)) continue; work('chop', i, t.x, Math.max(t.y + 0.5, Math.min(t.y + 1.9, ey + dy * d)), t.z, 2.4, 0.24, 'Chop it down', 'An axe would cut this. Make one from scrap and wood'); }
+    for (const f of s.felled) { if (f.left <= 0) continue; const t = trees[f.i], fx = Math.sin(f.a), fz = Math.cos(f.a), al = Math.max(0.8, Math.min(7, (ex + dx * 1.2 - t.x) * fx + (ez + dz * 1.2 - t.z) * fz)), x = t.x + fx * al, z = t.z + fz * al; if (Math.hypot(x - ex, z - ez) < 3) add(x, groundY(x, z) + 0.3, z, 2.8, 0.6, () => ({ key: 'log' + f.i, kind: 'pile', text: 'Gather wood', hold: 0.85, cmd: { c: 'log', id: f.i } })); }
+    boulders.forEach((b, i) => { if (s.rocks[i] > 0 && Math.hypot(b.x - ex, b.z - ez) < 4) work('mine', i, b.x, b.y + 0.45 * b.s, b.z, 2.2 + b.s * 0.5, 0.6 * b.s, 'Break it for metal', 'There is iron in this. A pickaxe would break it'); });
+    digs.forEach((g, i) => { if (s.soil[i] > 0 && Math.hypot(g.x - ex, g.z - ez) < 4) work('dig', i, g.x, g.y + 0.1, g.z, 2.6, 0.6, 'Dig here', 'The soil is loose here. A shovel would help'); });
     openings.forEach((o, i) => { const d = s.doors[i]; if (!d || Math.abs(o.x - ex) > 4.5 || Math.abs(o.z - ez) > 4.5) return; if (d.barr > 0) add(o.x, o.y + o.h / 2, o.z, 2.6, 0.55, () => ({ key: 'b' + i, kind: 'pry', text: 'Pry the boards off', hold: 1.4, cmd: { c: 'unbuild', id: 1000 + i } })); else if (o.kind !== 'window' && d.hp > 0) add(o.x, Math.min(o.y + 1.1, ey), o.z, o.kind === 'barn' ? 3.6 : 2.7, o.kind === 'barn' ? 1.2 : 0.5, () => d.locked ? { key: 'l' + i, kind: 'locked', text: 'Locked. Hold to force it', hold: 1.7, cmd: { c: 'force', id: i }, tap: { c: 'door', id: i } } : { key: 'o' + i, kind: 'door', text: d.open ? 'Close' : 'Open', hold: 0, cmd: { c: 'door', id: i } }); });
     for (const g of generators) add(g.x, g.y + 0.35, g.z, 2.8, 0.5, () => ({ key: 'g' + g.id, kind: 'gen', text: s.gens[g.id] > 0 ? (me.fuel ? `Add fuel (runs ${Math.ceil(s.gens[g.id] / 60)} more min)` : 'Running') : me.fuel ? 'Fuel it and start it' : 'Try the generator', hold: 1.3, cmd: { c: 'gen', id: g.id } }));
     for (const v of stoves) add(v.x, v.y + 0.5, v.z, 2.6, 0.45, () => { const f = s.fires.find((q) => q.id === v.id && q.kind === 'stove'); return { key: 's' + v.id, kind: 'fire', text: f ? 'Feed the stove' : 'Light the stove', hold: 0.8, cmd: { c: 'fire', id: v.id } }; });

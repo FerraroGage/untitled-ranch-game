@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { POND, groundY } from '../sim/layout';
 import { Rng } from '../core/rng';
-import { type Kit, patch } from './kit';
+import { type Kit, U, patch } from './kit';
 import type { Culler } from './cull';
 const TILE = 2;
+/** Grass is never cut closer than this, so a field does not go bare. */
+export const MOST = 2.2;
 /** Tufts along one side of a tile; blades in a tuft near and middle, and bends in each; reach of near blades, all blades, full cards and thinned cards; least width of a blade on screen. */
 const PLAN = {
   low: { k: 8, b: [21, 11], seg: [3, 2], r: [3.2, 5.6, 15, 34], cards: [2, 2], thick: 1.7, px: 0.0018, atlas: 384 },
@@ -27,7 +29,7 @@ export const COLOR = `vec3 gcol_(float K,float v,float dry){ vec3 g=mix(vec3(.06
 export const MIXH = `float grassField_(vec2 p){ return vn_(p*.075); } float grassDry_(vec2 p){ return vn_(p*.047+20.); }`;
 /** Decides what grows at one spot: kind, size, dryness. Needs tp (where the tuft stands), and gives K, sz, dry, ch, gh, d. */
 const TUFT = `
-  vec2 mu=(tp+150.)/300.; vec4 mp=texture2D(uMap,mu); float th_=texture2D(uHeight,mu).r; float d=distance(vec3(tp.x,th_,tp.y),uCam);
+  vec2 mu=(tp+150.)/300.; vec4 mp=texture2D(uMap,mu); float th_=texture2D(uHeight,mu).r; float d=distance(vec3(tp.x,th_,tp.y),uCam)*min(uCut,${MOST.toFixed(1)});
   float ch=h1_(tp*7.3+3.1), k1=h1_(tp*5.7+11.), field=grassField_(tp), shade=1.-mp.r, bare=vn_(tp*.27+9.); vec2 pq=tp-uPond.xy; float wetL=dot(pq,pq)<uPond.z?th_-uPond.w:9.;
   float K=k1<.07+.6*smoothstep(.5,.74,field)*(1.-shade)?1.:k1>.66-.2*smoothstep(.5,.3,field)?2.:0.;
   float dry=clamp(grassDry_(tp)*1.7-.28+(ch-.5)*.45-shade*.35+(K==1.?.3:K==2.?-.12:0.),0.,1.);
@@ -89,8 +91,8 @@ export class Grass {
   /** Picks the tiles that can be seen this frame, nearest first so near blades hide far ones cheaply. */
   update(c: Culler, feet: THREE.Vector3 | null, rake: THREE.Vector3 | null) {
     // Nothing moved: the same tiles are still right.
-    const P = this.push.value, key = `${c.x.toFixed(2)},${c.y.toFixed(1)},${c.z.toFixed(2)},${c.turn}`; if (feet) P[0].set(feet.x, feet.y, feet.z, 1); else P[0].w = 0; if (rake) P[1].set(rake.x, rake.y, rake.z, 1); else P[1].w = 0;
-    if (key === this.seen) return; this.seen = key; for (const s of this.sets) s.n = 0; const [r0, r1, r2, R] = this.plan.r, cx = Math.floor(c.x / TILE), cz = Math.floor(c.z / TILE), N = Math.ceil(R / TILE), [L0, L1, C0, C1] = this.sets; this.tiles = 0;
+    const P = this.push.value, key = `${c.x.toFixed(2)},${c.y.toFixed(1)},${c.z.toFixed(2)},${c.turn},${U.uCut.value}`; if (feet) P[0].set(feet.x, feet.y, feet.z, 1); else P[0].w = 0; if (rake) P[1].set(rake.x, rake.y, rake.z, 1); else P[1].w = 0;
+    if (key === this.seen) return; this.seen = key; for (const s of this.sets) s.n = 0; const cut = Math.min(MOST, U.uCut.value), [r0, r1, r2, R] = this.plan.r.map((q) => q / cut), cx = Math.floor(c.x / TILE), cz = Math.floor(c.z / TILE), N = Math.ceil(R / TILE), [L0, L1, C0, C1] = this.sets; this.tiles = 0;
     for (let ring = 0; ring <= N; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : Math.max(1, ring * 2)) {
       const ix = cx + i, iz = cz + j, x = (ix + 0.5) * TILE, z = (iz + 0.5) * TILE, d = Math.hypot(x - c.x, z - c.z); if (d > R + 1 || Math.abs(x) > 148 || Math.abs(z) > 161) continue; const key = (ix + 200) * 1000 + iz + 200; let y = this.ys.get(key); if (y === undefined) { y = groundY(x, z); this.ys.set(key, y); } if (y < POND.y - 0.7 || !c.sees(x, y + 0.3, z, 1.8)) continue;
       const h = Math.hypot(d, c.y - y), near = Math.max(0, h - 1.7), rot = ((ix * 7 + iz * 13) % 4 + 4) % 4, put = (s: typeof L0) => { if (s.n < s.max) s.at.setXYZ(s.n++, x, z, rot + 0.5); }; this.tiles++; if (near < r1) put(near < r0 ? L0 : L1); if (h + 1.7 > r1 - 3.5) put(h - 1.7 < r2 ? C0 : C1);

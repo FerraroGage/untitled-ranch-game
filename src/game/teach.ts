@@ -3,7 +3,7 @@ import type { Client } from '../net/client';
 import type { Input } from '../input/input';
 import { BUILDINGS } from '../sim/layout';
 interface Step { id: string; when: (c: Client) => boolean; done: (c: Client, f: Flags) => boolean; text: (d: Input['device']) => string; max?: number }
-export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; made: number; shot: number }
+export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; made: number; shot: number; worked: number }
 const k = (d: Input['device'], key: string, pad: string, touch: string) => d === 'touch' ? touch : `<kbd>${d === 'pad' ? pad : key}</kbd>`;
 const day = (c: Client, t = 0) => c.fast!.phase === 'day' && c.fast!.night === 1 && c.fast!.pt > t, night = (c: Client, t = 0) => c.fast!.phase === 'night' && c.fast!.pt > t;
 const STEPS: Step[] = [
@@ -12,6 +12,7 @@ const STEPS: Step[] = [
   { id: 'search', when: (c) => day(c), done: (_, f) => f.searched > 1, text: (d) => `Search drawers, shelves and crates. Hold ${k(d, 'E', 'A', 'the hand button')}.`, max: 90 },
   { id: 'bag', when: (c) => (c.me?.items.length ?? 0) > 0, done: (_, f) => f.bag, text: (d) => `Loot sells at the drop box by the gate. ${k(d, 'Tab', 'Y', 'The backpack button')} shows what you carry, and a map.`, max: 40 },
   { id: 'gather', when: (c) => day(c, 60), done: (_, f) => f.gathered > 1, text: () => 'Gather wood and scrap from piles. You need it to board up doors and windows.', max: 80 },
+  { id: 'tools', when: (c) => day(c, 90) && (c.me?.pouch.scrap ?? 0) >= 3 && (c.me?.pouch.wood ?? 0) >= 2, done: (_, f) => f.worked > 1, text: (d) => `Trees, rusty boulders and loose soil hold more. ${k(d, 'K', 'the make button', 'The hammer button')} opens the list. Make an axe, a shovel or a pickaxe.`, max: 45 },
   { id: 'build', when: (c) => (c.me?.pouch.wood ?? 0) + (c.me?.pouch.scrap ?? 0) >= 4, done: (_, f) => f.built > 0, text: (d) => `${k(d, 'B', 'LB', 'The hammer button')} to build. Pick Barricade and look at a window or door to board it up.`, max: 80 },
   { id: 'make', when: (c) => (c.me?.pouch.scrap ?? 0) >= 3 && c.fast!.pt > 90, done: (_, f) => f.made > 0, text: (d) => `Scrap makes bandages, and cans that lure it away. ${d === 'keys' ? '<kbd>K</kbd> to make things.' : 'Open the backpack and pick Make.'} The barn workshop has a bench for harder jobs.`, max: 22 },
   { id: 'gun', when: (c) => (c.me?.held ?? 0) > 0, done: (_, f) => f.shot > 1, text: (d) => d === 'touch' ? 'Shots drive it off if they hit. If they miss, everything out there knows where you are.' : `${k(d, 'Right mouse', 'LT', '')} to aim, ${k(d, 'R', 'down', '')} to reload. A hit drives it off. A miss tells everything where you are.`, max: 16 },
@@ -23,7 +24,7 @@ const STEPS: Step[] = [
   { id: 'gate', when: (c) => c.fast!.phase === 'day' && c.fast!.night === 2, done: (_, f) => f.sold, text: () => 'You made it. Sell loot at the drop box. Walk out of the gate to keep your pay, or stay another night for more.', max: 60 },
 ];
 export class Teach {
-  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false, made: 0, shot: 0 }; private gap = 2.5;
+  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false, made: 0, shot: 0, worked: 0 }; private gap = 2.5;
   constructor(private taught: string[], private save: () => void) {}
   update(c: Client, dt: number, d: Input['device'], busy: boolean): string | null {
     if (!c.fast || !c.me || c.me.st !== 'alive') return null; if (this.now) { this.t += dt; if (this.now.done(c, this.flags) || this.t > (this.now.max ?? 60)) { this.taught.push(this.now.id); this.save(); this.now = null; this.gap = 1.6; return null; } return busy ? null : this.now.text(d); }

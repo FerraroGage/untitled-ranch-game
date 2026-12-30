@@ -1,8 +1,14 @@
 package io.github.ferrarogage.ranch;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,8 +26,14 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -38,6 +50,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private String saving;
+    private volatile boolean fetching;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -54,6 +67,8 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " RanchApp/1.0");
         web.addJavascriptInterface(new Files(), "RanchNative");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installed, new IntentFilter(INSTALLED), RECEIVER_NOT_EXPORTED);
+        else registerReceiver(installed, new IntentFilter(INSTALLED));
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
                 return HOST.equals(q.getUrl().getHost()) ? asset(q.getUrl().getPath()) : null;
@@ -101,7 +116,68 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(i, SAVE); } catch (ActivityNotFoundException e) { saving = null; }
             });
         }
+        @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+        @JavascriptInterface public boolean wifi() { return !getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); }
+        /** Fetches a newer version from this game's own release page and nowhere else. */
+        @JavascriptInterface public void download(String version) {
+            if (fetching || version == null || !version.matches("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}")) return;
+            fetching = true;
+            new Thread(() -> { try { fetch(version); tell("ready", 100); } catch (IOException e) { update().delete(); tell("failed", 0); } finally { fetching = false; } }).start();
+        }
+        @JavascriptInterface public void install() { new Thread(() -> { try { hand(); } catch (IOException | SecurityException e) { tell("failed", 0); } }).start(); }
     }
+
+    private static final String INSTALLED = "io.github.ferrarogage.ranch.INSTALLED";
+    private File update() { return new File(getCacheDir(), "update.apk"); }
+    private void tell(String state, int pct) { runOnUiThread(() -> web.evaluateJavascript("window.ranchUpdate&&ranchUpdate('" + state + "'," + pct + ")", null)); }
+
+    private void fetch(String version) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(BuildConfig.UPDATES + "v" + version + "/UntitledRanchGame-Android.apk").openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        try {
+            long size = c.getContentLengthLong(), got = 0;
+            if (c.getResponseCode() != 200 || size <= 0) throw new IOException("no file");
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(update())) {
+                byte[] b = new byte[65536];
+                int n, shown = -1;
+                while ((n = in.read(b)) > 0) {
+                    out.write(b, 0, n);
+                    got += n;
+                    int pct = (int) (got * 100 / size);
+                    if (pct >= shown + 2) { shown = pct; tell("loading", pct); }
+                }
+            }
+            if (got != size) throw new IOException("cut short");
+        } finally { c.disconnect(); }
+    }
+
+    /** Hands the file to Android, which only accepts it if it is this app, signed with the same key. Progress is kept. */
+    private void hand() throws IOException {
+        PackageInstaller all = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        p.setAppPackageName(getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        try (PackageInstaller.Session s = all.openSession(all.createSession(p))) {
+            try (InputStream in = new FileInputStream(update()); OutputStream out = s.openWrite("game", 0, update().length())) {
+                byte[] b = new byte[65536];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                s.fsync(out);
+            }
+            int f = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            s.commit(PendingIntent.getBroadcast(this, 0, new Intent(INSTALLED).setPackage(getPackageName()), f).getIntentSender());
+        }
+    }
+
+    private final BroadcastReceiver installed = new BroadcastReceiver() {
+        @SuppressWarnings("deprecation")
+        @Override public void onReceive(Context c, Intent i) {
+            int s = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (s == PackageInstaller.STATUS_PENDING_USER_ACTION) { Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT); if (ask != null) startActivity(ask); }
+            else if (s != PackageInstaller.STATUS_SUCCESS) tell(s == PackageInstaller.STATUS_FAILURE_ABORTED ? "ready" : "failed", 100);
+        }
+    };
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
@@ -131,7 +207,7 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { unregisterReceiver(installed); web.destroy(); super.onDestroy(); }
 
     /** Back acts like Escape, so it opens the pause note instead of dropping the player out of a night. */
     @SuppressWarnings("deprecation")

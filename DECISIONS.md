@@ -38,3 +38,10 @@ Choices made while building, so they can be changed later.
 - **Its eyes** show as two faint points in the dark from about 60 meters, before the body can be seen. They fade up close.
 - **It freezes for half a second** when it spots you, then drops to all fours. That gives you a moment to react.
 - **The hand** uses an open WebXR hand for its shape and joints, with a leather glove made for this game over it.
+- **Tools are made or bought, and work is loud.** An axe fells trees for wood, a shovel turns soft soil for scrap, a pickaxe breaks the rust-streaked boulders for metal. Chopping and mining can be heard far away. Trees stay down for the whole run, and soft soil comes back each morning.
+- **A falling tree is heavy.** It cracks first, then falls away from whoever cut it. If it lands on the Rake, the Rake runs.
+- **Far trees are pictures**, taken of the real trees from 8 or 12 sides when the game loads, with their color and the way each needle faces. The two nearest sides are mixed, so the picture turns with you and is lit like the real tree. Real tree and picture trade places dot by dot, so nothing jumps.
+- **Detail follows the frame rate.** If drawing is slow the picture gets smaller first, then far things get simpler sooner. If the processor is slow, detail goes and sharpness stays. Grass has a floor, so a field never goes bare.
+- **Lowest quality** leaves out shadows, bumps and roughness and uses a simpler sum for shine. Old phones, two-core machines and computers without a graphics chip start there. A device that still struggles opens one level lighter next time, unless the player chose the quality.
+- **Progress is kept in three places** on the device: two live copies and one taken when a new version first starts. The newest good one wins, and a copy that cannot be read never replaces one that can.
+- **Installed versions update themselves.** Windows fetches the new version in the background and installs it when the game closes. Android asks first, and does not use mobile data unless told to. Nothing updates during a run.

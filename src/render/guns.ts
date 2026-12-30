@@ -13,7 +13,7 @@ export function track(t: number, keys: Keys): THREE.Vector3 {
 }
 /** A smooth body drawn through rings: x, y, z of the middle, width, height, how square it is, how bright. */
 type Ring = [number, number, number, number, number, number?, number?];
-function loft(rs: Ring[], seg: number, meters: number, caps = true): THREE.BufferGeometry {
+export function loft(rs: Ring[], seg: number, meters: number, caps = true): THREE.BufferGeometry {
   const p: number[] = [], u: number[] = [], c: number[] = [], ix: number[] = []; let run = 0; rs.forEach((r, i) => { const [x, y, z, w, h, sq = 2, tint = 1] = r; if (i) { const q = rs[i - 1]; run += Math.hypot(x - q[0], y - q[1], z - q[2], (w - q[3]) / 2); } const per = Math.PI * (w + h) / 2; for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, C = Math.cos(a), S = Math.sin(a), e = 2 / sq; p.push(x + Math.sign(C) * Math.abs(C) ** e * w / 2, y + Math.sign(S) * Math.abs(S) ** e * h / 2, z); u.push(k / seg * per / meters, run / meters); c.push(tint, tint, tint); } });
   const n = seg + 1, back = rs[rs.length - 1][2] > rs[0][2] ? 1 : -1; for (let i = 0; i + 1 < rs.length; i++) for (let k = 0; k < seg; k++) { const a = i * n + k, b = a + 1, d = a + n, e = d + 1; if (back > 0) ix.push(a, b, d, b, e, d); else ix.push(a, d, b, b, d, e); }
   if (caps) for (const [i, f] of [[0, -1], [rs.length - 1, 1]]) { const m = p.length / 3, r = rs[i], t = r[6] ?? 1; p.push(r[0], r[1], r[2]); u.push(0, 0); c.push(t, t, t); for (let k = 0; k < seg; k++) { const a = i * n + k; if (f * back > 0) ix.push(m, a, a + 1); else ix.push(m, a + 1, a); } }
