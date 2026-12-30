@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUILDINGS, HALF, buildingAt, dug, groundY, openings, roadDist, trees } from '../sim/layout';
+import { BUILDINGS, CAMPS, HALF, buildingAt, dug, groundY, openings, roadDist, trees } from '../sim/layout';
 import { clamp, smooth } from '../core/rng';
 
 export type Level = 'low' | 'medium' | 'high';
@@ -25,6 +26,7 @@ export function makeMap() {
     else { const n = buildingAt(x, z, 1.4); if (n) sky *= 0.62; }
     d[k] = sky * 255; d[k + 1] = id * 30; d[k + 2] = (1 - smooth(0.9, 2.9, roadDist(x, z) + (Math.sin(x * 1.7) + Math.sin(z * 1.3 + x)) * 0.22)) * 255; d[k + 3] = ceil;
   }
+  for (const c of CAMPS) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = Math.hypot(i, j) / 5, k = ((Math.floor((c.z + 1.6 + HALF) / M) + j) * MAP + Math.floor((c.x + 0.2 + HALF) / M) + i) * 4; d[k + 2] = Math.max(d[k + 2], (1 - smooth(0.55, 1, q)) * 235); }
   const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   const H = 512, h = new Uint16Array(H * H); for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) h[j * H + i] = THREE.DataUtils.toHalfFloat(groundY((i + 0.5) / H * HALF * 2 - HALF, (j + 0.5) / H * HALF * 2 - HALF));
   const ht = new THREE.DataTexture(h, H, H, THREE.RedFormat, THREE.HalfFloatType); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
@@ -37,10 +39,10 @@ export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z:
   for (const b of bare) for (let j = Math.max(0, Math.floor((b.z - b.r + HALF) / M)); j < Math.min(MAP, (b.z + b.r + HALF) / M); j++) for (let i = Math.max(0, Math.floor((b.x - b.r + HALF) / M)); i < Math.min(MAP, (b.x + b.r + HALF) / M); i++) d[(j * MAP + i) * 4 + 2] = Math.max(d[(j * MAP + i) * 4 + 2], 210);
   m.map.needsUpdate = true;
 }
-export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind: { value: 0.4 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 } };
+export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind: { value: 0.4 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, uMist: { value: 0 } };
 export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
 const PARS = `
-uniform sampler2D uMap; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
+uniform sampler2D uMap; uniform sampler2D uHeight; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
 void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+150.)/300.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
 float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
 `;
@@ -59,15 +61,15 @@ export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${x.normalFrag ?? ''}\nvec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 gN_=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(gN_,cameraPosition-vWP)<0.) gN_=-gN_; readRoom(vWP,gN_);\n${x.wet === false ? '' : 'float wet_=gRoom<.5?uWet*gSky*smoothstep(-.4,.7,wN_.y):0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.42+.06,wet_); diffuseColor.rgb*=1.-.38*wet_;'}`)
       .replace('#include <lights_fragment_begin>', begin)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\nirradiance=irradiance*gSky+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
-      .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6)); if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
+      .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6)); if(uMist>0.&&gRoom<.5){ float up_=vWP.y-texture2D(uHeight,(vWP.xz+150.)/300.).r; vec2 q_=vWP.xz*.055+vec2(uTime*.021,uTime*.013); float n_=.5+.5*sin(q_.x+sin(q_.y*1.7)*1.4)*sin(q_.y*1.3+cos(q_.x*.8)*1.6); f_=max(f_,uMist*(.25+.75*n_)*exp(-max(0.,up_-.15)*1.15)*(1.-exp(-d_*d_*.0035))); } if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
   };
   m.customProgramCacheKey = () => `ranch|${x.key ?? ''}|${x.desat ?? 0}|${x.wet === false}`; return m;
 }
 /** Surfaces: meters per tile, tint, how gray, bump. */
-const SETS: Record<string, { tex: string; m: number; tint?: [number, number, number]; desat?: number; bump?: number; rough?: number; metal?: number; side?: boolean }> = {
+const SETS: Record<string, { tex: string; m: number; tint?: [number, number, number]; desat?: number; bump?: number; rough?: number; metal?: number; side?: boolean; dry?: boolean }> = {
   clap: { tex: 'weathered_brown_planks', m: 1.8, tint: [1.75, 1.8, 1.75], desat: 0.86, bump: 1.2 }, barnwood: { tex: 'wood_planks_dirt', m: 2, tint: [0.95, 0.62, 0.52], desat: 0.3, bump: 1.2 }, gray: { tex: 'brown_planks_03', m: 1.25, bump: 1.2 }, stone: { tex: 'rustic_stone_wall_02', m: 1.5, tint: [0.72, 0.72, 0.74], desat: 0.5, bump: 1.3 }, iron: { tex: 'corrugated_iron', m: 1.12, tint: [0.42, 0.41, 0.39], bump: 1.2, metal: 0.4 },
   plaster: { tex: 'painted_plaster_wall', m: 2, tint: [0.66, 0.63, 0.53] }, dirtyplaster: { tex: 'grey_plaster', m: 1.6, tint: [0.8, 0.77, 0.68] }, floor: { tex: 'weathered_planks', m: 2, tint: [1.15, 1.1, 1.05], bump: 1.1 }, concrete: { tex: 'concrete_floor_02', m: 2, desat: 0.4, tint: [0.75, 0.75, 0.75] }, dirt: { tex: 'brown_mud_03', m: 1.7 }, wood: { tex: 'rough_wood', m: 0.9, tint: [0.82, 0.76, 0.7], bump: 1.1 }, trim: { tex: 'rough_wood', m: 1.1, tint: [1.5, 1.5, 1.42], desat: 0.6 }, darkwood: { tex: 'rough_wood', m: 0.9, tint: [0.42, 0.34, 0.28] },
-  hay: { tex: 'forest_leaves_02', m: 1.1, tint: [1.15, 0.95, 0.6], desat: 0.75 }, shingle: { tex: 'grey_roof_01', m: 5.6, tint: [0.75, 0.72, 0.7], bump: 1.3 }, rusty: { tex: 'rusty_metal_sheet', m: 2, metal: 0.35, tint: [0.62, 0.55, 0.5] }, rust: { tex: 'rusty_metal_02', m: 1, tint: [0.42, 0.36, 0.33], metal: 0.45 }, plate: { tex: 'metal_plate_02', m: 2, metal: 0.55, tint: [0.95, 0.95, 1] }, rock: { tex: 'rock_face_03', m: 2.7, desat: 0.55, tint: [0.52, 0.52, 0.55], bump: 1.4 }, leather: { tex: 'brown_leather', m: 0.4 }, cloth: { tex: 'denmin_fabric_02', m: 0.35, desat: 1 }, bark: { tex: 'pine_bark', m: 1.6, tint: [0.6, 0.58, 0.56], desat: 0.5 },
+  ash: { tex: 'brown_mud_03', m: 0.7, tint: [5.2, 5.1, 5], desat: 1, bump: 1.2, dry: true }, hay: { tex: 'forest_leaves_02', m: 1.1, tint: [1.15, 0.95, 0.6], desat: 0.75 }, shingle: { tex: 'grey_roof_01', m: 5.6, tint: [0.75, 0.72, 0.7], bump: 1.3 }, rusty: { tex: 'rusty_metal_sheet', m: 2, metal: 0.35, tint: [0.62, 0.55, 0.5] }, rust: { tex: 'rusty_metal_02', m: 1, tint: [0.42, 0.36, 0.33], metal: 0.45 }, plate: { tex: 'metal_plate_02', m: 2, metal: 0.55, tint: [0.95, 0.95, 1] }, rock: { tex: 'rock_face_03', m: 2.7, desat: 0.55, tint: [0.52, 0.52, 0.55], bump: 1.4 }, leather: { tex: 'brown_leather', m: 0.4 }, cloth: { tex: 'denmin_fabric_02', m: 0.35, desat: 1 }, bark: { tex: 'pine_bark', m: 1.6, tint: [0.6, 0.58, 0.56], desat: 0.5 },
 };
 /** Models that arrive at the wrong size or turned sideways. */
 const FIX: Record<string, { s: [number, number, number]; y?: number; r?: number }> = { steel_frame_shelves_01: { s: [0.1, 0.1, 0.1] }, bench_vice_01: { s: [0.11, 0.135, 0.2], y: 0.135 }, wooden_crate_02: { s: [1, 1, 1], r: Math.PI / 2 } };
@@ -79,7 +81,7 @@ export class Kit {
   }
   tex(name: string, srgb = false): Promise<THREE.Texture> { let p = this.texs.get(name); if (!p) { p = this.ktx.loadAsync(`tex/${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
   mat(name: string): THREE.MeshStandardMaterial {
-    let m = this.mats.get(name); if (m) return m; const s = SETS[name]; m = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(...(s.tint ?? [1, 1, 1])), roughness: s.rough ?? 1, metalness: s.metal ?? 0, vertexColors: true, normalScale: new THREE.Vector2(s.bump ?? 1, -(s.bump ?? 1)) }), { desat: s.desat }); m.name = name; this.mats.set(name, m); return m;
+    let m = this.mats.get(name); if (m) return m; const s = SETS[name]; m = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(...(s.tint ?? [1, 1, 1])), roughness: s.rough ?? 1, metalness: s.metal ?? 0, vertexColors: true, normalScale: new THREE.Vector2(s.bump ?? 1, -(s.bump ?? 1)) }), { desat: s.desat, ...(s.dry ? { wet: false, normalFrag: 'roughnessFactor=1.;' } : {}), key: s.dry ? 'dry' : '' }); m.name = name; this.mats.set(name, m); return m;
   }
   /** Fills in the pictures for every surface asked for so far. */
   async loadMats() { await Promise.all([...this.mats].map(([n, m]) => [n.replace(/I$/, ''), m] as const).filter(([n]) => SETS[n]).map(async ([n, m]) => { const t = SETS[n].tex, [c, nn, arm] = await Promise.all([this.tex(t + '_color', true), this.tex(t + '_normal'), this.tex(t + '_arm')]); m.map = c; m.normalMap = nn; m.roughnessMap = arm; m.needsUpdate = true; })); }
@@ -92,6 +94,8 @@ export class Kit {
 }
 /** Compressed meshes store small integers. This turns them back into plain numbers. */
 export function unquant(g: THREE.BufferGeometry) { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { if (k === 'tangent') continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); o.setAttribute(k, new THREE.BufferAttribute(f, n)); } if (g.index) o.setIndex(g.index.clone()); return o; }
+/** The same shape with fewer triangles. */
+export function less(g: THREE.BufferGeometry, part: number) { const ix = new Uint32Array(g.index!.array), a = g.attributes.position, p = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) p.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); const [out] = MeshoptSimplifier.simplify(ix, p, 3, Math.max(24, Math.floor(ix.length / 3 * part)) * 3, 0.2), o = new THREE.BufferGeometry(); for (const [k, q] of Object.entries(g.attributes)) o.setAttribute(k, q); o.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1)); return o; }
 type V3 = [number, number, number]; const metersOf = (m: string) => SETS[m]?.m ?? 1;
 /** Collects boards, panels and beams into one mesh per surface. Texture scale always follows real size. */
 export class Builder {
@@ -120,9 +124,10 @@ export class Builder {
     for (let i = 1; i + 1 < sides; i++) { this.tri(mat, ring[1][0], ring[1][i], ring[1][i + 1], [[0, 0], [w, 0], [w, h]], t); this.tri(mat, ring[0][0], ring[0][i + 1], ring[0][i], [[0, 0], [w, 0], [w, h]], t); }
   }
   /** A rough field stone sitting around a point. */
-  lump(mat: string, c: V3, rx: number, ry: number, rz: number, tint = 1) {
+  lump(mat: string, c: V3, rx: number, ry: number, rz: number, tint = 1, soot?: [number, number]) {
+    const S = (p: V3) => { if (!soot) return 1; const ax = soot[0] - c[0], az = soot[1] - c[2], l = Math.hypot(ax, az) || 1, d = ((p[0] - c[0]) * ax + (p[2] - c[2]) * az) / l / rx; return 1 - 0.88 * smooth(-0.35, 0.65, d + (this.rnd() - 0.5) * 0.3); };
     const n = 7, rows = 4, t = tint * (0.8 + this.rnd() * 0.35), ph = this.rnd() * 6.28, P: V3[][] = []; for (let j = 0; j <= rows; j++) { const v = -0.9 + j / rows * 2.47, one = j === rows ? 0 : 1; P.push(Array.from({ length: n }, (_, i) => { const a = ph + i / n * 6.283, k = 0.86 + this.rnd() * 0.24; return [c[0] + Math.cos(a) * Math.cos(v) * rx * k * one, c[1] + Math.sin(v) * ry * (0.92 + this.rnd() * 0.12 * one), c[2] + Math.sin(a) * Math.cos(v) * rz * k * one] as V3; })); }
-    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, u = i * 0.12, w = j * 0.1; this.quad(mat, P[j][k], P[j][i], P[j + 1][i], P[j + 1][k], [[u + 0.12, w], [u, w], [u, w + 0.1], [u + 0.12, w + 0.1]], t); }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, u = i * 0.12, w = j * 0.1; this.quad(mat, P[j][k], P[j][i], P[j + 1][i], P[j + 1][k], [[u + 0.12, w], [u, w], [u, w + 0.1], [u + 0.12, w + 0.1]], soot ? [S(P[j][k]) * t, S(P[j][i]) * t, S(P[j + 1][i]) * t, S(P[j + 1][k]) * t] : t); }
   }
   geometry(mat: string) { const q = this.b.get(mat)!, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); return g; }
   group(kit: Kit, shadow = true) { const g = new THREE.Group(); for (const k of this.b.keys()) { const m = new THREE.Mesh(this.geometry(k), kit.mat(k)); m.castShadow = shadow; m.receiveShadow = true; g.add(m); } return g; }

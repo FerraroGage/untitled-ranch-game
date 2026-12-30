@@ -1,6 +1,6 @@
 # Credits
 
-The creature, the coats, the gloves and the deer were sculpted for this game with the scripts in `tools`. Everything else is listed here with its author, license and link. Sounds were cut and levelled, never synthesized.
+The creature, the coats, the glove leather and stitching, and the deer were made for this game with the scripts in `tools`. Everything else is listed here with its author, license and link. Sounds were cut and levelled, never synthesized.
 
 ## Scanned models
 
@@ -60,6 +60,7 @@ The creature, the coats, the gloves and the deer were sculpted for this game wit
 | [Can Rusted](https://polyhaven.com/a/can_rusted) | Rahul Chaudhary | CC0 |
 | [Russian Food Cans 01](https://polyhaven.com/a/russian_food_cans_01) | Kosan Aziz | CC0 |
 | [Metal Toolbox](https://polyhaven.com/a/metal_toolbox) | Mateusz Sadek | CC0 |
+| [WebXR generic hand (shape and joints under the glove)](https://github.com/immersive-web/webxr-input-profiles) | Amazon | MIT |
 
 ## Surfaces
 
@@ -112,7 +113,8 @@ The creature, the coats, the gloves and the deer were sculpted for this game wit
 | [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo | CC0 |
 | [Shotgun reload sound effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol | CC0 |
 | [BigSoundBank recordings (doors, footsteps, weather, insects, engine, guns and more)](https://bigsoundbank.com/) | Joseph Sardin | CC0 |
-| [Yellowstone Sound Library (coyotes, wolves, elk, raven, squirrel, fire, wind)](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm) | National Park Service | public domain |
+| [Yellowstone Sound Library (coyotes, wolves, elk, red fox, loon, raven, squirrel, fire, wind)](https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm) | National Park Service | public domain |
+| [National Park sound gallery (Denali wolf, Yosemite spotted owl, Great Sand Dunes elk and coyotes, Great Basin poorwill)](https://www.nps.gov/subjects/sound/gallery.htm) | National Park Service | public domain |
 
 ## Typefaces
 
@@ -131,4 +133,4 @@ The creature, the coats, the gloves and the deer were sculpted for this game wit
 | [PeerJS](https://peerjs.com/) | Michelle Bu and Eric Zhang | MIT |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | MIT |
 | [Basis Universal transcoder](https://github.com/BinomialLLC/basis_universal) | Binomial LLC | Apache 2.0 |
-| [meshoptimizer decoder](https://github.com/zeux/meshoptimizer) | Arseny Kapoulkine | MIT |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | Arseny Kapoulkine | MIT |

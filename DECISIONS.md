@@ -18,3 +18,10 @@ Choices made while building, so they can be changed later.
 - **Closing the game mid-run** loses the pot and what you carried, like dying, but the gear you brought comes home. Otherwise closing the window would be a way to dodge a death.
 - **The Windows version is an installer.** A single file that runs without installing has to unpack 300 MB on every start, and it failed on user folders with a space in the name.
 - **The Android app is a web view** around the same built game, so every version speaks the same network protocol.
+- **Grass is single blades**, split into tiles that follow you. Only tiles in view are drawn, with fewer and wider blades further out. Phones get wide blades plus textured tufts.
+- **Things on the ground** are placed from one seed. Stones are cut out of two scanned sets, then stretched, turned and sunk, so no two match. They are only for looks and never block you.
+- **Seeing through doors.** Inside a building, only what lines up with a door or window is drawn. The moon's shadows and the nearest lamp's shadows refresh on alternate frames.
+- **The far screech** is made of real recordings: elk, barn owl and fox, slowed and echoed. You hear it while the Rake roams. When it is close, the animals go quiet instead.
+- **Its eyes** show as two faint points in the dark from about 60 meters, before the body can be seen. They fade up close.
+- **It freezes for half a second** when it spots you, then drops to all fours. That gives you a moment to react.
+- **The hand** uses an open WebXR hand for its shape and joints, with a leather glove made for this game over it.

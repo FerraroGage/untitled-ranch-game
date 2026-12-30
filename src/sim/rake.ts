@@ -21,7 +21,7 @@ export class Rake implements Body {
   constructor(private r: Rng) {}
   get active() { return this.state !== 'asleep'; }
 
-  set(s: RakeState, dur = 0) { if (s === this.state) { this.t = dur; return; } this.state = s; this.t = dur; this.path = null; this.pathT = 0; this.goal = null; this.clawing = -1; this.nerve = 0; this.stare = 0; }
+  set(s: RakeState, dur = 0) { if (s === this.state) { this.t = dur; return; } this.state = s; this.t = dur; this.path = null; this.pathT = 0; this.goal = null; this.clawing = -1; this.nerve = 0; this.stare = 0; this.freeze = 0; }
 
   /** Dusk: it leaves the tunnels by whichever way out is far from everyone and out of sight. */
   wake(sim: Sim) {
@@ -74,7 +74,7 @@ export class Rake implements Body {
     switch (this.state) {
       case 'distant': {
         if (!this.goal || dist(this, this.goal) < 3) { const a = this.r.range(0, 6.28), d = this.r.range(48, 78); this.goal = this.free(sim, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0); }
-        if (this.goal) this.go(sim, this.goal, RAKE.walk, dt, false);
+        if (this.freeze > 0) { this.freeze -= dt; this.face(p, dt * 2.5); } else if (this.goal) { this.go(sim, this.goal, RAKE.walk, dt, false); if (!this.goal || dist(this, this.goal) < 3) this.freeze = this.r.range(3, 7); }
         if (this.t <= 0 && this.calm <= 0) this.set('stalk', this.r.range(16, 32)); else if (near < 16 && seen) this.set('watch', this.r.range(3, 7));
         break;
       }
@@ -122,7 +122,9 @@ export class Rake implements Body {
     this.lx = this.x; this.lz = this.z;
   }
   private mayHunt(sim: Sim) { return this.calm <= 0 && (sim.night > 1 || (sim.phaseT > 170 && this.hunts < 1)); }
-  private beginHunt(sim: Sim) { this.hunts++; this.known ??= { x: this.x, z: this.z, lvl: this.lvl }; sim.sound('rake_roar', this.x, this.y + 1.7, this.z, 1, this.lvl); this.set('hunt', 14 + 26 * boldness(sim.night)); this.checks = []; this.nerve = 0; }
+  private beginHunt(sim: Sim) { this.hunts++; this.known ??= { x: this.x, z: this.z, lvl: this.lvl }; sim.sound('rake_roar', this.x, this.y + 1.7, this.z, 1, this.lvl); this.set('hunt', 14 + 26 * boldness(sim.night)); this.checks = []; this.nerve = 0; this.freeze = 0.55; }
+  /** Seconds it holds still: the moment it spots you, or while it stares from the trees. */
+  private freeze = 0;
   private decide(sim: Sim, p: Player, bold: number) {
     const inside = this.sheltered(sim, p), roll = this.r.next();
     if (this.mayHunt(sim) && roll < 0.15 + bold * 0.62) { if (inside && this.r.chance(0.75)) this.beginTest(sim, p); else this.beginHunt(sim); }
@@ -156,7 +158,7 @@ export class Rake implements Body {
   /** The weak point found while testing. Paths treat it as cheap. */
   favor = -1;
   private hunt(sim: Sim, p: Player, bold: number, dt: number, seen: Player | null) {
-    this.crouch = false; this.clawing = -1; const speed = Math.min(RAKE.huntMax, RAKE.hunt + sim.night * RAKE.huntPerNight), k = this.known; if (!k) { this.set('stalk', 12); return; }
+    this.crouch = false; this.clawing = -1; if (this.freeze > 0) { this.freeze -= dt; this.face(p, dt * 9); return; } const speed = Math.min(RAKE.huntMax, RAKE.hunt + sim.night * RAKE.huntPerNight), k = this.known; if (!k) { this.set('stalk', 12); return; }
     if (p.state === 'alive' && p.lvl === this.lvl && this.cooldown <= 0 && dist(this, p) < RAKE.reach && Math.abs(p.y - this.y) < 1.7 && (seen === p || dist(this, p) < 1.2) && sim.world.sees(this.x, this.y + 1.2, this.z, p.x, p.y + 1, p.z, this.lvl)) { this.set('attack', 0); this.windup = RAKE.windup; sim.sound('rake_attack', this.x, this.y + 1.7, this.z, 1, this.lvl); return; }
     // Bright light makes it hold at the edge for a while. Bolder nights, shorter while.
     const light = p.lvl === this.lvl ? sim.lightAt(p.x, p.z, p.lvl) : 0, beam = this.seenBy(sim, p, 0.28) && p.light && p.bat > 0 && dist(this, p) < (p.gear.flashlight ? 15 : 9);
