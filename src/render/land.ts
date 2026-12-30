@@ -1,6 +1,6 @@
 /** The ground as drawn: square pieces that get simpler with distance, one coarse sheet for everything far off, and mountains nobody can reach. */
 import * as THREE from 'three';
-import { LAND, groundY } from '../sim/layout';
+import { FENCE, LAND, groundY, woods } from '../sim/layout';
 import { fbm, noise2, smooth } from '../core/rng';
 import type { Culler } from './cull';
 export const PIECE = 50; const N = LAND * 2 / PIECE;
@@ -13,7 +13,7 @@ export class Land {
   piece(i: number, j: number) { return this.h.get(j * N + i)!; }
   y(x: number, z: number) { const i = Math.min(N - 1, Math.max(0, Math.floor((x + LAND) / PIECE))), j = Math.min(N - 1, Math.max(0, Math.floor((z + LAND) / PIECE))), n = this.at(i, j), m = n + 3, h = this.piece(i, j), s = PIECE / n, fx = (x + LAND - i * PIECE) / s, fz = (z + LAND - j * PIECE) / s, a = Math.min(n - 1, Math.floor(fx)), b = Math.min(n - 1, Math.floor(fz)), u = fx - a, v = fz - b, k = (b + 1) * m + a + 1, p = h[k], q = h[k + 1], r = h[k + m], t = h[k + m + 1]; return u + v < 1 ? p + (q - p) * u + (r - p) * v : t + (r - t) * (1 - u) + (q - t) * (1 - v); }
 }
-const b3 = (x: number, z: number, o: Uint8Array, k: number) => { o[k] = fbm(x / 13, z / 13, 21, 3) * 255; o[k + 1] = fbm(x / 34, z / 34, 61, 3) * 255; o[k + 2] = noise2(x / 5, z / 5, 9) * 255; o[k + 3] = 255; };
+const b3 = (x: number, z: number, o: Uint8Array, k: number) => { o[k] = fbm(x / 13, z / 13, 21, 3) * 255; o[k + 1] = fbm(x / 34, z / 34, 61, 3) * 255; o[k + 2] = noise2(x / 5, z / 5, 9) * 255; o[k + 3] = Math.max(Math.abs(x), Math.abs(z)) > FENCE + 6 ? woods(x, z) * 255 : 0; };
 /** Triangles for a piece at full, half and quarter detail, each with a skirt that hides the gaps between neighbors. */
 function pattern(n: number) {
   const idx: number[] = [], parts: [number, number][] = [], row = n + 1, base = row * row, skirt = (side: number, i: number) => base + side * row + i, edge = (side: number, i: number) => side === 0 ? i : side === 1 ? n * row + i : side === 2 ? i * row : i * row + n;

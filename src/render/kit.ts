@@ -50,8 +50,8 @@ export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { val
 export const cheap = { on: false };
 export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
 const PARS = `
-uniform sampler2D uMap; uniform sampler2D uHeight; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
-void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+240.)/480.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
+uniform sampler2D uMap; uniform sampler2D uHeight; uniform vec2 uTree; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
+void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+240.)/480.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||distance(p,cameraPosition)>uTree.y+16.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
 float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
 `;
 type Extra = { key?: string; vert?: string; vertPars?: string; frag?: string; fragPars?: string; uniforms?: Record<string, THREE.IUniform>; desat?: number; wet?: boolean; wind?: boolean; normalFrag?: string; after?: string };
