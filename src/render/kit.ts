@@ -1,0 +1,127 @@
+/** Loading, quality levels, shared materials and the geometry builder used by everything that is drawn. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BUILDINGS, HALF, buildingAt, dug, groundY, openings, roadDist, trees } from '../sim/layout';
+import { clamp, smooth } from '../core/rng';
+
+export type Level = 'low' | 'medium' | 'high';
+export interface Quality { level: Level; scale: number; msaa: number; spotShadow: number; sunShadow: number; pointShadow: number; points: number; grass: number; grassR: number; lod0: number; lod1: number; far: number; ground: number; ao: boolean; aniso: number; rain: number; fps: number; lod: number }
+export const QUALITY: Record<Level, Quality> = {
+  low: { level: 'low', scale: 1, msaa: 0, spotShadow: 512, sunShadow: 0, pointShadow: 0, points: 3, grass: 2200, grassR: 15, lod0: 9, lod1: 30, far: 110, ground: 120, ao: false, aniso: 2, rain: 500, fps: 30, lod: 1 },
+  medium: { level: 'medium', scale: 1, msaa: 2, spotShadow: 1024, sunShadow: 1024, pointShadow: 0, points: 4, grass: 7000, grassR: 24, lod0: 18, lod1: 50, far: 160, ground: 200, ao: true, aniso: 4, rain: 1200, fps: 60, lod: 0 },
+  high: { level: 'high', scale: 1, msaa: 4, spotShadow: 2048, sunShadow: 2048, pointShadow: 512, points: 6, grass: 16000, grassR: 34, lod0: 30, lod1: 75, far: 230, ground: 288, ao: true, aniso: 8, rain: 2400, fps: 60, lod: 0 },
+};
+const MAP = 1024;
+/** One picture of the whole ranch from above: open sky, which building, dirt, and ceiling height. */
+export function makeMap() {
+  const d = new Uint8Array(MAP * MAP * 4), M = (HALF * 2) / MAP;
+  const cover = new Float32Array(MAP * MAP); for (const t of trees) { if (Math.abs(t.x) > HALF + 3 || Math.abs(t.z) > HALF + 3 || t.k === 2) continue; const R = 3 * t.s, cx = (t.x + HALF) / M, cz = (t.z + HALF) / M, r = R / M; for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(MAP, cz + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(MAP, cx + r); i++) { const q = Math.hypot(i - cx, j - cz) / r; if (q < 1) cover[j * MAP + i] = Math.min(0.8, cover[j * MAP + i] + (1 - q) * 0.62); } }
+  for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
+    const x = (i + 0.5) * M - HALF, z = (j + 0.5) * M - HALF, k = (j * MAP + i) * 4; let sky = 1 - cover[j * MAP + i], id = 0, ceil = 255; const b = buildingAt(x, z, 0);
+    if (b) { id = b.i + 1; ceil = Math.round((b.y + b.h + 6) * 8); sky = 0.13; for (const o of openings) if (o.b === b.i && !o.inner) { const dx = x - o.x, dz = z - o.z, q = Math.hypot(dx, dz) + 0.35, face = Math.abs(dx * o.out[0] + dz * o.out[1]) / q; sky += (o.kind === 'barn' ? 1.9 : o.kind === 'door' ? 0.3 : 1.15) * o.w * face / (q * q + 1.2); } sky = Math.min(0.75, sky); }
+    else { const n = buildingAt(x, z, 1.4); if (n) sky *= 0.62; }
+    d[k] = sky * 255; d[k + 1] = id * 30; d[k + 2] = (1 - smooth(0.9, 2.9, roadDist(x, z) + (Math.sin(x * 1.7) + Math.sin(z * 1.3 + x)) * 0.22)) * 255; d[k + 3] = ceil;
+  }
+  const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const H = 512, h = new Uint16Array(H * H); for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) h[j * H + i] = THREE.DataUtils.toHalfFloat(groundY((i + 0.5) / H * HALF * 2 - HALF, (j + 0.5) / H * HALF * 2 - HALF));
+  const ht = new THREE.DataTexture(h, H, H, THREE.RedFormat, THREE.HalfFloatType); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
+  return { map: t, height: ht, data: d.slice() };
+}
+/** Player roofs keep the sky and the lamps of others out. */
+export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z: number; y: number }[]) {
+  const d = m.map.image.data as unknown as Uint8Array; d.set(m.data); const M = (HALF * 2) / MAP;
+  for (const r of roofs) for (let j = Math.floor((r.z + HALF) / M); j < (r.z + 2 + HALF) / M; j++) for (let i = Math.floor((r.x + HALF) / M); i < (r.x + 2 + HALF) / M; i++) { const k = (j * MAP + i) * 4; d[k] = Math.min(d[k], 60); d[k + 1] = 7 * 30; d[k + 3] = clamp(Math.round((r.y + 6) * 8), 0, 254); }
+  m.map.needsUpdate = true;
+}
+export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind: { value: 0.4 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 } };
+export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
+const PARS = `
+uniform sampler2D uMap; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
+void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+150.)/300.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
+float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
+`;
+type Extra = { key?: string; vert?: string; vertPars?: string; frag?: string; fragPars?: string; uniforms?: Record<string, THREE.IUniform>; desat?: number; wet?: boolean; normalFrag?: string; after?: string };
+/** Adds what every surface on the ranch shares: indoor darkness, lamps kept to their own room, wet ground and fog. */
+export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, x.uniforms ?? {});
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime; uniform float uWind; uniform vec3 uCam; uniform sampler2D uHeight;\n${x.vertPars ?? ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${x.vert ?? ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 w_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw_=instanceMatrix*w_;\n#endif\nvWP=(modelMatrix*w_).xyz; }`);
+    const begin = THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color *= roomMask(uRooms[ i ]);')
+      .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= gRoom==6. ? 0. : (gRoom>.5 ? DIRIN : gSky);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#if NUM_DIR_LIGHT_SHADOWS > 0\n#define DIRIN 1.\n#else\n#define DIRIN .0\n#endif\n${PARS}\n${x.fragPars ?? ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${x.desat ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),${x.desat.toFixed(2)});` : ''}\n${x.frag ?? ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${x.normalFrag ?? ''}\nvec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 gN_=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(gN_,cameraPosition-vWP)<0.) gN_=-gN_; readRoom(vWP,gN_);\n${x.wet === false ? '' : 'float wet_=gRoom<.5?uWet*gSky*smoothstep(-.4,.7,wN_.y):0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.42+.06,wet_); diffuseColor.rgb*=1.-.38*wet_;'}`)
+      .replace('#include <lights_fragment_begin>', begin)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined( RE_IndirectDiffuse )\nirradiance=irradiance*gSky+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
+      .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6)); if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,uFogC*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
+  };
+  m.customProgramCacheKey = () => `ranch|${x.key ?? ''}|${x.desat ?? 0}|${x.wet === false}`; return m;
+}
+/** Surfaces: meters per tile, tint, how gray, bump. */
+const SETS: Record<string, { tex: string; m: number; tint?: [number, number, number]; desat?: number; bump?: number; rough?: number; metal?: number; side?: boolean }> = {
+  clap: { tex: 'weathered_brown_planks', m: 1.8, tint: [1.75, 1.8, 1.75], desat: 0.86, bump: 1.2 }, barnwood: { tex: 'wood_planks_dirt', m: 2, tint: [0.95, 0.62, 0.52], desat: 0.3, bump: 1.2 }, gray: { tex: 'brown_planks_03', m: 1.25, bump: 1.2 }, stone: { tex: 'rustic_stone_wall_02', m: 1.5, tint: [0.72, 0.72, 0.74], desat: 0.5, bump: 1.3 }, iron: { tex: 'corrugated_iron', m: 1.12, tint: [0.42, 0.41, 0.39], bump: 1.2, metal: 0.4 },
+  plaster: { tex: 'painted_plaster_wall', m: 2, tint: [0.66, 0.63, 0.53] }, dirtyplaster: { tex: 'grey_plaster', m: 1.6, tint: [0.8, 0.77, 0.68] }, floor: { tex: 'weathered_planks', m: 2, tint: [1.15, 1.1, 1.05], bump: 1.1 }, concrete: { tex: 'concrete_floor_02', m: 2, desat: 0.4, tint: [0.75, 0.75, 0.75] }, dirt: { tex: 'brown_mud_03', m: 1.7 }, wood: { tex: 'rough_wood', m: 0.9, tint: [0.82, 0.76, 0.7], bump: 1.1 }, trim: { tex: 'rough_wood', m: 1.1, tint: [1.5, 1.5, 1.42], desat: 0.6 }, darkwood: { tex: 'rough_wood', m: 0.9, tint: [0.42, 0.34, 0.28] },
+  hay: { tex: 'forest_leaves_02', m: 1.1, tint: [1.15, 0.95, 0.6], desat: 0.75 }, shingle: { tex: 'grey_roof_01', m: 5.6, tint: [0.75, 0.72, 0.7], bump: 1.3 }, rusty: { tex: 'rusty_metal_sheet', m: 2, metal: 0.35, tint: [0.62, 0.55, 0.5] }, rust: { tex: 'rusty_metal_02', m: 1, tint: [0.42, 0.36, 0.33], metal: 0.45 }, plate: { tex: 'metal_plate_02', m: 2, metal: 0.55, tint: [0.95, 0.95, 1] }, rock: { tex: 'rock_face_03', m: 2.7, desat: 0.55, tint: [0.52, 0.52, 0.55], bump: 1.4 }, leather: { tex: 'brown_leather', m: 0.4 }, cloth: { tex: 'denmin_fabric_02', m: 0.35, desat: 1 }, bark: { tex: 'pine_bark', m: 1.6, tint: [0.6, 0.58, 0.56], desat: 0.5 },
+};
+/** Models that arrive at the wrong size or turned sideways. */
+const FIX: Record<string, { s: [number, number, number]; y?: number; r?: number }> = { steel_frame_shelves_01: { s: [0.1, 0.1, 0.1] }, bench_vice_01: { s: [0.11, 0.135, 0.2], y: 0.135 }, wooden_crate_02: { s: [1, 1, 1], r: Math.PI / 2 } };
+export type Mat = keyof typeof SETS & string;
+export class Kit {
+  ktx: KTX2Loader; gltf: GLTFLoader; mgr = new THREE.LoadingManager(); private texs = new Map<string, Promise<THREE.Texture>>(); mats = new Map<string, THREE.MeshStandardMaterial>(); models = new Map<string, THREE.Group>(); map = makeMap();
+  constructor(public r: THREE.WebGLRenderer, public q: Quality) {
+    U.uMap.value = this.map.map; U.uHeight.value = this.map.height; this.ktx = new KTX2Loader(this.mgr).setTranscoderPath('basis/').detectSupport(r); this.ktx.setWorkerLimit(q.level === 'low' ? 2 : 4); this.gltf = new GLTFLoader(this.mgr).setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
+  }
+  tex(name: string, srgb = false): Promise<THREE.Texture> { let p = this.texs.get(name); if (!p) { p = this.ktx.loadAsync(`tex/${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
+  mat(name: string): THREE.MeshStandardMaterial {
+    let m = this.mats.get(name); if (m) return m; const s = SETS[name]; m = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(...(s.tint ?? [1, 1, 1])), roughness: s.rough ?? 1, metalness: s.metal ?? 0, vertexColors: true, normalScale: new THREE.Vector2(s.bump ?? 1, -(s.bump ?? 1)) }), { desat: s.desat }); m.name = name; this.mats.set(name, m); return m;
+  }
+  /** Fills in the pictures for every surface asked for so far. */
+  async loadMats() { await Promise.all([...this.mats].map(([n, m]) => [n.replace(/I$/, ''), m] as const).filter(([n]) => SETS[n]).map(async ([n, m]) => { const t = SETS[n].tex, [c, nn, arm] = await Promise.all([this.tex(t + '_color', true), this.tex(t + '_normal'), this.tex(t + '_arm')]); m.map = c; m.normalMap = nn; m.roughnessMap = arm; m.needsUpdate = true; })); }
+  async model(name: string): Promise<THREE.Group> {
+    const have = this.models.get(name); if (have) return have; const g = await this.gltf.loadAsync(`models/${name}.glb`);
+    const fix = FIX[name]; if (fix) { const w = new THREE.Group(); w.add(...g.scene.children); w.scale.set(...fix.s); w.position.y = fix.y ?? 0; w.rotation.y = fix.r ?? 0; g.scene.add(w); } g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const l = Array.isArray(m.material) ? m.material : [m.material]; for (const q of l) { const s = q as THREE.MeshStandardMaterial; if (s.map) s.map.anisotropy = this.q.aniso; s.envMapIntensity = 1; if (!s.userData.p) { patch(s, { wet: true }); s.userData.p = 1; } } m.castShadow = m.receiveShadow = true; } }); this.models.set(name, g.scene); return g.scene;
+  }
+  /** All parts of a model as plain geometry in model space, ready for instancing. */
+  parts(name: string): { geo: THREE.BufferGeometry; mat: THREE.Material }[] { const out: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = []; this.models.get(name)?.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; let g = m.userData.flat as THREE.BufferGeometry | undefined; if (!g) { g = unquant(m.geometry).applyMatrix4(m.matrixWorld); m.userData.flat = g; } out.push({ geo: g, mat: m.material as THREE.Material }); }); return out; }
+}
+/** Compressed meshes store small integers. This turns them back into plain numbers. */
+export function unquant(g: THREE.BufferGeometry) { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { if (k === 'tangent') continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = a.getComponent(i, j); o.setAttribute(k, new THREE.BufferAttribute(f, n)); } if (g.index) o.setIndex(g.index.clone()); return o; }
+type V3 = [number, number, number]; const metersOf = (m: string) => SETS[m]?.m ?? 1;
+/** Collects boards, panels and beams into one mesh per surface. Texture scale always follows real size. */
+export class Builder {
+  b = new Map<string, { p: number[]; n: number[]; u: number[]; c: number[] }>(); m = new THREE.Matrix4(); private seed = 1;
+  private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+  private bucket(m: string) { let q = this.b.get(m); if (!q) this.b.set(m, q = { p: [], n: [], u: [], c: [] }); return q; }
+  /** Four corners, counter-clockwise from the front. uv in meters. */
+  quad(mat: string, a: V3, b: V3, c: V3, d: V3, uv: [number, number][], tint: number | number[] = 1) {
+    const q = this.bucket(mat), s = metersOf(mat), v = [a, b, c, d].map((k) => new THREE.Vector3(...k).applyMatrix4(this.m)), n = v[1].clone().sub(v[0]).cross(v[3].clone().sub(v[0])); if (n.lengthSq() < 1e-12) n.copy(v[2]).sub(v[1]).cross(v[3].clone().sub(v[1])); n.normalize(); const t = Array.isArray(tint) ? tint : [tint, tint, tint, tint];
+    for (const i of [0, 1, 2, 0, 2, 3]) { q.p.push(v[i].x, v[i].y, v[i].z); q.n.push(n.x, n.y, n.z); q.u.push(uv[i][0] / s, uv[i][1] / s); q.c.push(t[i], t[i], t[i]); }
+  }
+  tri(mat: string, a: V3, b: V3, c: V3, uv: [number, number][], tint = 1) { this.quad(mat, a, b, c, c, [uv[0], uv[1], uv[2], uv[2]], tint); const q = this.bucket(mat); q.p.length -= 9; q.n.length -= 9; q.u.length -= 6; q.c.length -= 9; }
+  /** A box with real-size texture. `along` is the axis the wood grain follows. */
+  box(mat: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, o: { along?: 'x' | 'y' | 'z'; skip?: string; tint?: number; grain?: boolean; foot?: number } = {}) {
+    const W = x1 - x0, H = y1 - y0, D = z1 - z0, al = o.along ?? (H >= W && H >= D ? 'y' : W >= D ? 'x' : 'z'), g = o.grain ?? /wood|trim/.test(mat), ox = g ? this.rnd() * 3 : 0, oy = g ? this.rnd() * 3 : 0, t = (o.tint ?? 1) * (g ? 0.82 + this.rnd() * 0.3 : 1), f = o.foot ?? 1, sk = o.skip ?? '';
+    const uv = (a: number, b: number, w: number, h: number, vert: boolean): [number, number][] => { const p: [number, number][] = [[a, b], [a + w, b], [a + w, b + h], [a, b + h]]; return g ? (vert ? p : p.map(([u, v]) => [v, u] as [number, number])).map(([u, v]) => [u + ox, v + oy]) : p; }, side = [t * f, t * f, t, t];
+    if (!sk.includes('s')) this.quad(mat, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], uv(x0, y0, W, H, al === 'y'), side); if (!sk.includes('n')) this.quad(mat, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], uv(-x1, y0, W, H, al === 'y'), side);
+    if (!sk.includes('e')) this.quad(mat, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], uv(-z1, y0, D, H, al === 'y'), side); if (!sk.includes('w')) this.quad(mat, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], uv(z0, y0, D, H, al === 'y'), side);
+    if (!sk.includes('t')) this.quad(mat, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], uv(x0, -z1, W, D, al === 'z'), t); if (!sk.includes('b')) this.quad(mat, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], uv(x0, z0, W, D, al === 'z'), t * 0.9);
+  }
+  /** A square or round beam between two points. */
+  beam(mat: string, a: V3, b: V3, w: number, h = w, sides = 4, tint = 1) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(); d.normalize(); const up = Math.abs(d.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), x = up.clone().cross(d).normalize(), y = d.clone().cross(x), ring: V3[][] = [], off = this.rnd() * 3, t = tint * (0.85 + this.rnd() * 0.25);
+    for (const P of [A, B]) ring.push(Array.from({ length: sides }, (_, i) => { const an = (i + 0.5) / sides * Math.PI * 2, k = sides === 4 ? Math.SQRT2 : 1, v = P.clone().addScaledVector(x, Math.cos(an) * w / 2 * k).addScaledVector(y, Math.sin(an) * h / 2 * k); return [v.x, v.y, v.z] as V3; }));
+    const per = sides === 4 ? w : Math.PI * w / sides; for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; this.quad(mat, ring[0][i], ring[0][j], ring[1][j], ring[1][i], [[i * per + off, 0], [i * per + per + off, 0], [i * per + per + off, L], [i * per + off, L]], t); }
+    for (let i = 1; i + 1 < sides; i++) { this.tri(mat, ring[1][0], ring[1][i], ring[1][i + 1], [[0, 0], [w, 0], [w, h]], t); this.tri(mat, ring[0][0], ring[0][i + 1], ring[0][i], [[0, 0], [w, 0], [w, h]], t); }
+  }
+  geometry(mat: string) { const q = this.b.get(mat)!, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); return g; }
+  group(kit: Kit, shadow = true) { const g = new THREE.Group(); for (const k of this.b.keys()) { const m = new THREE.Mesh(this.geometry(k), kit.mat(k)); m.castShadow = shadow; m.receiveShadow = true; g.add(m); } return g; }
+}
+export const mergeGeos = (l: THREE.BufferGeometry[]) => BGU.mergeGeometries(l, false)!;
+/** Smooth picture of a soft round blob, for contact shadows and puffs. */
+export function softDot(size = 64, pow = 2) { const d = new Uint8Array(size * size * 4); for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const r = Math.min(1, Math.hypot(i + 0.5 - size / 2, j + 0.5 - size / 2) / (size / 2)), k = (j * size + i) * 4; d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = Math.pow(1 - r * r, pow) * 255; } const t = new THREE.DataTexture(d, size, size); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+export { BUILDINGS };

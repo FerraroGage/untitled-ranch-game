@@ -5,3 +5,5 @@ shots/
 *.log
 private-models/
 .venv/
+shots/
+logs_vite.txt

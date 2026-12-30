@@ -1,6 +1,6 @@
 /** Turns sculpted characters into compact skinned GLB files with two levels of detail. */
 import { Document, NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { meshopt } from '@gltf-transform/functions'; import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'; import fs from 'node:fs';
-await MeshoptEncoder.ready; await MeshoptSimplifier.ready; const TARGET = { creature: [15000, 4000], player: [7000, 2200], hand: [4200] };
+await MeshoptEncoder.ready; await MeshoptSimplifier.ready; const TARGET = { creature: [15000, 4000], player: [7000, 2200], hand: [4200], deer: [3200] };
 for (const name of process.argv.slice(2)) {
   const d = JSON.parse(fs.readFileSync(`assets-raw/built/${name}.json`)), doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(), V = new Float32Array(d.v), N = new Float32Array(d.n), C = new Float32Array(d.c), I = new Uint32Array(d.f), report = [];
   let skin = null; const nodes = []; if (d.bones) { skin = doc.createSkin(name); const inv = []; for (const b of d.bones) { const p = d.bones.find((q) => q.name === b.parent), n = doc.createNode(b.name).setTranslation(b.head.map((v, i) => v - (p ? p.head[i] : 0))); nodes.push(n); if (p) nodes[d.bones.indexOf(p)].addChild(n); else scene.addChild(n); skin.addJoint(n); inv.push(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...b.head.map((v) => -v), 1); } skin.setInverseBindMatrices(doc.createAccessor().setType('MAT4').setArray(new Float32Array(inv)).setBuffer(buf)); }

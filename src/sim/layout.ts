@@ -161,6 +161,7 @@ put('GothicBed_01', -5.4, -3.8, 0); put('drawer_cabinet', -2.6, -4.55, 0, { loot
 put('round_wooden_table_01', 3.9, 0.7); put('painted_wooden_stool', 3.1, 1.9); put('painted_wooden_stool', 5, -0.4); put('electric_stove', 6.1, 3.2, 3, { loot: true }); put('steel_frame_shelves_01', 6.1, -2.7, 1, { loot: true }); put('wooden_crate_01', 1.7, -4.4, 0, { loot: true }); put('barrel_stove', 1.75, 4.2); put('vintage_oil_lamp', 3.9, 0.7, 0, { dy: 1.01, solid: false });
 hide('Under the bed', -5.4, -3.8, -4.2, -2.6); hide('Inside the cabinet', -0.35, -4.4, -0.35, -3.5);
 lamp(-3, 2, 2.6, 0); lamp(3.8, 0.6, 2.6, 0); lamp(-3, -2.8, 2.6, 0); note(3.7, 1, 1.03); note(-4.7, 2.4, 0.57);
+for (const px of [-3.3, 0.3]) boxes.push({ x0: ctxX + px - 0.07, x1: ctxX + px + 0.07, z0: ctxZ + 6.9 - 0.07, z1: ctxZ + 6.9 + 0.07, y0: BUILDINGS[0].y - 0.5, y1: BUILDINGS[0].y + 2.4, lvl: 0, mat: 'post', see: true });
 gen('House generator', 8.2, -3.4); pile('scrap', 8.4, 1.6, 22); pile('wood', -8.2, 2, 26); pile('fuel', 8.3, -1.9, 2);
 // Barn.
 at(1);
@@ -192,7 +193,7 @@ note(-3.9, 143, 1.25); pile('wood', -9, 120, 14); pile('scrap', 10, 112, 14);
 /** Unfinished camps left by people who came before. */
 export const CAMPS = [{ x: -96, z: 66 }, { x: 98, z: 62 }, { x: 104, z: -14 }];
 outside(0.3);
-for (const c of CAMPS) { put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); }
+for (const c of CAMPS) { put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); const y = groundY(c.x, c.z) + 0.1; boxes.push({ x0: c.x - 1, x1: c.x + 1, z0: c.z - 2.28, z1: c.z - 2.12, y0: y - 0.4, y1: y + 2.4, lvl: 0, mat: 'ruin' }, { x0: c.x - 3.08, x1: c.x - 2.92, z0: c.z - 2.2, z1: c.z - 0.2, y0: y - 0.4, y1: y + 1.5, lvl: 0, mat: 'ruin' }); }
 // Tunnels.
 below(0.85);
 for (const [m, x, z] of [['wooden_crate_02', 43.2, 5.5], ['Barrel_02', 49, 5.4], ['wooden_crate_01', 40, -35], ['metal_tool_chest', 52.4, -45.4], ['wooden_crate_02', 40.4, -45.4], ['metal_tool_chest', 71.6, -68.8], ['wooden_crate_01', 1.4, -43.6], ['steel_frame_shelves_01', -3.4, -44.1], ['Barrel_01', -5.6, -36.4]] as const) put(m, x, z, 0, { loot: true });
