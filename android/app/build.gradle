@@ -1,0 +1,32 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "io.github.ferrarogage.ranch"
+    compileSdk 36
+    defaultConfig {
+        applicationId "io.github.ferrarogage.ranch"
+        minSdk 26
+        targetSdk 36
+        versionName "1.0.0"
+        versionCode 10000
+    }
+    signingConfigs {
+        // Set these to sign with your own key. Without them the release build is left unsigned.
+        if (System.getenv("RANCH_KEYSTORE")) own {
+            storeFile file(System.getenv("RANCH_KEYSTORE"))
+            storePassword System.getenv("RANCH_KEYSTORE_PASSWORD")
+            keyAlias "ranch"
+            keyPassword System.getenv("RANCH_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.findByName("own") } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// The app carries the same built game as the website.
+tasks.register("game", Sync) {
+    from("../../dist") { exclude "sw.js", ".nojekyll" }
+    into "src/main/assets/www"
+    doFirst { if (!file("../../dist/index.html").exists()) throw new GradleException("Run npm run build first.") }
+}
+preBuild.dependsOn "game"

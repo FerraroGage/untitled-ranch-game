@@ -1,0 +1,10 @@
+"""The app icon: somebody standing behind a lit window."""
+from PIL import Image, ImageDraw, ImageFilter, ImageEnhance
+import numpy as np
+S = 1024; b = ImageEnhance.Brightness(Image.open("public/ui/board.jpg").convert("RGB").resize((S, S))).enhance(.42); b = ImageEnhance.Color(b).enhance(.45)
+y, x = np.mgrid[0:S, 0:S]; win = (262, 212, 762, 812); d = np.hypot(np.maximum(0, np.abs(x - 512) - 250), np.maximum(0, np.abs(y - 512) - 300)); a = np.asarray(b).astype(float) * (0.35 + 2.0 * np.exp(-d / 110))[..., None] * np.array([1.15, .95, .7]); b = Image.fromarray(np.clip(a, 0, 255).astype("uint8"))
+g = np.zeros((S, S, 3)); r = np.hypot((x - 520) / 330, (y - 330) / 520); glow = np.clip(1.25 - r * .75, .18, 1.2); g[..., 0], g[..., 1], g[..., 2] = 232 * glow, 160 * glow, 78 * glow; g += np.random.default_rng(3).normal(0, 5, (S, S, 1)); pane = Image.fromarray(np.clip(g, 0, 255).astype("uint8"))
+s = Image.new("L", (S, S), 0); q = ImageDraw.Draw(s); q.ellipse((462, 356, 566, 506), fill=255); q.polygon([(494, 480), (536, 480), (546, 590), (484, 590)], fill=255); q.polygon([(484, 566), (546, 566), (640, 610), (668, 830), (356, 830), (388, 610)], fill=255); q.line([(394, 618), (340, 840)], fill=255, width=44); q.line([(634, 618), (690, 840)], fill=255, width=44); s = s.filter(ImageFilter.GaussianBlur(7)); pane = Image.composite(Image.new("RGB", (S, S), (14, 9, 6)), pane, s)
+e = ImageDraw.Draw(pane); [e.ellipse((cx - 6, 416, cx + 6, 428), fill=(236, 226, 196)) for cx in (492, 536)]; pane = pane.filter(ImageFilter.GaussianBlur(1.5)); b.paste(pane.crop(win), win[:2]); f = ImageDraw.Draw(b); w = (26, 20, 15)
+for r_ in ((230, 180, 794, 214), (230, 810, 794, 856), (230, 180, 264, 856), (760, 180, 794, 856), (500, 212, 524, 812), (262, 560, 762, 582)): f.rectangle(r_, fill=w); f.line((r_[0], r_[1], r_[2], r_[1]), fill=(74, 54, 36), width=4)
+b.save("tools/icon-1024.png"); [b.resize((n, n), Image.LANCZOS).save(f"public/icon-{n}.png") for n in (180, 192, 512)]; b.save("tools/icon.ico", sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])

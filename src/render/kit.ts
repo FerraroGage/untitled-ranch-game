@@ -119,6 +119,11 @@ export class Builder {
     const per = sides === 4 ? w : Math.PI * w / sides; for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; this.quad(mat, ring[0][i], ring[0][j], ring[1][j], ring[1][i], [[i * per + off, 0], [i * per + per + off, 0], [i * per + per + off, L], [i * per + off, L]], t); }
     for (let i = 1; i + 1 < sides; i++) { this.tri(mat, ring[1][0], ring[1][i], ring[1][i + 1], [[0, 0], [w, 0], [w, h]], t); this.tri(mat, ring[0][0], ring[0][i + 1], ring[0][i], [[0, 0], [w, 0], [w, h]], t); }
   }
+  /** A rough field stone sitting around a point. */
+  lump(mat: string, c: V3, rx: number, ry: number, rz: number, tint = 1) {
+    const n = 7, rows = 4, t = tint * (0.8 + this.rnd() * 0.35), ph = this.rnd() * 6.28, P: V3[][] = []; for (let j = 0; j <= rows; j++) { const v = -0.9 + j / rows * 2.47, one = j === rows ? 0 : 1; P.push(Array.from({ length: n }, (_, i) => { const a = ph + i / n * 6.283, k = 0.86 + this.rnd() * 0.24; return [c[0] + Math.cos(a) * Math.cos(v) * rx * k * one, c[1] + Math.sin(v) * ry * (0.92 + this.rnd() * 0.12 * one), c[2] + Math.sin(a) * Math.cos(v) * rz * k * one] as V3; })); }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n, u = i * 0.12, w = j * 0.1; this.quad(mat, P[j][k], P[j][i], P[j + 1][i], P[j + 1][k], [[u + 0.12, w], [u, w], [u, w + 0.1], [u + 0.12, w + 0.1]], t); }
+  }
   geometry(mat: string) { const q = this.b.get(mat)!, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); return g; }
   group(kit: Kit, shadow = true) { const g = new THREE.Group(); for (const k of this.b.keys()) { const m = new THREE.Mesh(this.geometry(k), kit.mat(k)); m.castShadow = shadow; m.receiveShadow = true; g.add(m); } return g; }
 }

@@ -1,0 +1,53 @@
+{
+  "name": "untitled-ranch-game-desktop",
+  "productName": "Untitled Ranch Game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Untitled Ranch Game for Windows",
+  "author": "FerraroGage",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.ferrarogage.ranch",
+    "directories": {
+      "output": "../release"
+    },
+    "files": [
+      "main.cjs",
+      {
+        "from": "../dist",
+        "to": "app",
+        "filter": [
+          "**/*",
+          "!sw.js"
+        ]
+      }
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "icon": "../tools/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Untitled Ranch Game",
+      "artifactName": "UntitledRanchGame-Windows-x64.exe",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "../tools/icon.ico",
+      "uninstallerIcon": "../tools/icon.ico",
+      "differentialPackage": false
+    }
+  }
+}

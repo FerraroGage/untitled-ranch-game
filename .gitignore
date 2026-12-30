@@ -7,3 +7,12 @@ private-models/
 .venv/
 shots/
 logs_vite.txt
+release/
+desktop/node_modules/
+android/build/
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/
+android/local.properties
+*.jks
+*.keystore
