@@ -88,7 +88,7 @@ const rawHeight = (x: number, z: number) => {
   const base = (fbm(x / 70 + 9, z / 70 + 4, 11, 4) - 0.5) * 9 + (noise2(x / 9, z / 9, 5) - 0.5) * 0.35, out = smooth(144, 184, far); if (!out) return base;
   // Beyond the fence the ground rolls, climbs into two mountains, and rises all around like the rim of a bowl.
   let y = base + out * (3 + (fbm(x / 46 + 30, z / 46 + 8, 71, 3) - 0.45) * 24) + smooth(220, 296, far) * 48; const mid = Math.abs(x) < 34 && z > 0 ? 1 - smooth(16, 34, Math.abs(x)) : 0; if (mid) y += (base - y) * mid * 0.9;
-  for (const p of PEAKS) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > p.long) continue; const soft = d < 1 ? 1 : smooth(0.25, 0.97, (dx * p.gx + dz * p.gz) / d), R = p.r + (p.long - p.r) * soft, u = 1 - d / R; if (u <= 0) continue; const k = u * u * (3 - 2 * u); y += p.h * k + (fbm(x / 11, z / 11, 88, 3) - 0.5) * 11 * Math.min(1, u * 3) * (1 - soft) * smooth(6, 14, d); }
+  for (const p of PEAKS) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > p.long) continue; const soft = d < 1 ? 1 : smooth(0.25, 0.97, (dx * p.gx + dz * p.gz) / d), R = p.r + (p.long - p.r) * soft, u = 1 - d / R; if (u <= 0) continue; const k = u * u * (3 - 2 * u); y += out * (p.h * k + (fbm(x / 11, z / 11, 88, 3) - 0.5) * 11 * Math.min(1, u * 3) * (1 - soft) * smooth(6, 14, d)); }
   return y;
 };
 const OPEN = CLEARINGS.map((c) => ({ ...c, y: rawHeight(c.x, c.z) }));

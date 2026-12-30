@@ -9,7 +9,7 @@ export function nightPay(night: number): number {
   return NIGHT_PAY[NIGHT_PAY.length - 1] + NIGHT_PAY_STEP * (night - NIGHT_PAY.length);
 }
 
-export type LootId = 'copper' | 'tools' | 'radio' | 'watch' | 'rifle' | 'gold';
+export type LootId = 'copper' | 'tools' | 'radio' | 'watch' | 'rifle' | 'gold' | 'hide' | 'silver';
 /** weight: base odds. danger: how much the odds grow with location danger and night. */
 export const LOOT: Record<LootId, { name: string; slots: number; value: number; weight: number; danger: number }> = {
   copper: { name: 'Scrap copper', slots: 1, value: 5, weight: 50, danger: -0.25 },
@@ -18,6 +18,9 @@ export const LOOT: Record<LootId, { name: string; slots: number; value: number; 
   watch: { name: 'Watch', slots: 1, value: 75, weight: 8, danger: 0.4 },
   rifle: { name: 'Broken antique rifle', slots: 4, value: 220, weight: 1.6, danger: 1.0 },
   gold: { name: 'Gold bar', slots: 3, value: 400, weight: 0.4, danger: 1.6 },
+  // Never lying in a drawer: one comes off a deer, the other out of the rock up on the mountains.
+  hide: { name: 'Deer hide', slots: 3, value: 35, weight: 0, danger: 0 },
+  silver: { name: 'Silver', slots: 2, value: 30, weight: 0, danger: 0 },
 };
 export const BACKPACK_SLOTS = 12;
 
@@ -27,12 +30,12 @@ export const MATS: Record<MatId, { name: string; weight: number }> = {
 };
 export const POUCH_WEIGHT = 90;
 
-export type GearId = 'axe' | 'spade' | 'pick' | 'flashlight' | 'batteries' | 'medkit' | 'bandage' | 'flare' | 'lure' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
-/** `made` things cannot be bought. You put them together on the ranch. */
-export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; made?: boolean }> = {
+export type GearId = 'axe' | 'spade' | 'pick' | 'flashlight' | 'batteries' | 'medkit' | 'bandage' | 'flare' | 'lure' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo' | 'seeds' | 'potato' | 'meat' | 'meal';
+/** `made` things cannot be bought. You put them together on the ranch, or find them there. */
+export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; made?: boolean; found?: boolean }> = {
   axe: { name: 'Axe', price: 30, gives: 1, max: 1, note: 'Cuts down trees for wood' },
-  spade: { name: 'Shovel', price: 25, gives: 1, max: 1, note: 'Digs up what is buried' },
-  pick: { name: 'Pickaxe', price: 45, gives: 1, max: 1, note: 'Breaks rusty boulders for metal' },
+  spade: { name: 'Shovel', price: 25, gives: 1, max: 1, note: 'Digs up what is buried, and turns garden beds' },
+  pick: { name: 'Pickaxe', price: 45, gives: 1, max: 1, note: 'Breaks boulders for metal. High up, for silver' },
   flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther' },
   batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge' },
   medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Restores 60 health' },
@@ -45,9 +48,13 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   shells: { name: 'Shotgun shells', price: 60, gives: 4, max: 32, note: '4 shells' },
   rifle: { name: 'Old rifle', price: 0, gives: 1, max: 1, note: 'Five shots, heard everywhere. Drives it off longest', made: true },
   rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 25, note: '5 rounds' },
+  seeds: { name: 'Seed potatoes', price: 10, gives: 4, max: 24, note: 'Plants 4 garden beds' },
+  potato: { name: 'Potato', price: 0, gives: 1, max: 12, note: 'Two make a meal at a fire', made: true, found: true },
+  meat: { name: 'Raw meat', price: 0, gives: 1, max: 6, note: 'One makes a meal at a fire', made: true, found: true },
+  meal: { name: 'Cooked meal', price: 0, gives: 1, max: 4, note: 'Fills you up and warms you', made: true },
 };
 export type Gear = Record<GearId, number>;
-export const NO_GEAR: Gear = { axe: 0, spade: 0, pick: 0, flashlight: 0, batteries: 0, medkit: 0, bandage: 0, flare: 0, lure: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0, rifle: 0, rifleAmmo: 0 };
+export const NO_GEAR: Gear = { axe: 0, spade: 0, pick: 0, flashlight: 0, batteries: 0, medkit: 0, bandage: 0, flare: 0, lure: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0, rifle: 0, rifleAmmo: 0, seeds: 0, potato: 0, meat: 0, meal: 0 };
 
 export type GunId = 1 | 2 | 3;
 /** cap: shots before reloading. reload: seconds, plus each for every round put in by hand. gap: seconds between shots. noise: how far it is heard. drive: how long a hit keeps it away. deaf: what one shot does to your ears, 0 to 1. */
@@ -58,10 +65,11 @@ export const GUNS: Record<GunId, { gear: 'pistol' | 'shotgun' | 'rifle'; ammo: '
 };
 export const reloadTime = (g: GunId, n: number) => GUNS[g].reload + GUNS[g].each * n;
 
-export type WorkId = 'chop' | 'dig' | 'mine';
+export type WorkId = 'chop' | 'dig' | 'mine' | 'till';
 /** Work with tools. swing: seconds for one stroke. hits: strokes to finish. noise: how far each one is heard. */
 export const WORK: Record<WorkId, { gear: 'axe' | 'spade' | 'pick'; n: 1 | 2 | 3; swing: number; hits: number; noise: number; tired: number }> = {
   chop: { gear: 'axe', n: 1, swing: 0.95, hits: 5, noise: 40, tired: 0.045 }, dig: { gear: 'spade', n: 2, swing: 1.25, hits: 4, noise: 13, tired: 0.03 }, mine: { gear: 'pick', n: 3, swing: 1.1, hits: 5, noise: 52, tired: 0.05 },
+  till: { gear: 'spade', n: 2, swing: 1.25, hits: 2, noise: 11, tired: 0.025 },
 };
 /** wood: what one tree gives. fall: seconds from the last stroke to the ground. crash: how far that is heard. */
 export const TREE = { wood: 15, fall: 2.3, crash: 85, spots: 7 };
@@ -108,6 +116,19 @@ export const SURVIVAL = {
   hunger: 1 / 1500, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
+/** Deer, then hares. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. */
+export const BEASTS = [
+  { day: 7, night: 3, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3 },
+  { day: 7, night: 3, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1 },
+] as const;
+/** What a hit does. A deer takes two. The shotgun only counts as two up close. */
+export const HURTS: Record<GunId, number> = { 1: 1, 2: 2, 3: 2 }, SHOT_CLOSE = 14;
+/** Seconds of holding, and how far blood is smelled at night. */
+export const DRESS = { time: 2.5, smell: 45, rot: 38 };
+/** grow: seconds from planting to ripe in dry weather. rain: how much faster it goes in heavy rain. */
+export const FARM = { grow: 390, rain: 1, least: 2, most: 3, seedBack: 0.45 };
+/** Food for one meal, how long cooking takes, and what each kind of eating is worth. A tin is SURVIVAL.food. */
+export const FOOD = { cook: 3, meat: 1, potatoes: 2, meal: 0.85, warmth: 0.35, potato: 0.12, berries: 0.08 };
 /** How far each noise carries, in meters, before walls and upgrades. */
 export const NOISE = { crouch: 2.5, walk: 8, sprint: 19, door: 13, force: 30, hammer: 27, search: 7, cans: 32, trap: 26, craft: 7, bench: 17, lure: 62, generator: 24, radio: 26 };
 

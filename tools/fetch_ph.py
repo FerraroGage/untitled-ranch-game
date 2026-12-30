@@ -1,5 +1,5 @@
 """Download Poly Haven assets in parallel. Usage: fetch_ph.py OUT kind:id[:res] ...
-kind = model | texture | hdri | modeltex (a model's textures only)"""
+kind = model | texture | hdri | modeltex (a model's textures only) | alpha (a model's cut-out picture)"""
 import hashlib, json, pathlib, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 UA = {"User-Agent": "game-asset-fetcher/1.0"}
@@ -21,6 +21,7 @@ def one(spec):
         if kind == "texture":
             for k, n in {"Diffuse": "color", "nor_gl": "normal", "arm": "arm", "Displacement": "height"}.items():
                 if k in f: jobs.append((f"textures/{id_}/{n}.jpg", f[k][res]["jpg"]))
+        elif kind == "alpha": jobs += [(f"alpha/{id_}{k[len('Alpha'):].lower() if k.startswith('Alpha') else '_' + k}_{res}.png", f[k][res]["png"]) for k in f if "alpha" in k.lower() and res in f[k] and "png" in f[k][res]]
         elif kind == "hdri": jobs.append((f"hdri/{id_}.hdr", f["hdri"][res]["hdr"]))
         else:
             m = f["gltf"][res]["gltf"]

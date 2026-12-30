@@ -3,7 +3,7 @@ import type { Client } from '../net/client';
 import type { Input } from '../input/input';
 import { BUILDINGS } from '../sim/layout';
 interface Step { id: string; when: (c: Client) => boolean; done: (c: Client, f: Flags) => boolean; text: (d: Input['device']) => string; max?: number }
-export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; made: number; shot: number; worked: number }
+export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; made: number; shot: number; worked: number; dressed: number; farmed: number; cooked: number }
 const k = (d: Input['device'], key: string, pad: string, touch: string) => d === 'touch' ? touch : `<kbd>${d === 'pad' ? pad : key}</kbd>`;
 const day = (c: Client, t = 0) => c.fast!.phase === 'day' && c.fast!.night === 1 && c.fast!.pt > t, night = (c: Client, t = 0) => c.fast!.phase === 'night' && c.fast!.pt > t;
 const STEPS: Step[] = [
@@ -16,6 +16,11 @@ const STEPS: Step[] = [
   { id: 'build', when: (c) => (c.me?.pouch.wood ?? 0) + (c.me?.pouch.scrap ?? 0) >= 4, done: (_, f) => f.built > 0, text: (d) => `${k(d, 'B', 'LB', 'The hammer button')} to build. Pick Barricade and look at a window or door to board it up.`, max: 80 },
   { id: 'make', when: (c) => (c.me?.pouch.scrap ?? 0) >= 3 && c.fast!.pt > 90, done: (_, f) => f.made > 0, text: (d) => `Scrap makes bandages, and cans that lure it away. ${d === 'keys' ? '<kbd>K</kbd> to make things.' : 'Open the backpack and pick Make.'} The barn workshop has a bench for harder jobs.`, max: 22 },
   { id: 'gun', when: (c) => (c.me?.held ?? 0) > 0, done: (_, f) => f.shot > 1, text: (d) => d === 'touch' ? 'Shots drive it off if they hit. If they miss, everything out there knows where you are.' : `${k(d, 'Right mouse', 'LT', '')} to aim, ${k(d, 'R', 'down', '')} to reload. A hit drives it off. A miss tells everything where you are.`, max: 16 },
+  { id: 'dress', when: (c) => c.slow!.dead.some((d) => d.left && Math.hypot(d.x - c.eyeX, d.z - c.eyeZ) < 25), done: (_, f) => f.dressed > 0, text: (d) => `Walk up to it and hold ${k(d, 'E', 'A', 'the hand button')} to take the meat. After dark, blood can be smelled.`, max: 30 },
+  { id: 'cook', when: (c) => (c.me?.gear.meat ?? 0) > 0 || (c.me?.gear.potato ?? 0) > 1, done: (_, f) => f.cooked > 0, text: (d) => `Look at a burning stove or campfire and hold ${k(d, 'E', 'A', 'the hand button')} to cook. A hot meal beats any tin.`, max: 30 },
+  { id: 'farm', when: (c) => (c.me?.gear.seeds ?? 0) > 0 && c.fast!.phase === 'day', done: (_, f) => f.farmed > 1, text: () => 'There is a garden beside the farmhouse. Turn a bed with a shovel, plant a seed potato, and come back in a few minutes.', max: 30 },
+  { id: 'beasts', when: (c) => c.fast!.phase === 'day' && c.fast!.beasts.some((b) => b.s < 3 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 45), done: () => false, text: (d) => `Animals nearby. ${k(d, 'Ctrl', 'B', 'The crouch button')} to creep closer. When a head comes up, stand still.`, max: 14 },
+  { id: 'spooked', when: (c) => night(c) && c.fast!.beasts.some((b) => b.s === 3 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 60), done: () => false, text: () => 'The animals are running. If it was not you that scared them, something else did.', max: 12 },
   { id: 'watch', when: (c) => day(c, 300), done: (_, f) => f.watch, text: (d) => `Hold ${k(d, 'T', 'the right stick', 'the watch button')} to check the time. Dark comes at half past six.`, max: 30 },
   { id: 'light', when: (c) => night(c), done: (_, f) => f.lit, text: (d) => `${k(d, 'F', 'X', 'The flashlight button')} for your light. It helps you see, and helps other things see you.`, max: 30 },
   { id: 'quiet', when: (c) => night(c, 25), done: (_, f) => f.crouched > 3, text: (d) => `Noise carries. ${k(d, 'Ctrl', 'B', 'The crouch button')} to move quietly. Running can be heard far away.`, max: 25 },
@@ -24,7 +29,7 @@ const STEPS: Step[] = [
   { id: 'gate', when: (c) => c.fast!.phase === 'day' && c.fast!.night === 2, done: (_, f) => f.sold, text: () => 'You made it. Sell loot at the drop box. Walk out of the gate to keep your pay, or stay another night for more.', max: 60 },
 ];
 export class Teach {
-  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false, made: 0, shot: 0, worked: 0 }; private gap = 2.5;
+  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false, made: 0, shot: 0, worked: 0, dressed: 0, farmed: 0, cooked: 0 }; private gap = 2.5;
   constructor(private taught: string[], private save: () => void) {}
   update(c: Client, dt: number, d: Input['device'], busy: boolean): string | null {
     if (!c.fast || !c.me || c.me.st !== 'alive') return null; if (this.now) { this.t += dt; if (this.now.done(c, this.flags) || this.t > (this.now.max ?? 60)) { this.taught.push(this.now.id); this.save(); this.now = null; this.gap = 1.6; return null; } return busy ? null : this.now.text(d); }
