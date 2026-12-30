@@ -1,7 +1,7 @@
 /** Everything that was built on the ranch: houses, fence, gate, tower, well, tunnels, doors, furniture and piles. */
 import { U } from './kit';
 import * as THREE from 'three';
-import { BUILDINGS, CAMPS, DROPBOX, FENCE, FENCES, GATE, MODEL_SIZE, TOWER, TUNNELS, TUNNEL_H, TUNNEL_Y, WELL, boxes, dug, groundY, hatches, lamps, openings, piles, props } from '../sim/layout';
+import { BUILDINGS, CAMPS, DROPBOX, EXITS, FENCE, FENCES, GATE, MODEL_SIZE, TOWER, TUNNELS, TUNNEL_H, TUNNEL_Y, WELL, boxes, dug, groundY, hatches, lamps, openings, piles, props } from '../sim/layout';
 import { Rng, noise2 } from '../core/rng';
 import type { DoorState } from '../sim/run';
 import { Builder, type Kit, makeContactsProxy, patch } from './kit2';
@@ -64,6 +64,8 @@ export function makeYard(kit: Kit) {
   // Camps other people never finished.
   for (const [k, c] of CAMPS.entries()) { const y = groundY(c.x, c.z) + 0.1; for (let i = 0; i < 9; i++) if ((i * 7 + k) % 5) B.box('wood', c.x - 1.02 + i * 0.225, y - 0.09, c.z - 2.1, c.x - 0.81 + i * 0.225, y - 0.02, c.z - 0.1 - ((i * 3 + k) % 4) * 0.3, { along: 'z' }); for (let i = 0; i < 9; i++) B.box('wood', c.x - 1 + i * 0.223, y - 0.4, c.z - 2.24, c.x - 0.79 + i * 0.223, y + 2.4 - ((i * 5 + k) % 4) * 0.22, c.z - 2.2, { along: 'y' }); B.box('wood', c.x - 1, y + 0.5, c.z - 2.2, c.x + 1, y + 0.62, c.z - 2.15, { along: 'x' }); B.box('wood', c.x - 1, y + 1.6, c.z - 2.2, c.x + 1, y + 1.72, c.z - 2.15, { along: 'x' }); for (let i = 0; i < 7; i++) B.box('wood', c.x - 3.03, y - 0.4, c.z - 2.2 + i * 0.285, c.x - 2.98, y + 1.5 - ((i * 3 + k) % 4) * 0.28, c.z - 1.93 + i * 0.285, { along: 'y' }); firePit(B, c.x + PIT.x, y - 0.1, c.z + PIT.z, 40 + k * 7, 1, true); }
   for (const h of hatches) { if (h.id === 2) continue; const y = h.id === 0 ? BUILDINGS[1].y : BUILDINGS[3].y; B.box('wood', h.ax - 0.62, y, h.az - 0.62, h.ax + 0.62, y + 0.05, h.az + 0.62, { tint: 0.7 }); for (let i = 0; i < 5; i++) B.box('floor', h.ax - 0.55 + i * 0.22, y + 0.05, h.az - 0.55, h.ax - 0.34 + i * 0.22, y + 0.085, h.az + 0.55, { along: 'z', grain: true }); for (const q of [-0.35, 0.35]) B.box('rust', h.ax - 0.56, y + 0.085, h.az + q - 0.035, h.ax + 0.56, y + 0.1, h.az + q + 0.035); }
+  // The pass in the north: two old posts, a fallen rail and tire ruts. The other way out.
+  { const E = EXITS[1]; for (const s of [-1, 1]) { const x = E.x + s * 2.6, y = groundY(x, E.z); B.beam('wood', [x, y - 0.4, E.z], [x + s * 0.09, y + 2.1, E.z + 0.06], 0.17, 0.17, 7); } const y0 = groundY(E.x - 2.4, E.z), y1 = groundY(E.x + 1.4, E.z + 1.1); B.beam('wood', [E.x - 2.45, y0 + 1.25, E.z + 0.1], [E.x + 1.4, y1 + 0.07, E.z + 1.1], 0.11, 0.11, 7); }
   g.add(B.group(kit)); return g;
 }
 const N3 = (x: number, y: number, z: number, s: number) => (noise2(x + y * 0.7, z - y * 0.6, s) + noise2(z + x * 0.31 + 7, y + x * 0.5, s + 3)) - 1;

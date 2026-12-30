@@ -1,5 +1,5 @@
 /** Finds the one thing the Use button would act on, and where a new piece would go. */
-import { DROPBOX, GATE, benches, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, openings, piles, plots, trees } from '../sim/layout';
+import { DROPBOX, EXITS, benches, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, openings, piles, plots, trees } from '../sim/layout';
 import { stoves, type Cmd } from '../sim/run';
 import { DRESS, FOOD, GEAR, PIECES, PLAYER, TIERS, WORK, type WorkId, TRAP_MAT, UPGRADES, WALL_H, type PieceKind, type Tier } from '../data/balance';
 import { LOOT, type LootId } from '../data/balance';
@@ -37,7 +37,7 @@ export function findTarget(c: Client, yaw: number, pitch: number, searched: Set<
     for (const g of generators) add(g.x, g.y + 0.35, g.z, 2.8, 0.5, () => ({ key: 'g' + g.id, kind: 'gen', text: s.gens[g.id] > 0 ? (me.fuel ? `Add fuel (runs ${Math.ceil(s.gens[g.id] / 60)} more min)` : 'Running') : me.fuel ? 'Fuel it and start it' : 'Try the generator', hold: 1.3, cmd: { c: 'gen', id: g.id } }));
     for (const v of stoves) add(v.x, v.y + 0.5, v.z, 2.6, 0.45, () => fire('s' + v.id, v.id, 'stove', s.fires.some((q) => q.id === v.id && q.kind === 'stove')));
     if (day) add(DROPBOX.x, groundY(DROPBOX.x, DROPBOX.z) + 0.7, DROPBOX.z, 3, 0.8, () => ({ key: 'sell', kind: 'sell', text: me.items.length ? 'Sell everything you carry' : 'Drop box. Bring loot here', hold: me.items.length ? 0.7 : 0, cmd: { c: 'sell' } }));
-    if (Math.hypot(ex - GATE.x, ez - GATE.z) < 5.2) add(GATE.x, ey, GATE.z, 5.2, 2.6, () => day && c.fast!.night > 1 ? { key: 'leave', kind: 'leave', text: 'Leave the ranch with your share', hold: 1.6, cmd: { c: 'leave' } } : null);
+    for (const g of EXITS) if (Math.hypot(ex - g.x, ez - g.z) < 5.2) add(g.x, ey, g.z, 5.2, 2.6, () => day && c.fast!.night > 1 ? { key: 'leave', kind: 'leave', text: g.pays > 1 ? 'Leave by the logging road. The buyer here pays more' : 'Leave the ranch with your share', hold: 1.6, cmd: { c: 'leave' } } : null);
     for (const p of c.build.pieces.values()) { const [x, z] = cellCenter(p.gx, p.gz); if (Math.abs(x - ex) > 4 || Math.abs(z - ez) > 4) continue; if (p.k === 'door') { const px = p.r === 0 ? x : p.gx * 2, pz = p.r === 0 ? p.gz * 2 : z; add(px, p.y + p.gy * WALL_H + 1.1, pz, 2.7, 0.5, () => ({ key: 'q' + p.id, kind: 'door', text: p.open ? 'Close' : 'Open', hold: 0, cmd: { c: 'pdoor', id: p.id } })); } else if (p.k === 'campfire') add(x, p.y + 0.3, z, 2.7, 0.55, () => fire('f' + p.id, p.id + 100, 'fire', s.fires.some((q) => q.id === p.id + 100))); else if (p.k === 'beartrap' && p.open) add(x, p.y + 0.15, z, 2.5, 0.5, () => ({ key: 't' + p.id, kind: 'trap', text: 'Set the trap again', hold: 0.9, cmd: { c: 'disarm', id: p.id } })); }
   }
   return best;

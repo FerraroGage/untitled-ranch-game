@@ -1,7 +1,8 @@
 /** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
 import { GEAR, GUNS, LOOT, NOISE, RECIPES, BEASTS, DRESS, FARM, FOOD, HURTS, SHOT_CLOSE, reloadTime, type GunId, type RecipeId, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, TREE, WORK, type WorkId, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
-import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, trees, waterDepth } from './layout';
+import { placesOn } from './finds';
+import { type Box, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, trees, waterDepth } from './layout';
 import { Vector3 } from 'three';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
@@ -47,8 +48,11 @@ export class Sim {
     openings.forEach((o) => this.syncDoor(o.id));
     this.pilesLeft = piles.map((p) => Math.round(p.amount * r.range(0.6, 1.25))); this.genOk = generators.map(() => false); r.shuffle([0, 1, 2, 3]).slice(0, r.chance(0.35) ? 2 : 1).forEach((i) => { this.genOk[i] = true; }); this.genFuel = generators.map(() => 0);
     this.turnSoil(); const spots = r.shuffle(noteSpots.map((_, i) => i)), texts = r.shuffle(NOTES.map((n) => n.id)); for (let i = 0; i < 8; i++) { const s = noteSpots[spots[i]]; this.notes.push({ id: i, note: texts[i], x: s.x, y: s.y, z: s.z, lvl: s.lvl }); }
-    this.wild.morning(this);
+    this.wild.morning(this); this.lay();
   }
+  private laid: number[] = [];
+  /** Puts out what the day's crows, smoke and cloth lead to. What nobody took yesterday is gone. */
+  private lay() { this.drops = this.drops.filter((d) => !this.laid.includes(d.id)); this.laid = []; for (const p of placesOn(this.seed, this.night)) for (const l of p.loot) { this.laid.push(this.nextId); this.drops.push({ id: this.nextId++, item: l.item, x: l.x, y: l.y, z: l.z, lvl: 0 }); } }
   /** Loot in a container right now. Rolled the first time anyone looks each night, from the seed alone. */
   contents(id: number): Find[] { let f = this.filled.get(id); if (!f) this.filled.set(id, f = fillContainer(this.seed, id, this.night - 1)); return f; }
   addPlayer(id: number, j: Joiner): Player {
@@ -140,7 +144,7 @@ export class Sim {
       case 'unhide': { const h = hides[p.hide]; if (!h) break; p.hide = -1; p.x = h.ex; p.z = h.ez; this.sound('cloth', p.x, p.y + 0.5, p.z, 0.8, p.lvl); break; }
       case 'gen': { const g = generators[m.id]; if (!g || p.lvl || !close(g.x, g.z)) break; if (!this.genOk[m.id]) { this.sound('gen_fail', g.x, g.y + 0.4, g.z, 1, 0); this.noise(g.x, g.z, 0, NOISE.door, id); this.say(id, 'Seized. This one will never run again.'); break; } if (p.fuel < 1) { this.say(id, 'It turns over, but it needs fuel'); this.sound('gen_fail', g.x, g.y + 0.4, g.z, 1, 0); break; } p.fuel--; this.genFuel[m.id] += SURVIVAL.fuelBurn; this.rev++; this.sound('gen_start', g.x, g.y + 0.4, g.z, 1, 0); break; }
       case 'sell': { if (this.phase !== 'day' || p.lvl || !close(DROPBOX.x, DROPBOX.z)) break; const v = lootValue(p.items); if (!v) { this.say(id, 'Nothing to sell'); break; } p.items = []; this.pot.add(v); this.emit({ e: 'sold', p: id, v, x: DROPBOX.x, y: p.y + 1, z: DROPBOX.z, l: 0 }); break; }
-      case 'leave': { if (!this.gateOpen() || p.lvl || !close(GATE.x, GATE.z, 5.5)) break; this.pot.add(lootValue(p.items)); p.items = []; p.payout = this.pot.leave(Math.max(1, this.living().length)); p.state = 'left'; this.emit({ e: 'left', p: id, v: p.payout, d: p.name }); if (!this.living().length) for (const q of this.players.values()) if (q.state === 'down') this.die(q); this.checkOver(); break; }
+      case 'leave': { if (!this.gateOpen() || p.lvl || !EXITS.some((g) => close(g.x, g.z, 5.5))) break; this.pot.add(lootValue(p.items)); p.items = []; p.payout = Math.round(this.pot.leave(Math.max(1, this.living().length)) * EXITS.find((g) => close(g.x, g.z, 5.5))!.pays); p.state = 'left'; this.emit({ e: 'left', p: id, v: p.payout, d: p.name }); if (!this.living().length) for (const q of this.players.values()) if (q.state === 'down') this.die(q); this.checkOver(); break; }
       case 'note': { const n = this.notes.find((q) => q.id === m.id); if (!n || n.lvl !== p.lvl || !close(n.x, n.z)) break; this.emit({ e: 'note', to: id, d: n.note }); break; }
       case 'revive': { const q = this.players.get(m.id); if (!q || q.state !== 'down' || q.lvl !== p.lvl || !close(q.x, q.z)) break; q.state = 'alive'; q.hp = PLAYER.reviveHealth; this.emit({ e: 'revived', p: q.id, d: q.name }); break; }
       case 'fire': { const st = stoves[m.id]; if (m.id < 100) { if (!st || p.lvl || !close(st.x, st.z)) break; this.feed(p, id, st.id, st, 'stove'); } else { const q = this.build.pieces.get(m.id - 100); if (!q || q.k !== 'campfire') break; const [x, z] = cellCenter(q.gx, q.gz); if (close(x, z)) this.feed(p, id, m.id, { x, y: q.y, z }, 'camp'); } break; }
@@ -269,7 +273,7 @@ export class Sim {
   }
   private dusk() { this.phase = 'night'; this.phaseT = 0; this.strange = strangeEvents(this.seed, this.night); this.carcass = null; this.wild.evening(); this.rake.wake(this); this.emit({ e: 'dusk', v: this.night }); this.rev++; }
   private dawn() {
-    this.nightsSurvived++; const pay = nightPay(this.night); this.pot.add(pay); this.pot.sunrise(); this.phase = 'day'; this.phaseT = 0; this.night++; this.filled.clear(); this.turnSoil(); this.bushes.fill(1); this.dead = this.dead.filter((d) => d.left && this.time - d.at < 150); this.wild.morning(this); this.rake.sleep(); this.rake.hunts = 0; const r = new Rng(hash('restock', this.seed, this.night)); piles.forEach((q, i) => { this.pilesLeft[i] = Math.min(Math.round(q.amount * 1.25), this.pilesLeft[i] + Math.round(q.amount * r.range(0.15, 0.4))); }); this.emit({ e: 'dawn', v: pay, d: this.night - 1 }); this.rev++;
+    this.nightsSurvived++; const pay = nightPay(this.night); this.pot.add(pay); this.pot.sunrise(); this.phase = 'day'; this.phaseT = 0; this.night++; this.filled.clear(); this.turnSoil(); this.bushes.fill(1); this.dead = this.dead.filter((d) => d.left && this.time - d.at < 150); this.wild.morning(this); this.lay(); this.rake.sleep(); this.rake.hunts = 0; const r = new Rng(hash('restock', this.seed, this.night)); piles.forEach((q, i) => { this.pilesLeft[i] = Math.min(Math.round(q.amount * 1.25), this.pilesLeft[i] + Math.round(q.amount * r.range(0.15, 0.4))); }); this.emit({ e: 'dawn', v: pay, d: this.night - 1 }); this.rev++;
   }
   private tickPlayer(p: Player, dt: number) {
     p.budget = Math.min(0.4, p.budget + dt * 1.06); p.reloadT = Math.max(0, p.reloadT - dt); if (p.reloadT <= 0) { if (p.loading) { const G = GUNS[p.loading as GunId]; p.mags[p.loading as GunId] = Math.min(G.cap, p.gear[G.ammo]); p.loading = 0; } else if (p.wantLoad) { p.wantLoad = false; this.reload(p); } } if (p.make) this.tickMaking(p, dt);

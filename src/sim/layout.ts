@@ -58,10 +58,25 @@ export const inTunnel = (x: number, z: number, m = 0) => TUNNELS.some((r) => Mat
 export const dug = (x: number, z: number) => inTunnel(Math.floor(x) + 0.5, Math.floor(z) + 0.5);
 
 /** The dirt road: a list of points from the gate up through the yard. */
-export const ROAD: [number, number][] = [[0, 300], [2, 200], [0, 160], [0, 120], [-3, 95], [-8, 72], [-6, 52], [4, 30], [16, 14], [32, 8]];
-export const TRACKS: [number, number][][] = [[[4, 30], [-14, 8], [-44, -10], [-66, -18]], [[16, 14], [24, -20], [40, -48], [64, -58]], [[24, -20], [20, -48], [18, -68]], [[-66, -22], [-62, -60], [-46, -92]],
+const LINES: [number, number][][] = [[[0, 300], [2, 200], [0, 160], [0, 120], [-3, 95], [-8, 72], [-6, 52], [4, 30], [16, 14], [32, 8]],
+  [[4, 30], [-14, 8], [-44, -10], [-66, -18]], [[16, 14], [24, -20], [40, -48], [64, -58]], [[24, -20], [20, -48], [18, -68]], [[-66, -22], [-62, -60], [-46, -92]],
   // Out through the broken fence: north to the meadow and up the mountain, west to the wide clearing, east to the hollow.
-  [[-46, -92], [-57, -120], [-58, -147], [-60, -186]], [[-60, -186], [-10, -204], [44, -196], [96, -204], [140, -196], [184, -190]], [[-66, -18], [-108, 6], [-128, 28], [-147, 30], [-188, 22]], [[-188, 22], [-198, 76], [-192, 128], [-190, 176]], [[64, -58], [104, -56], [128, -42], [147, -40], [178, -8], [188, 38]]];
+  [[-46, -92], [-57, -120], [-58, -147], [-60, -186]], [[-60, -186], [-10, -204], [44, -196], [96, -204], [140, -196], [184, -190]], [[-62, -15], [-68, -8], [-88, -8], [-110, 8], [-128, 28], [-147, 30], [-188, 22]], [[-188, 22], [-198, 76], [-192, 128], [-190, 176]], [[64, -58], [104, -56], [128, -42], [147, -40], [178, -8], [188, 38]],
+  // Side trails that join everything into loops, so there is always another way round.
+  [[-64, -40], [-96, -52], [-124, -78], [-147, -88], [-178, -112], [-160, -160], [-112, -178], [-60, -186]], [[-178, -112], [-206, -60], [-188, 22]], [[64, -58], [70, -100], [86, -147], [72, -176], [44, -196]], [[178, -8], [206, -44], [196, -88], [158, -120], [118, -140], [104, -172], [96, -204]],
+  [[-6, 52], [22, 90], [64, 92], [98, 62], [124, 84], [147, 96], [182, 104], [188, 38]], [[182, 104], [170, 152], [128, 180], [92, 196], [46, 180], [1, 194]], [[1, 194], [-46, 176], [-96, 200], [-122, 176], [-140, 146], [-162, 118], [-194, 106]], [[-14, 8], [-54, 12], [-96, 66], [-120, 44], [-128, 28]],
+  // The old logging road, and the other way out.
+  [[-10, -204], [8, -214], [20, -228], [20, -300]]];
+/** Nobody walks in straight lines. Bends every way smoothly through its points, wandering more out in the wild. */
+function wind(l: [number, number][], n: number): [number, number][] {
+  const out: [number, number][] = [], at = (i: number) => l[Math.min(l.length - 1, Math.max(0, i))]; for (let i = 0; i + 1 < l.length; i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], len = Math.hypot(c[0] - b[0], c[1] - b[1]), m = Math.max(2, Math.round(len / 5)), px = -(c[1] - b[1]) / len, pz = (c[0] - b[0]) / len;
+    for (let k = 0; k < m; k++) { const t = k / m, f = (e: 0 | 1) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t * t * t), x = f(0), z = f(1), wild = smooth(100, 165, Math.max(Math.abs(x), Math.abs(z))), w = (noise2(x / 19 + n * 7, z / 19, 230) - 0.5) * 2 * Math.sin(Math.PI * t) * (n === 0 || len < 12 ? 0.8 : 1.6 + 7 * wild); out.push([x + px * w, z + pz * w]); }
+  } out.push(l[l.length - 1]); return out;
+}
+const ALL = LINES.map(wind); export const ROAD = ALL[0], TRACKS = ALL.slice(1);
+/** Both ways out. The one over the mountain pass is far, but the buyer waiting there pays more. */
+export const EXITS = [{ x: GATE.x, z: GATE.z, pays: 1 }, { x: 20, z: -228, pays: 1.15 }];
 /** Where the fence has come down. Something went through it. */
 export const GAPS: { side: Side; at: number; w: number }[] = [{ side: 'n', at: -58, w: 7 }, { side: 'n', at: 86, w: 4 }, { side: 'w', at: 30, w: 7 }, { side: 'w', at: -88, w: 4.5 }, { side: 'e', at: -40, w: 7 }, { side: 'e', at: 96, w: 4 }];
 /** Mountains that can be climbed, gently from one side (gx, gz) and hardly at all from the others. */
@@ -79,7 +94,7 @@ function segDist(x: number, z: number, line: [number, number][]) {
   }
   return best;
 }
-const WAYS = [ROAD, ...TRACKS].map((l, i) => ({ l, off: i ? 0.8 : 0, x0: Math.min(...l.map((p) => p[0])) - 14, x1: Math.max(...l.map((p) => p[0])) + 14, z0: Math.min(...l.map((p) => p[1])) - 14, z1: Math.max(...l.map((p) => p[1])) + 14 }));
+const WAYS = ALL.flatMap((l, i) => Array.from({ length: Math.ceil((l.length - 1) / 6) }, (_, k) => ({ l: l.slice(k * 6, k * 6 + 7), i }))).map(({ l, i }) => ({ l, off: i ? 0.8 : 0, x0: Math.min(...l.map((p) => p[0])) - 14, x1: Math.max(...l.map((p) => p[0])) + 14, z0: Math.min(...l.map((p) => p[1])) - 14, z1: Math.max(...l.map((p) => p[1])) + 14 }));
 /** How far the nearest road or track is. Past 14 m it only says "far". */
 export const roadDist = (x: number, z: number) => { let d = 99; for (const w of WAYS) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) d = Math.min(d, segDist(x, z, w.l) + w.off); return d; };
 
@@ -87,7 +102,7 @@ const rawHeight = (x: number, z: number) => {
   const far = Math.max(Math.abs(x), Math.abs(z));
   const base = (fbm(x / 70 + 9, z / 70 + 4, 11, 4) - 0.5) * 9 + (noise2(x / 9, z / 9, 5) - 0.5) * 0.35, out = smooth(144, 184, far); if (!out) return base;
   // Beyond the fence the ground rolls, climbs into two mountains, and rises all around like the rim of a bowl.
-  let y = base + out * (3 + (fbm(x / 46 + 30, z / 46 + 8, 71, 3) - 0.45) * 24) + smooth(220, 296, far) * 48; const mid = Math.abs(x) < 34 && z > 0 ? 1 - smooth(16, 34, Math.abs(x)) : 0; if (mid) y += (base - y) * mid * 0.9;
+  let y = base + out * (3 + (fbm(x / 46 + 30, z / 46 + 8, 71, 3) - 0.45) * 24) + smooth(220, 296, far) * 48; const mid = Math.abs(x) < 34 && z > 0 ? 1 - smooth(16, 34, Math.abs(x)) : 0; if (mid) y += (base - y) * mid * 0.9; const pass = z < -150 ? (1 - smooth(9, 32, Math.abs(x - 20))) * smooth(196, 226, -z) : 0; if (pass) y += (base + 3.5 - y) * pass * 0.94;
   for (const p of PEAKS) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > p.long) continue; const soft = d < 1 ? 1 : smooth(0.25, 0.97, (dx * p.gx + dz * p.gz) / d), R = p.r + (p.long - p.r) * soft, u = 1 - d / R; if (u <= 0) continue; const k = u * u * (3 - 2 * u); y += out * (p.h * k + (fbm(x / 11, z / 11, 88, 3) - 0.5) * 11 * Math.min(1, u * 3) * (1 - soft) * smooth(6, 14, d)); }
   return y;
 };
@@ -260,14 +275,14 @@ export function woods(x: number, z: number) { let w = 0.5 + 0.5 * smooth(0.36, 0
     const x = r.range(-F, F), z = r.range(-F, F), far = Math.max(Math.abs(x), Math.abs(z));
     const grove = fbm(x / 38, z / 38, 40, 3);
     const p = (smooth(92, 146, far) * 0.55 + (grove > 0.56 ? 0.6 : 0.012)) * (Math.hypot(x + 96, z + 52) < 13 ? 0 : 1);
-    if (!r.chance(p) || roadDist(x, z) < 5 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || Math.abs(far - F) < 1.6) continue;
+    if (!r.chance(p) || roadDist(x, z) < 5 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || Math.abs(far - F) < 1.6) continue;
     if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || pondEdge(x, z) < 2) continue;
     add(x, z, grove > 0.56 ? 2.9 : 3.4, r.range(0.75, 1.3), r.chance(0.07) ? 2 : r.int(0, 1));
   }
   // The deep woods outside. Old trees stand among thin young ones, close enough that you cannot see far.
   for (let i = 0; i < 60000; i++) {
     const x = r.range(-LAND + 12, LAND - 12), z = r.range(-LAND + 12, LAND - 12), far = Math.max(Math.abs(x), Math.abs(z)); if (far < F + 1.6) continue; const w = far > EDGE ? 0.55 : woods(x, z);
-    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
+    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
     const old = r.chance(0.16); add(x, z, far > EDGE ? 5.2 : 4.9 - 2 * w, old ? r.range(1.3, 1.62) : r.range(0.55, 1.2), r.chance(0.06) ? 2 : r.int(0, 1));
   }
 }
@@ -302,5 +317,15 @@ export const bushes: { x: number; z: number; y: number; s: number; r: number }[]
     const c = r.pick(CLEARINGS), a = r.range(0, 6.283), d = c.r * r.range(0.62, 1.12), wild = r.chance(0.25), x = wild ? r.range(-EDGE + 8, EDGE - 8) : c.x + Math.cos(a) * d, z = wild ? r.range(-EDGE + 8, EDGE - 8) : c.z + Math.sin(a) * d, g = slope(x, z);
     if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 4 || Math.abs(Math.max(Math.abs(x), Math.abs(z)) - F) < 3 || Math.hypot(g[0], g[1]) > 0.5 || roadDist(x, z) < 2.6 || inBed(x, z, 1.6) || buildingAt(x, z, 2) || pondEdge(x, z) < 1.5 || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || boxes.some((b) => !b.lvl && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8)) continue;
     bushes.push({ x, z, y: groundY(x, z), s: r.range(0.8, 1.25), r: r.range(0, 6.283) });
+  }
+}
+
+/** Quiet spots a little way off the trails, where something may be going on that day. */
+export const sites: { x: number; z: number; y: number }[] = [];
+{
+  const r = new Rng(31871), solid = boxes.filter((b) => !b.lvl && b.x1 - b.x0 < 60); for (let i = 0; i < 9000 && sites.length < 26; i++) {
+    const home = sites.length < 6, x = r.range(-1, 1) * (home ? 128 : EDGE - 14), z = r.range(-1, 1) * (home ? 128 : EDGE - 14), far = Math.max(Math.abs(x), Math.abs(z)), d = roadDist(x, z), g = slope(x, z); if (home ? far < 45 : far < FENCE + 9) continue;
+    if (d < 6 || d > (home ? 40 : 13.9) || Math.hypot(g[0], g[1]) > 0.35 || z > 120 && Math.abs(x) < 20 || inBed(x, z, 4) || buildingAt(x, z, 9) || pondEdge(x, z) < 4 || CAMPS.some((c) => Math.hypot(c.x - x, c.z - z) < 24) || sites.some((q) => Math.hypot(q.x - x, q.z - z) < 40) || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || digs.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || solid.some((b) => x > b.x0 - 1.7 && x < b.x1 + 1.7 && z > b.z0 - 1.7 && z < b.z1 + 1.7)) continue;
+    sites.push({ x, z, y: groundY(x, z) });
   }
 }

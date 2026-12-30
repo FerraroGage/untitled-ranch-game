@@ -45,3 +45,10 @@ Choices made while building, so they can be changed later.
 - **Lowest quality** leaves out shadows, bumps and roughness and uses a simpler sum for shine. Old phones, two-core machines and computers without a graphics chip start there. A device that still struggles opens one level lighter next time, unless the player chose the quality.
 - **Progress is kept in three places** on the device: two live copies and one taken when a new version first starts. The newest good one wins, and a copy that cannot be read never replaces one that can.
 - **Installed versions update themselves.** Windows fetches the new version in the background and installs it when the game closes. Android asks first, and does not use mobile data unless told to. Nothing updates during a run.
+- **The valley goes on past the fence.** The ranch keeps its size, but there is now walkable land around it, more than twice as much ground: woods, clearings, hills and two mountains worth climbing. The far peaks are only a backdrop.
+- **No path is the path.** Trails bend, fork and meet again, so there is always another way round. The fence is down in six places.
+- **Every morning three things are going on somewhere**, each in a different direction: crows over something dead, smoke from a camp someone just left, a red cloth tied to a post. Each has loot around it. They come from the run's seed, so everyone in a game sees the same ones and no two runs go the same way. What nobody took is gone the next morning.
+- **There are two ways out.** The gate is close. The old logging road in the north is far, but the buyer there pays 15% more.
+- **Food can be hunted and grown.** Deer and hares feed in the clearings and run from noise, light and the Rake. Potatoes take most of a day. Cooking needs a fire, and a fire can be seen.
+- **Light has weight.** On every level but Lowest, mist is worked out along each line of sight, so sun, moon, lamps and flashlights cut real beams through it and trees throw shadows in it.
+- **The camera is a head.** It leans, breathes, lands and flinches. Heavy steps, falling trees, thunder and gunshots shake it. Motion in Settings turns that off.

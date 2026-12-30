@@ -25,6 +25,8 @@ It cannot be killed. It hears you, sees your light and remembers where you were.
 
 Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood from trees, scrap from soft soil, metal from rusty boulders. Every swing can be heard.
 
+Beyond the fence are woods, clearings and two mountains. Deer and hares feed there, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
+
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
 ![A camp somebody left behind](docs/day.jpg)
