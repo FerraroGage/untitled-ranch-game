@@ -41,7 +41,7 @@ export class Rake implements Body {
     if (this.state === 'distant' && this.calm <= 0 && radius > 22) this.t = Math.min(this.t, this.r.range(1, 5));
     if (this.state === 'watch' && radius > 40) this.t = 0;
   }
-  drive(sim: Sim, seconds: number) { if (this.state === 'asleep') return; this.driven = seconds * (1.1 - boldness(sim.night) * 0.3); this.calm = Math.max(this.calm, 12); sim.sound('rake_hurt', this.x, this.y + 1.6, this.z, 1, 1); this.set('retreat', this.driven); }
+  drive(sim: Sim, seconds: number) { if (this.state === 'asleep') return; this.driven = seconds * (1.15 - boldness(sim.night) * 0.55); this.calm = Math.max(this.calm, 12); sim.sound('rake_hurt', this.x, this.y + 1.6, this.z, 1, 1); this.set('retreat', this.driven); }
   trap(sim: Sim) { sim.sound('rake_hurt', this.x, this.y + 1.2, this.z, 1, 1); this.set('trapped', RAKE.trapHold); }
 
   canSee(sim: Sim, p: Player): boolean {
