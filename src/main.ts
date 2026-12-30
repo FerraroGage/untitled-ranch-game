@@ -115,7 +115,7 @@ function loop(now: number) {
 }
 function runFrame(c: Client, dt: number, look: { yaw: number; pitch: number }) {
   const s = save.settings; stepGame(dt); if (!c.me || !c.fast) return; const me = c.me, f = c.fast; yaw += look.yaw; pitch = Math.max(-1.45, Math.min(1.45, pitch + look.pitch)); if (me.hide >= 0) { crouch = false; } if (input.sprint && crouch && c.self.stam > 0.1) crouch = false;
-  const free = input.active && !settled; c.move({ mx: free ? input.mx : 0, mz: free ? input.mz : 0, yaw, pitch, sprint: input.sprint, crouch, dt }); const T = teach?.flags; if (T) { T.moved += c.self.speed * dt; T.looked += Math.abs(look.yaw); if (crouch && c.self.speed > 0.4) T.crouched += dt; }
+  const free = input.active && !settled; c.move({ mx: free ? input.mx : 0, mz: free ? -input.mz : 0, yaw, pitch, sprint: input.sprint, crouch, dt }); const T = teach?.flags; if (T) { T.moved += c.self.speed * dt; T.looked += Math.abs(look.yaw); if (crouch && c.self.speed > 0.4) T.crouched += dt; }
   const evs = c.events; c.events = []; for (const e of evs) onEvent(e); if (f.night !== night) { night = f.night; searched.clear(); }
   // Using things.
   target = free && !ui.overKind ? findTarget(c, yaw, pitch, searched) : null; let fill = 0; if (useDown && target) { if (target.key !== useKey) { useKey = target.key; useT = 0; } const was = useT; useT += dt; if (target.hold === 0) { if (was === 0) { c.cmd(target.cmd); useDown = false; } } else { fill = Math.min(1, useT / target.hold); if (useT >= target.hold) { c.cmd(target.cmd); useT = target.kind === 'pile' ? 0.0001 : 0; if (target.kind !== 'pile') useDown = false; } } } else if (useDown) useT = 0;

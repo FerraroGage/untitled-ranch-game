@@ -1,0 +1,60 @@
+# Untitled Ranch Game
+
+A first-person survival horror game for one to four people. You take a caretaker job on an abandoned ranch in the northern Rockies. You search it by day. Something hunts you at night.
+
+**[Play in your browser](https://ferrarogage.github.io/untitled-ranch-game/)**
+
+![The creature caught in a flashlight beam at night](docs/night.jpg)
+
+## Get it
+
+| Device | How |
+|---|---|
+| Windows | [Download the .exe](https://github.com/FerraroGage/untitled-ranch-game/releases/latest/download/UntitledRanchGame-Windows-x64.exe) and open it. It is not signed, so Windows may warn you. Choose More info, then Run anyway. |
+| Android 8 or newer | [Download the .apk](https://github.com/FerraroGage/untitled-ranch-game/releases/latest/download/UntitledRanchGame-Android.apk), open it, and allow installs from your browser when asked. |
+| iPhone and iPad | Open the [game](https://ferrarogage.github.io/untitled-ranch-game/) in Safari, tap Share, then Add to Home Screen. |
+| Anything else | Play in a browser with WebGL 2. After the first visit it also works offline. |
+
+All versions play together.
+
+## How it works
+
+A day lasts about eight minutes and a night about six. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep the pot. Stay and the next night pays more. Die and you lose the pot, your loot and the gear you brought.
+
+It cannot be killed. It hears you, sees your light and remembers where you were.
+
+![A camp somebody left behind](docs/day.jpg)
+
+| | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Move, look | WASD, mouse | Sticks | Left thumb, right thumb |
+| Use, search, revive | E | A | Hand button |
+| Run, crouch | Shift, Ctrl or C | LT or L3, B | Run button, watch the prompts |
+| Flashlight | F | X | Torch button |
+| Build | B | LB | Hammer button |
+| Backpack | Tab | Y | Bag button |
+
+To play with friends, one person taps Go with friends, then Start a group. The others enter the four letters or scan the code. The fastest computer runs the game for everyone, and that device has to stay open.
+
+## Build it
+
+You need Node 22.
+
+```
+npm install
+npm run dev
+npm test
+npm run build
+```
+
+`dist` is then a finished website. For Windows, run `npm install` and `npm run dist` in `desktop`. For Android, run `gradle assembleDebug` in `android` with JDK 17 and the Android SDK.
+
+## Known problems
+
+- Players connect directly to each other. Some school, work and mobile networks block that, and the game says so when it happens.
+- It has not been tried on a real iPhone, iPad or Android phone yet.
+- Gamepad support has not been tried with a real gamepad.
+
+## License and credits
+
+The code is all rights reserved. Models, textures, sounds and typefaces keep their own licenses, listed in [CREDITS.md](CREDITS.md).
