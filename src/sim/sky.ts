@@ -10,7 +10,7 @@ export function weatherAt(seed: number, day: number, phase: Phase, t: number): W
   return { rain, fog, wind: prev + (w.wind - prev) * smooth(0, 0.15, f) + rain * 0.2, cloud: clamp(0.35 + w.roll * 0.3 + rain * 0.5, 0, 1), storm: rain > 0.25 && w.roll < 0.16 };
 }
 /** 0 = full day, 1 = full night. */
-export const darkness = (phase: Phase, t: number) => phase === 'day' ? Math.max(1 - smooth(0, 40, t), smooth(TIME.day - 95, TIME.day, t)) * (t < 60 ? 0.75 : 1) : t > TIME.night - 45 ? 1 - 0.25 * smooth(TIME.night - 45, TIME.night, t) : 1;
+export const darkness = (phase: Phase, t: number) => phase === 'day' ? Math.max(1 - smooth(0, 40, t), smooth(TIME.day - 95, TIME.day, t)) * (t < 60 ? 0.5 : 1) : t > TIME.night - 45 ? 1 - 0.5 * smooth(TIME.night - 45, TIME.night, t) : 1;
 /** Clock for the wristwatch: day runs 6:30 to 18:30, night 18:30 to 6:30. */
 export function clockAt(phase: Phase, t: number) { const h = phase === 'day' ? 6.5 + (t / TIME.day) * 12 : 18.5 + (t / TIME.night) * 12; return h % 24; }
 export type EventKind = 'lights' | 'carcass' | 'radios' | 'silence';
