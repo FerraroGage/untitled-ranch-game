@@ -76,7 +76,11 @@ const rawHeight = (x: number, z: number) => {
 };
 const PADS = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, w: b.w / 2 + 2, d: b.d / 2 + 2, y: rawHeight(b.x, b.z) * 0.6 })),
   { x: WELL.x, z: WELL.z, w: 3, d: 3, y: rawHeight(WELL.x, WELL.z) }, { x: TOWER.x, z: TOWER.z, w: 4, d: 4, y: rawHeight(TOWER.x, TOWER.z) }, { x: GATE.x, z: GATE.z - 4, w: 8, d: 8, y: rawHeight(0, 143) }];
-export function groundY(x: number, z: number): number {
+/** The stock pond in the south pasture. */
+export const POND = { x: 37, z: 71, r: 12, y: 0, deep: 0.85 };
+/** Meters outside the shoreline. Negative is in the water. */
+export function pondEdge(x: number, z: number) { const dx = (x - POND.x) / 1.18, dz = z - POND.z, d = Math.hypot(dx, dz); if (d > 40) return d - POND.r; const a = Math.atan2(dz, dx); return d - POND.r * (1 + 0.13 * Math.sin(a * 2 + 0.6) + 0.07 * Math.sin(a * 3 + 1.9) + 0.035 * Math.sin(a * 5 + 0.4)); }
+function dryY(x: number, z: number): number {
   let y = rawHeight(x, z);
   for (const p of PADS) {
     const d = Math.hypot(Math.max(0, Math.abs(x - p.x) - p.w), Math.max(0, Math.abs(z - p.z) - p.d));
@@ -85,6 +89,12 @@ export function groundY(x: number, z: number): number {
   const r = roadDist(x, z);
   return y - 0.12 * (1 - smooth(1.2, 3, r));
 }
+{ let lo = 1e9; for (let i = 0; i < 48; i++) for (let k = 0; k < 6; k++) { const a = i / 48 * 6.2832, R = POND.r * 0.95 + k * 2; lo = Math.min(lo, dryY(POND.x + Math.cos(a) * R * 1.18, POND.z + Math.sin(a) * R)); } POND.y = lo - 0.12; }
+export function groundY(x: number, z: number): number {
+  const e = Math.abs(x - POND.x) < 30 && Math.abs(z - POND.z) < 30 ? pondEdge(x, z) : 99; if (e < 0) return POND.y - POND.deep * smooth(0, 6.5, -e) - Math.min(0.12, -e * 0.09); const y = dryY(x, z); return e < 6 ? POND.y + e * 0.05 + (y - POND.y - e * 0.05) * smooth(0, 6, e) : y;
+}
+/** How deep the water is over the ground here. */
+export const waterDepth = (x: number, z: number) => Math.max(0, POND.y - groundY(x, z));
 for (const b of BUILDINGS) b.y = groundY(b.x, b.z) + 0.16;
 export const buildingAt = (x: number, z: number, m = 0) => BUILDINGS.find((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
 
@@ -216,7 +226,7 @@ for (const [x0, z0, x1, z1] of [[-F, -F, F, -F], [-F, -F, -F, F], [F, -F, F, F],
     const p = far > 152 ? 0.42 : smooth(92, 146, far) * 0.5 + (grove > 0.56 ? 0.28 : 0.012);
     const gap = far > 152 ? 4.2 : 3.4;
     if (!r.chance(p) || roadDist(x, z) < 5 || (Math.abs(x) < 9 && z > 128 && z < 170) || Math.abs(far - F) < 1.6) continue;
-    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue;
+    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || pondEdge(x, z) < 2) continue;
     const cx = Math.floor(x / 5), cz = Math.floor(z / 5); let ok = true;
     for (let a = -1; a <= 1 && ok; a++) for (let c = -1; c <= 1 && ok; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) { ok = false; break; }
     if (!ok) continue;

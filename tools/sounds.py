@@ -52,6 +52,7 @@ bed = lambda p, ss, t, rms=-26, **k: lambda: [level(loop(load(p, ss, t, **k)), r
 LP = lambda f: f"lowpass=f={f}"
 S = {
  "step_gravel": steps([B(1117), B(3202)], 4), "step_grass": steps([B(137), B(2889)], 4, -23), "step_wood": steps([B(1515), B(1516)], 4), "step_dirt": steps([B(1301)], 1, -26, af=LP(1200)), "step_concrete": steps([B(514), B(1318)], 4),
+ "step_water": lambda: [level(h, rms=-22, peak=-5) for h in hits(load(X("bsb_0690")), 7, length=.6, gap=.45)], "lap": lambda: [level(loop(load(X("bsb_0265"), 18, 16, af="lowpass=f=5200"), 2), rms=-26)],
  "step_mud": lambda: [level(fade(trim(load(MUD(i)))[: int(.5*SR)]), rms=-23, peak=-5) for i in (1, 4, 7, 11, 15, 20)],
  "rake_step": lambda: [level(mix(h, load(MUD(i), speed=.7)[: int(.5*SR)] * .5), rms=-19, peak=-3) for i, h in zip((2, 5, 9, 13), hits(load(B(137), speed=.62), 4, length=.55))],
  "twig": steps([B(1299), B(1300)], 3, -20, ), "click": one(SF("switch_01"), SF("switch_02")), "locked": one(WM("lock_open_01"), SF("key_open_01")),
@@ -79,7 +80,7 @@ S = {
  "deep": lambda: [fade(level(far(load(N("DragonsMouth"), a, 4, speed=.62), 900, 3, .6, 20 + i), rms=-22), .5, 2) for i, a in enumerate((3, 11, 19))], "groan": lambda: [fade(level(far(load(WM(n), speed=.36), 1300, 2.6, .55, 30 + i), rms=-22), .03, 1.5) for i, n in enumerate(("metal_open_01", "metal_sheet_04", "metal_close_01"))],
  "tree_creak": lambda: [fade(level(trim(load(p, speed=v, af=LP(3000))), rms=-24, peak=-8), .05, .5) for p, v in ((WM("wood_squeak_01"), .42), (WM("wood_squeak_02"), .4), (WM("wood_cracking_01"), .5), (O("creaky_door_hinge.wav"), .33))], "tin": lambda: [fade(level(trim(load(WM(n), speed=.8)), peak=-9), .003, .3) for n in ("metal_sheet_01", "metal_sheet_03", "metal_sheet_06")], "slam_far": lambda: [fade(level(far(load(WM(n), speed=.7), 1100, 3, .6, 40 + i), rms=-22), .003, 1) for i, n in enumerate(("wood_slam_01", "wood_slam_04"))], "mice": lambda: [fade(level(load(WM("wood_misc_08"), speed=1.3), peak=-16), .02, .2), fade(level(load(WM("wood_misc_07"), speed=1.4), peak=-16), .02, .2)], "raven": lambda: [fade(level(load(N("RavenBlackSandBasin"), 0, 7), rms=-24), .2, .8)], "squirrel": lambda: [fade(level(load(N("YELLSGYredsquirrel2004320"), 0, 5), rms=-26), .1, .5)], "drip": lambda: [level(h, peak=-8) for h in hits(load(B(1384)), 4, length=.7)], "creak": lambda: [fade(level(load(B(518), i, 1.4), peak=-10), .1, .4) for i in (1, 4, 7)],
 }
-LOOPS = {"forest", "dread", "generator", "wind", "leaves", "insects", "crickets", "rain", "rain_roof", "fire", "cave", "radio", "house", "birds", "breath_run", "breath_calm", "heart"}
+LOOPS = {"lap", "forest", "dread", "generator", "wind", "leaves", "insects", "crickets", "rain", "rain_roof", "fire", "cave", "radio", "house", "birds", "breath_run", "breath_calm", "heart"}
 def go(kv):
     k, f = kv
     try:

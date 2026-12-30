@@ -1,7 +1,7 @@
 /** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
 import { GEAR, LOOT, NOISE, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, REFUND, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
-import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, buildingAt, containers, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props } from './layout';
+import { type Box, DROPBOX, GATE, type Level, START, TUNNEL_Y, buildingAt, containers, generators, groundY, hatches, hides, lamps, noteSpots, openings, piles, props, waterDepth } from './layout';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
 import { addLoot, addMaterial, lootValue, slotsUsed, type Pouch } from './backpack';
@@ -60,7 +60,7 @@ export class Sim {
     const p = this.players.get(id); if (!p || i.s <= p.ack) return; p.ack = i.s; i.dt = clamp(i.dt, 0, 0.1); if (p.budget < i.dt) return; p.budget -= i.dt;
     if (p.state !== 'alive') { p.yaw = i.yaw; p.pitch = i.pitch; return; }
     if (p.hide >= 0) { p.yaw = i.yaw; p.pitch = i.pitch; p.speed = 0; p.stam = Math.min(1, p.stam + PLAYER.staminaRegen * i.dt); return; }
-    const ran = stepMover(this.world, p, i); if (p.speed > 0.4) { p.stepT -= i.dt * p.speed; if (p.stepT <= 0) { p.stepT = ran ? 2.1 : 1.5; const base = ran ? NOISE.sprint : p.stance ? NOISE.crouch : NOISE.walk; this.noise(p.x, p.z, p.lvl, base * (1 - UPGRADES.quiet.per * p.up.quiet), id); } }
+    const ran = stepMover(this.world, p, i); if (p.speed > 0.4) { p.stepT -= i.dt * p.speed; if (p.stepT <= 0) { p.stepT = ran ? 2.1 : 1.5; const base = ran ? NOISE.sprint : p.stance ? NOISE.crouch : NOISE.walk, splash = !p.lvl && waterDepth(p.x, p.z) > 0.1 ? 1.5 : 1; this.noise(p.x, p.z, p.lvl, base * splash * (1 - UPGRADES.quiet.per * p.up.quiet), id); } }
     this.checkTraps(p, p.lvl, id);
   }
   private checkTraps(b: { x: number; y: number; z: number }, lvl: Level, pid: number) {

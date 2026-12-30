@@ -25,6 +25,8 @@ It cannot be killed. It hears you, sees your light and remembers where you were.
 
 ![A camp somebody left behind](docs/day.jpg)
 
+![Wind crossing the stock pond in the rain](docs/pond.jpg)
+
 | | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|
 | Move, look | WASD, mouse | Sticks | Left thumb, right thumb |

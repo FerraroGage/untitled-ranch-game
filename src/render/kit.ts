@@ -1,4 +1,5 @@
 /** Loading, quality levels, shared materials and the geometry builder used by everything that is drawn. */
+import { WIND, uBlow, uWind } from './wind';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
@@ -11,13 +12,17 @@ import { clamp, smooth } from '../core/rng';
 export type Level = 'low' | 'medium' | 'high';
 export interface Quality { level: Level; scale: number; msaa: number; spotShadow: number; sunShadow: number; pointShadow: number; points: number; grass: number; grassR: number; lod0: number; lod1: number; far: number; ground: number; ao: boolean; aniso: number; rain: number; fps: number; lod: number }
 export const QUALITY: Record<Level, Quality> = {
-  low: { level: 'low', scale: 1, msaa: 0, spotShadow: 512, sunShadow: 0, pointShadow: 0, points: 3, grass: 2200, grassR: 15, lod0: 9, lod1: 30, far: 110, ground: 120, ao: false, aniso: 2, rain: 500, fps: 30, lod: 1 },
+  low: { level: 'low', scale: 1, msaa: 0, spotShadow: 512, sunShadow: 0, pointShadow: 0, points: 3, grass: 2200, grassR: 15, lod0: 9, lod1: 30, far: 110, ground: 156, ao: false, aniso: 2, rain: 500, fps: 30, lod: 1 },
   medium: { level: 'medium', scale: 1, msaa: 2, spotShadow: 1024, sunShadow: 1024, pointShadow: 0, points: 4, grass: 7000, grassR: 24, lod0: 18, lod1: 50, far: 160, ground: 200, ao: true, aniso: 4, rain: 1200, fps: 60, lod: 0 },
   high: { level: 'high', scale: 1, msaa: 4, spotShadow: 2048, sunShadow: 2048, pointShadow: 512, points: 6, grass: 16000, grassR: 34, lod0: 30, lod1: 75, far: 230, ground: 288, ao: true, aniso: 8, rain: 2400, fps: 60, lod: 0 },
 };
 const MAP = 1024;
 /** One picture of the whole ranch from above: open sky, which building, dirt, and ceiling height. */
-export function makeMap() {
+/** Where the lines of the ground mesh run: close together inside the ranch, wide apart outside. */
+export const gridLine = (n: number) => (i: number) => { const t = i / n * 2 - 1; return Math.sign(t) * (Math.abs(t) * 110 + Math.pow(Math.abs(t), 4) * 150); };
+/** Height of the ground as drawn, which on phones is a little smoother than the real thing. Grass stands on this one, or short blades would sink out of sight. */
+function drawnY(n: number) { const w = gridLine(n), g = Array.from({ length: n + 1 }, (_, i) => w(i)), h = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) h[j * (n + 1) + i] = groundY(g[i], g[j]); const find = (x: number) => { let a = 0, b = n; while (b - a > 1) { const m = (a + b) >> 1; if (g[m] <= x) a = m; else b = m; } return a; }; return (x: number, z: number) => { const i = find(x), j = find(z), u = (x - g[i]) / (g[i + 1] - g[i]), v = (z - g[j]) / (g[j + 1] - g[j]), k = j * (n + 1) + i, a = h[k], b = h[k + 1], c = h[k + n + 1], d = h[k + n + 2]; return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); }; }
+export function makeMap(ground: number) {
   const d = new Uint8Array(MAP * MAP * 4), M = (HALF * 2) / MAP;
   const cover = new Float32Array(MAP * MAP); for (const t of trees) { if (Math.abs(t.x) > HALF + 3 || Math.abs(t.z) > HALF + 3 || t.k === 2) continue; const R = 3 * t.s, cx = (t.x + HALF) / M, cz = (t.z + HALF) / M, r = R / M; for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(MAP, cz + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(MAP, cx + r); i++) { const q = Math.hypot(i - cx, j - cz) / r; if (q < 1) cover[j * MAP + i] = Math.min(0.8, cover[j * MAP + i] + (1 - q) * 0.62); } }
   for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
@@ -28,7 +33,7 @@ export function makeMap() {
   }
   for (const c of CAMPS) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = Math.hypot(i, j) / 5, k = ((Math.floor((c.z + 1.6 + HALF) / M) + j) * MAP + Math.floor((c.x + 0.2 + HALF) / M) + i) * 4; d[k + 2] = Math.max(d[k + 2], (1 - smooth(0.55, 1, q)) * 235); }
   const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  const H = 512, h = new Uint16Array(H * H); for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) h[j * H + i] = THREE.DataUtils.toHalfFloat(groundY((i + 0.5) / H * HALF * 2 - HALF, (j + 0.5) / H * HALF * 2 - HALF));
+  const H = 512, h = new Uint16Array(H * H), top = drawnY(ground); for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) h[j * H + i] = THREE.DataUtils.toHalfFloat(top((i + 0.5) / H * HALF * 2 - HALF, (j + 0.5) / H * HALF * 2 - HALF));
   const ht = new THREE.DataTexture(h, H, H, THREE.RedFormat, THREE.HalfFloatType); ht.magFilter = ht.minFilter = THREE.LinearFilter; ht.needsUpdate = true;
   return { map: t, height: ht, data: d.slice() };
 }
@@ -39,24 +44,24 @@ export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z:
   for (const b of bare) for (let j = Math.max(0, Math.floor((b.z - b.r + HALF) / M)); j < Math.min(MAP, (b.z + b.r + HALF) / M); j++) for (let i = Math.max(0, Math.floor((b.x - b.r + HALF) / M)); i < Math.min(MAP, (b.x + b.r + HALF) / M); i++) d[(j * MAP + i) * 4 + 2] = Math.max(d[(j * MAP + i) * 4 + 2], 210);
   m.map.needsUpdate = true;
 }
-export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind: { value: 0.4 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, uMist: { value: 0 } };
+export const U = { uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind, uBlow, uRain: { value: 0 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, uMist: { value: 0 } };
 export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
 const PARS = `
 uniform sampler2D uMap; uniform sampler2D uHeight; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; varying vec3 vWP; float gSky; float gRoom;
 void readRoom(vec3 p, vec3 n){ if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+150.)/300.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5);gSky=texture2D(uMap,uv).r;}else{gRoom=0.;gSky=1.;} }
 float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
 `;
-type Extra = { key?: string; vert?: string; vertPars?: string; frag?: string; fragPars?: string; uniforms?: Record<string, THREE.IUniform>; desat?: number; wet?: boolean; normalFrag?: string; after?: string };
+type Extra = { key?: string; vert?: string; vertPars?: string; frag?: string; fragPars?: string; uniforms?: Record<string, THREE.IUniform>; desat?: number; wet?: boolean; wind?: boolean; normalFrag?: string; after?: string };
 /** Adds what every surface on the ranch shares: indoor darkness, lamps kept to their own room, wet ground and fog. */
 export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, x.uniforms ?? {});
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime; uniform float uWind; uniform vec3 uCam; uniform sampler2D uHeight;\n${x.vertPars ?? ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform float uTime; uniform vec3 uCam; uniform sampler2D uHeight;\n${WIND}\n${x.vertPars ?? ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${x.vert ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 w_=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw_=instanceMatrix*w_;\n#endif\nvWP=(modelMatrix*w_).xyz; }`);
     const begin = THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); directLight.color *= roomMask(uRooms[ i ]);')
       .replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= gRoom==6. ? 0. : (gRoom>.5 ? DIRIN : gSky);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#if NUM_DIR_LIGHT_SHADOWS > 0\n#define DIRIN 1.\n#else\n#define DIRIN .0\n#endif\n${PARS}\n${x.fragPars ?? ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#if NUM_DIR_LIGHT_SHADOWS > 0\n#define DIRIN 1.\n#else\n#define DIRIN .0\n#endif\n${PARS}\n${x.wind ? WIND : ''}\n${x.fragPars ?? ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${x.desat ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),${x.desat.toFixed(2)});` : ''}\n${x.frag ?? ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${x.normalFrag ?? ''}\nvec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 gN_=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(gN_,cameraPosition-vWP)<0.) gN_=-gN_; readRoom(vWP,gN_);\n${x.wet === false ? '' : 'float wet_=gRoom<.5?uWet*gSky*smoothstep(-.4,.7,wN_.y):0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.42+.06,wet_); diffuseColor.rgb*=1.-.38*wet_;'}`)
       .replace('#include <lights_fragment_begin>', begin)
@@ -75,9 +80,9 @@ const SETS: Record<string, { tex: string; m: number; tint?: [number, number, num
 const FIX: Record<string, { s: [number, number, number]; y?: number; r?: number }> = { steel_frame_shelves_01: { s: [0.1, 0.1, 0.1] }, bench_vice_01: { s: [0.11, 0.135, 0.2], y: 0.135 }, wooden_crate_02: { s: [1, 1, 1], r: Math.PI / 2 } };
 export type Mat = keyof typeof SETS & string;
 export class Kit {
-  ktx: KTX2Loader; gltf: GLTFLoader; mgr = new THREE.LoadingManager(); private texs = new Map<string, Promise<THREE.Texture>>(); mats = new Map<string, THREE.MeshStandardMaterial>(); models = new Map<string, THREE.Group>(); map = makeMap();
+  ktx: KTX2Loader; gltf: GLTFLoader; mgr = new THREE.LoadingManager(); private texs = new Map<string, Promise<THREE.Texture>>(); mats = new Map<string, THREE.MeshStandardMaterial>(); models = new Map<string, THREE.Group>(); map!: ReturnType<typeof makeMap>;
   constructor(public r: THREE.WebGLRenderer, public q: Quality) {
-    U.uMap.value = this.map.map; U.uHeight.value = this.map.height; this.ktx = new KTX2Loader(this.mgr).setTranscoderPath('basis/').detectSupport(r); this.ktx.setWorkerLimit(q.level === 'low' ? 2 : 4); this.gltf = new GLTFLoader(this.mgr).setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
+    this.map = makeMap(q.ground); U.uMap.value = this.map.map; U.uHeight.value = this.map.height; this.ktx = new KTX2Loader(this.mgr).setTranscoderPath('basis/').detectSupport(r); this.ktx.setWorkerLimit(q.level === 'low' ? 2 : 4); this.gltf = new GLTFLoader(this.mgr).setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
   }
   tex(name: string, srgb = false): Promise<THREE.Texture> { let p = this.texs.get(name); if (!p) { p = this.ktx.loadAsync(`tex/${name}.ktx2`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
   mat(name: string): THREE.MeshStandardMaterial {

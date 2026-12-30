@@ -18,7 +18,9 @@ Choices made while building, so they can be changed later.
 - **Closing the game mid-run** loses the pot and what you carried, like dying, but the gear you brought comes home. Otherwise closing the window would be a way to dodge a death.
 - **The Windows version is an installer.** A single file that runs without installing has to unpack 300 MB on every start, and it failed on user folders with a space in the name.
 - **The Android app is a web view** around the same built game, so every version speaks the same network protocol.
-- **Grass is single blades**, split into tiles that follow you. Only tiles in view are drawn, with fewer and wider blades further out. Phones get wide blades plus textured tufts.
+- **Grass grows in tufts of real blades.** There are four kinds: meadow, bunchgrass with seed heads, short turf, and reeds by the pond. Past a few steps each tuft swaps to a picture of itself, made from the same blades when the game loads, so the change is hard to see. Phones swap sooner.
+- **There is one wind.** Gusts cross the ranch as a moving pattern, and grass, trees and their shadows, ferns, smoke, flames, leaves, puddles, the pond and the wind sound all read the same one.
+- **A stock pond south-east of the house**, added so there is water for the wind to move. Wading slows you by up to half and is louder, and you can't build in it.
 - **Things on the ground** are placed from one seed. Stones are cut out of two scanned sets, then stretched, turned and sunk, so no two match. They are only for looks and never block you.
 - **Seeing through doors.** Inside a building, only what lines up with a door or window is drawn. The moon's shadows and the nearest lamp's shadows refresh on alternate frames.
 - **The far screech** is made of real recordings: elk, barn owl and fox, slowed and echoed. You hear it while the Rake roams. When it is close, the animals go quiet instead.

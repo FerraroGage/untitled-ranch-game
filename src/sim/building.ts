@@ -1,6 +1,6 @@
 /** Snap-together building on a 2 m grid, with real support: take away what holds a piece up and it falls. */
 import { GRID, PIECES, TIERS, WALL_H, type PieceKind, type Tier } from '../data/balance';
-import { type Box, buildingAt, groundY, HALF } from './layout';
+import { type Box, buildingAt, groundY, HALF, pondEdge } from './layout';
 
 /** r: 0 = the cell's north edge, 3 = its west edge, and the facing of stairs (0-3). gy: storey. */
 export interface Piece { id: number; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number; y: number; hp: number; open?: boolean; on?: number }
@@ -31,6 +31,7 @@ export class Build {
     const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([a, b]) => this.at('foundation', gx + a, gz + b, 0)).find(Boolean);
     const [lo, hi] = cornersY(gx, gz); let y = near ? near.y : hi + 0.12;
     if (!isTrap(k) && buildingAt(cx, cz, 0.6)) return no('Too close to a building');
+    if (gy === 0 && pondEdge(cx, cz) < 1.6) return no('Too wet here');
     if (k === 'foundation') { if (gy) return no('Foundations go on the ground'); if (y - lo > 1.6 || y < hi) { if (near && y < hi) return no('Ground is too high here'); return no('Ground is too steep'); } }
     if (isTrap(k)) { if (gy) return no('Traps go on the ground'); y = this.at('foundation', gx, gz, 0)?.y ?? (buildingAt(cx, cz)?.y ?? groundY(cx, cz)); }
     const piece = { k, gx, gz, gy, r, y };

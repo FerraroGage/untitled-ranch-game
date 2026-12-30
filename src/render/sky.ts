@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/rng';
 import type { Weather } from '../sim/sky';
 import { type Quality, U } from './kit';
+/** The sky again, softly, for whatever reflects it. */
+export const SKY = `uniform sampler2D day; uniform sampler2D night; uniform float k; uniform vec2 lum; uniform vec3 tint; uniform float fog; uniform float flash;
+vec3 skyLow_(vec3 v,float l){ float y=max(v.y,.004); vec2 uv=vec2(atan(v.z,v.x)/6.2831853+.5+uTime*.00012,1.-acos(clamp(y,-1.,1.))/1.5707963); uv.y=clamp(uv.y,.004,.996); vec3 a=textureLod(day,uv,l).rgb,b=textureLod(night,vec2(uv.x+.38,uv.y),l).rgb; a*=a; b*=b; b*=vec3(.8,.94,1.18); vec3 c=mix(a*tint*lum.x,b*lum.y,k); c+=vec3(.55,.62,.85)*flash*(.3+b.g*2.); return mix(uFogC,c,smoothstep(-.02,.1+fog*.45,v.y)*(1.-fog*.55)); }`;
 export const MOON = new THREE.Vector3(0.42, 0.62, -0.66).normalize();
 export class Sky {
   dome: THREE.Mesh; sun = new THREE.DirectionalLight(0xffffff, 1); private mat: THREE.ShaderMaterial; private envScene = new THREE.Scene(); private pm: THREE.PMREMGenerator; private envT: THREE.WebGLRenderTarget | null = null; private last = -1; flash = 0; ufo = 0;
@@ -16,6 +19,8 @@ export class Sky {
     const g = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -1.2, 0), new THREE.MeshBasicMaterial({ color: 0x000000 })); g.name = 'floor'; this.envScene.add(g);
     if (q.sunShadow) { this.sun.castShadow = true; this.sun.shadow.mapSize.set(q.sunShadow, q.sunShadow); const c = this.sun.shadow.camera, R = q.level === 'high' ? 34 : 26; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 140; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 3; }
   }
+  /** What SKY needs. */
+  get shared() { const u = this.mat.uniforms; return { day: u.day, night: u.night, k: u.k, lum: u.lum, tint: u.tint, fog: u.fog, flash: u.flash }; }
   async load() { const l = new THREE.TextureLoader(), [a, b] = await Promise.all([l.loadAsync('tex/sky_day.webp'), l.loadAsync('tex/sky_night.webp')]); for (const t of [a, b]) { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; } this.mat.uniforms.day.value = a; this.mat.uniforms.night.value = b; }
   /** dark: 0 day to 1 night. */
   update(scene: THREE.Scene, r: THREE.WebGLRenderer, dark: number, w: Weather, cam: THREE.Vector3, dt: number, morning: boolean) {
