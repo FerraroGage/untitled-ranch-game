@@ -63,7 +63,7 @@ export class Mountains {
     const pos: number[] = [], nor: number[] = [], idx: number[] = []; for (let j = 0; j <= rows; j++) { const r = 1500 - (1500 - 300) * Math.pow(j / rows, 0.85); for (let i = 0; i <= turns; i++) { const a = i / turns * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r, e = 5; pos.push(x, far(x, z, 7), z); const n = new THREE.Vector3(far(x - e, z) - far(x + e, z), 2 * e, far(x, z - e) - far(x, z + e)).normalize(); nor.push(n.x, n.y, n.z); if (i < turns && j < rows) { const k = j * (turns + 1) + i, d = k + turns + 1; idx.push(k, d, k + 1, k + 1, d, d + 1); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...this.u, uSunD: U.uSunD, uSunC: U.uSunC, rock: { value: rock }, face: { value: ft } }, defines: fine ? { FINE: 1 } : {}, vertexShader: 'varying vec3 w; varying vec3 n; void main(){ w=position; n=normal; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position-cameraPosition,1.); gl_Position=p.xyww; }',
-      fragmentShader: `varying vec3 w; varying vec3 n; ${AIR} uniform sampler2D rock,face; uniform vec3 light,air,to; uniform float haze;
+      fragmentShader: `varying vec3 w; varying vec3 n; ${AIR} uniform sampler2D rock,face; uniform vec3 light,air,to; uniform float haze,low;
       float hg(vec2 p){ return texture2D(rock,p/260.).g+texture2D(rock,p.yx/83.+.3).g*.5+texture2D(rock,p/31.+.7).g*.22; }
       void main(){ float d=distance(w,cameraPosition), e=2.2+d*.0022; vec2 p=w.xz+vec2(w.y*.55,-w.y*.4); float a=hg(p), ax=hg(p+vec2(e,0.)), az=hg(p+vec2(0.,e));
         vec3 N=normalize(n), M=normalize(N+vec3(a-ax,0.,a-az)*(3.4/e)*vec3(2.6,0.,2.6)); float hol=.5;
@@ -72,8 +72,8 @@ export class Mountains {
         #endif
         float t=a/1.72, h=w.y+(t-.35)*150.;
         vec3 wood=vec3(.019,.026,.017)*(.4+1.6*t), stone=vec3(.1,.098,.096)*(.3+2.*t), snow=vec3(.5,.53,.58);
-        vec3 k=mix(wood,stone,smoothstep(105.,190.,h+(1.-M.y)*120.)); { float s_=smoothstep(120.,300.,h+(hol-.5)*120.); k=mix(k,snow*.8,s_*smoothstep(1.-.52*s_,1.-.3*s_,M.y+(hol-.5)*.35+(t-.35)*.25)); }
+        vec3 k=mix(wood,stone,smoothstep(105.,190.,h+(1.-M.y)*120.)); { float s_=smoothstep(120.,300.,h+(hol-.5)*120.+low*170.*smoothstep(250.,-500.,w.z)); k=mix(k,snow*.8,s_*smoothstep(1.-.52*s_,1.-.3*s_,M.y+(hol-.5)*.35+(t-.35)*.25)); }
         vec3 q=k*(light*max(0.,dot(M,to))*smoothstep(-.12,.22,dot(normalize(n),to))*.62+air*vec3(.8,.93,1.2)*(.5+.6*M.y))*mix(1.25,.7,hol); float up=smoothstep(10.,190.,w.y), f=exp(-d*haze)*mix(.5,1.,up); /* Haze at the foot of the mountains lies in their shade, so it is never brighter than the land in front of it. */ gl_FragColor=vec4(mix(air_(air,normalize(w-cameraPosition))*mix(.58,1.,up),q,f),1.); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = -9; this.mesh.updateMatrixWorld(true); this.mesh.matrixAutoUpdate = false;
   }
-  update(sun: THREE.DirectionalLight, to: THREE.Vector3, air: THREE.Color, fog: number, rain: number) { this.u.light.value.copy(sun.color).multiplyScalar(sun.intensity * 0.9); this.u.air.value.copy(air); this.u.to.value.copy(to); this.u.haze.value = 0.00015 + fog * fog * 0.0058 + rain * 0.0035; this.mesh.visible = fog + rain < 1.3; }
+  update(sun: THREE.DirectionalLight, to: THREE.Vector3, air: THREE.Color, fog: number, rain: number, north: number) { this.u.low.value = north; this.u.light.value.copy(sun.color).multiplyScalar(sun.intensity * 0.9); this.u.air.value.copy(air).multiplyScalar(1 - 0.3 * Math.min(1, rain)); this.u.to.value.copy(to); this.u.haze.value = 0.00015 + fog * fog * 0.0058 + rain * 0.0035; this.mesh.visible = fog + rain < 1.3; }
 }
