@@ -116,6 +116,36 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(i, SAVE); } catch (ActivityNotFoundException e) { saving = null; }
             });
         }
+        /** Asks for a screen mode fast enough for the chosen frame rate, and no faster. */
+        @JavascriptInterface public void rate(int fps) {
+            runOnUiThread(() -> {
+                android.view.Display d = getWindowManager().getDefaultDisplay();
+                android.view.Display.Mode now = d.getMode(), best = null;
+                for (android.view.Display.Mode m : d.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+                    boolean enough = m.getRefreshRate() > fps - 2;
+                    if (best == null || (enough ? best.getRefreshRate() <= fps - 2 || m.getRefreshRate() < best.getRefreshRate() : m.getRefreshRate() > best.getRefreshRate() && best.getRefreshRate() <= fps - 2)) best = m;
+                }
+                if (best == null) return;
+                WindowManager.LayoutParams p = getWindow().getAttributes();
+                if (p.preferredDisplayModeId == best.getModeId()) return;
+                p.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(p);
+            });
+        }
+        /** This phone's own address on the Wi-Fi or hotspot, so others in the same place can find it. */
+        @JavascriptInterface public String address() {
+            String found = "";
+            try {
+                for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                    if (!n.isUp() || n.isLoopback()) continue;
+                    boolean near = n.getName().startsWith("wlan") || n.getName().startsWith("ap") || n.getName().startsWith("swlan") || n.getName().startsWith("eth");
+                    for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses()))
+                        if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress() && (near || found.isEmpty())) found = a.getHostAddress();
+                }
+            } catch (java.net.SocketException e) { return ""; }
+            return found;
+        }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
         @JavascriptInterface public boolean wifi() { return !getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); }
         /** Fetches a newer version from this game's own release page and nowhere else. */

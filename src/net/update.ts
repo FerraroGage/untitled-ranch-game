@@ -14,8 +14,8 @@ export class Updater {
     W.ranchUpdate = (state, pct) => { if (!this.now) return; this.now = { ...this.now, state: state as Update['state'], pct }; changed(); };
   }
   /** Asks at most once every half hour. Being offline is fine. */
-  async check() {
-    if (performance.now() - this.last < 18e5) return; this.last = performance.now(); if (W.RanchApp) { W.RanchApp.check(); return; } const n = W.RanchNative; if (!n?.download) return;
+  async check(now = false) {
+    if (!now && performance.now() - this.last < 18e5) return; this.last = performance.now(); if (W.RanchApp) { W.RanchApp.check(); return; } const n = W.RanchNative; if (!n?.download) return;
     try { const j = await (await fetch(LATEST, { headers: { accept: 'application/vnd.github+json' } })).json() as { tag_name?: string }, v = String(j.tag_name ?? '').replace(/^v/, ''); if (!newer(v, VERSION) || this.now?.v === v) return; this.now = { v, state: 'found', pct: 0 }; if (n.wifi?.()) this.go(); this.changed(); } catch { /* offline */ }
   }
   /** The button in the menu: download if needed, then install. */

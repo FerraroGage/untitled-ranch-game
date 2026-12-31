@@ -1,6 +1,7 @@
 /** The band. Friendly by day, sour as the light goes, nearly absent at night. When the Rake is near the music stops dead, and that silence is the warning. */
 import { smooth } from '../core/rng';
 import { TIME } from '../data/balance';
+import { glide } from './glide';
 export interface Mood { menu?: boolean; phase: 'day' | 'night'; t: number; rake: number; rakeState: number; hiding: boolean; dead: boolean; under: boolean; hush: boolean; hurt: number; rain: number }
 export type Cue = 'menu' | 'day' | 'dusk' | 'night' | 'hunt' | 'cut' | 'none';
 /** What should be playing. States 4 and 5 are the Rake hunting and attacking. Hiding from it is done in silence. */
@@ -40,8 +41,8 @@ export class Music {
       else if (cue === 'day' && was === 'night') this.stop(0.8);
     }
     if (!m.menu && m.phase !== this.phase) { const dawn = this.phase === 'night' && m.phase === 'day' && cue === 'day'; this.phase = m.phase; if (dawn) { this.stop(0.4); this.busy = false; this.rest = t + 45; void this.start('dawn', ['dawn'], [1], 0); return; } } if (m.menu) this.phase = '';
-    const v = this.cur; if (v?.pair) { const u = unease(m) * Math.PI / 2; v.parts[0].g.gain.setTargetAtTime(Math.cos(u), t, 1.5); v.parts[1].g.gain.setTargetAtTime(Math.sin(u), t, 1.5); }
-    if (cue === 'hunt') { const loud = LEVEL.hunt * (0.4 + 0.6 * smooth(44, 12, m.rake)); if (v?.cue === 'hunt') { for (const p of v.parts) p.g.gain.setTargetAtTime(loud, t, 0.4); const b = this.buf.get('hunt'); if (b && t > v.next - 1) { v.parts = [v.parts[v.parts.length - 1], this.part(b, v.next, loud, 0)]; v.next += HUNT_LOOP; } } else if (t > this.huntAt && this.chased === t) void this.start('hunt', ['hunt'], [loud], 0); return; }
+    const v = this.cur; if (v?.pair) { const u = unease(m) * Math.PI / 2; glide(v.parts[0].g.gain, Math.cos(u), t, 1.5); glide(v.parts[1].g.gain, Math.max(0.0001, Math.sin(u)), t, 1.5); }
+    if (cue === 'hunt') { const loud = LEVEL.hunt * (0.4 + 0.6 * smooth(44, 12, m.rake)); if (v?.cue === 'hunt') { for (const p of v.parts) glide(p.g.gain, loud, t, 0.4); const b = this.buf.get('hunt'); if (b && t > v.next - 1) { v.parts = [v.parts[v.parts.length - 1], this.part(b, v.next, loud, 0)]; v.next += HUNT_LOOP; } } else if (t > this.huntAt && this.chased === t) void this.start('hunt', ['hunt'], [loud], 0); return; }
     if (v || t < this.rest || cue === 'cut' || cue === 'none') return;
     if (cue === 'day') { const n = this.tune++ % 2 ? 'water' : 'fence', u = unease(m) * Math.PI / 2; void this.start('day', [n, n + '_off'], [Math.cos(u), Math.sin(u)], 0); } else void this.start(cue, [cue === 'menu' ? 'dusk' : cue], [1], 0);
   }

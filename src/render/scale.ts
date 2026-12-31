@@ -1,21 +1,27 @@
 /** Picks how sharp the picture can be right now. It drops quickly when frames run late, climbs back slowly, and remembers which step was too much. */
-export const STEPS = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
+export const STEPS = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
 /** How much sooner far things get simpler, when a smaller picture is not enough or would not help. */
-export const CUTS = [1, 1.25, 1.6, 2.1, 2.7, 3.5];
+export const CUTS = [1, 1.25, 1.6, 2.1, 2.7, 3.5, 4.4];
 export class AutoScale {
   step = 0; cutStep = 0; /** Very long frames in a row. One is a hiccup, several mean a very slow device. */ private long = 0; private t = 0; private n = 0; private sum = 0; private late = 0; private gpu = 0; private gn = 0; private cpu = 0; private good = 0; private wait = 4; private trial = 0; private rest = 0.5; /** How long it has been slow at the lowest step. */ stuck = 0;
+  /** The Auto preset may go further: it also gives up glow, haze and some shadow updates, and one more step of everything. */ eager = false; /** Milliseconds between two pictures on this screen. */ tick = 0;
   constructor(public fps: number) {}
+  private get lastStep() { return STEPS.length - (this.eager ? 1 : 2); } private get lastCut() { return CUTS.length - (this.eager ? 1 : 2); }
+  /** 0: everything. 1: no glow, shadows of the sun and moon move every third frame. 2: no contact shading or haze. 3: flashlight shadows every other frame. */
+  get lean() { const n = this.step + this.cutStep; return !this.eager ? 0 : n >= 7 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; }
+  /** Starts where it ended up last time, so the first minute is smooth too. */
+  begin(step: number, cut: number) { this.step = Math.max(0, Math.min(this.lastStep, step | 0)); this.cutStep = Math.max(0, Math.min(this.lastCut, cut | 0)); }
   get scale() { return STEPS[this.step]; }
   get cut() { return CUTS[this.cutStep]; }
   /** ms: time since the last frame. cpu: time this thread worked on it. gpu: measured drawing time, or 0 when the device does not say. Returns true when the scale changed. */
   frame(ms: number, cpu: number, gpu = 0): boolean {
     const goal = 1000 / this.fps; if (ms > 250) { if (++this.long < 3 || ms > 3000) return false; } else this.long = 0; if (this.rest > 0) { this.rest -= ms / 1000; return false; }
-    this.t += ms / 1000; this.n++; this.sum += ms; this.cpu += cpu; if (ms > goal * 1.35) this.late++; if (gpu > 0) { this.gpu += gpu; this.gn++; } if (this.t < 0.5 || this.n < 8 && this.t < 1.5) return false;
+    this.t += ms / 1000; this.n++; this.sum += ms; this.cpu += cpu; if (ms > Math.max(goal * 1.35, goal + this.tick * 0.8)) this.late++; if (gpu > 0) { this.gpu += gpu; this.gn++; } if (this.t < 0.5 || this.n < 8 && this.t < 1.5) return false;
     const avg = this.sum / this.n, busy = this.cpu / this.n, late = this.late / this.n, g = this.gn ? this.gpu / this.gn : 0, slow = avg > goal * 1.12 || late > 0.3, held = busy > goal * 0.95 && (!g || g < goal * 0.7); this.t = this.n = this.sum = this.late = this.cpu = this.gpu = this.gn = 0; const was = this.step, wasCut = this.cutStep, least = () => Math.max(0, this.step - 1);
     // A smaller picture only helps when drawing is what takes the time.
-    if (slow && !held) { this.good = 0; if (this.step < STEPS.length - 1) { const need = g > goal ? Math.ceil((1 - Math.sqrt(goal * 0.85 / g)) * 10 * this.scale) : avg > goal * 1.7 ? 2 : 1; this.step = Math.min(STEPS.length - 1, this.step + Math.max(1, Math.min(3, need))); this.stuck = 0; } else if (this.cutStep < CUTS.length - 1) this.cutStep++; else this.stuck += 0.5; this.cutStep = Math.max(this.cutStep, least()); if (this.trial > 0) { this.wait = Math.min(120, this.wait * 2.5); this.trial = 0; } }
+    if (slow && !held) { this.good = 0; if (this.step < this.lastStep) { const need = g > goal ? Math.ceil((1 - Math.sqrt(goal * 0.85 / g)) * 10 * this.scale) : avg > goal * 1.7 ? 2 : 1; this.step = Math.min(this.lastStep, this.step + Math.max(1, Math.min(3, need))); this.stuck = 0; } else if (this.cutStep < this.lastCut) this.cutStep++; else this.stuck += 0.5; this.cutStep = Math.max(this.cutStep, least()); if (this.trial > 0) { this.wait = Math.min(120, this.wait * 2.5); this.trial = 0; } }
     // The processor is the slow part: fewer things to work through is what helps.
-    else if (slow) { this.good = 0; if (this.cutStep < CUTS.length - 1) this.cutStep++; else this.stuck += 0.5; if (this.trial > 0) { this.wait = Math.min(120, this.wait * 2.5); this.trial = 0; } }
+    else if (slow) { this.good = 0; if (this.cutStep < this.lastCut) this.cutStep++; else this.stuck += 0.5; if (this.trial > 0) { this.wait = Math.min(120, this.wait * 2.5); this.trial = 0; } }
     else { this.stuck = Math.max(0, this.stuck - 0.5); if (this.trial > 0) { this.trial -= 0.5; if (this.trial <= 0) this.wait = Math.max(4, this.wait * 0.7); } this.good += 0.5; if (this.cutStep > least() && this.good >= this.wait) { this.cutStep--; this.trial = 4; this.good = 0; } else if (this.step > 0 && this.good >= this.wait) { const next = STEPS[this.step - 1] / this.scale; if (!g || g * next * next < goal * 0.86) { this.step--; this.cutStep = Math.min(this.cutStep, least()); this.trial = 4; } this.good = 0; } }
     const moved = this.step !== was || this.cutStep !== wasCut; if (moved) this.rest = 0.25; return moved;
   }
