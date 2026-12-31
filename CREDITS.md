@@ -156,6 +156,7 @@ The creature, the coats, the glove leather and stitching, and the deer were made
 
 | Name | Author | License |
 |---|---|---|
+| [Barlow and Barlow Condensed](https://github.com/jpt/barlow) | The Barlow Project Authors | SIL OFL 1.1 |
 | [Special Elite](https://fonts.google.com/specimen/Special+Elite) | Astigmatic | Apache 2.0 |
 | [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) | The Courier Prime Project Authors | SIL OFL 1.1 |
 | [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie) | James Grieshaber | SIL OFL 1.1 |
