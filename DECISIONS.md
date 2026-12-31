@@ -68,3 +68,6 @@ Choices made while building, so they can be changed later.
 - **Outfits are free.** They only change looks. Classes give small bonuses, never a new ability, so any group can work.
 - **Open groups have no server.** A host who opens a group takes one of 14 known names on the free meeting service, and anyone looking asks each name. So at most 14 open groups can be listed at once.
 - **Building forgives.** Anything taken down unharmed within 20 seconds gives everything back. Walls can be changed or strengthened where they stand.
+- **Auto holds a frame rate.** You say how smooth, and the game keeps giving up the things you notice least until it gets there: glow, haze, far detail, then sharpness. If a smaller picture does not make it faster, it goes back to the sharp one. It remembers what worked for the next start.
+- **Sound comes first on phones.** Only the echo of the room you are in is worked out, and fewer sounds play at once, because broken sound is worse than plain sound.
+- **Tips are short visits.** A tip stays 4 to 8 seconds, depending on its length, and never comes back.
