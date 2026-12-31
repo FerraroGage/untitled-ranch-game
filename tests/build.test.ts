@@ -22,7 +22,7 @@ describe('building', () => {
 });
 describe('looks and jobs', () => {
   it('turns anything strange into something that can be worn', () => { for (const v of [null, 5, 'x', { coat: 99, hat: -1, mask: 1.5, pack: '2', print: NaN }]) for (const k of PARTS) expect(cleanLook(v)[k]).toBe(0); for (const o of OUTFITS) expect(cleanLook(o.look)).toEqual(o.look); expect(PARTS.every((k) => WEAR[k].list.length > 1)).toBe(true); expect(cleanClass('wizard')).toBe('caretaker'); });
-  it('gives each job something, and the caretaker a space more', () => { for (const id of CLASS_IDS) expect(CLASSES[id].perks.length).toBeGreaterThan(0); expect(backpackSlots(0) + CLASSES.caretaker.mods.slots).toBe(backpackSlots(0) + 1); });
+  it('says in three short lines what each job can do', () => { for (const id of CLASS_IDS) for (const l of [CLASSES[id].can, CLASSES[id].plus, CLASSES[id].but]) { expect(l.length).toBeGreaterThan(9); expect(l.length).toBeLessThan(76); expect(l).not.toMatch(/[-–—!]/); } });
 });
 describe('light worked out ahead of time', () => {
   it('matches the buildings. If this fails, run: node tools/bake.mjs', () => { const f = fs.readFileSync('public/data/light.bin'); expect(f.length).toBe(16 + SIZE[0] * SIZE[1] * SIZE[2] * 4); expect(SPOTS.length).toBe(BUILDINGS.length); for (const l of lamps) { if (l.kind !== 'bulb') continue; const s = SPOTS[l.b], i = Math.floor((l.x - s.x) / 0.3), k = Math.floor((l.z - s.z) / 0.3), j = Math.floor((l.y - 0.5 - s.y) / 0.45); expect(f[16 + (((s.o + j) * SIZE[1] + k) * SIZE[0] + i) * 4 + 3], `lamp in ${BUILDINGS[l.b].name}`).toBeGreaterThan(120); } });

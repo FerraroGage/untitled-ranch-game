@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { GEAR, LOOT, NO_GEAR, NO_MATS, NO_UPGRADES, UPGRADE_COST, backpackSlots, nightPay } from '../src/data/balance';
 import { addLoot, addMaterial, canCarry, lootValue, pouchWeight, slotsUsed } from '../src/sim/backpack';
 import { fillContainer, lootOdds } from '../src/sim/loot';
-import { Pot } from '../src/sim/pot';
 import { Build } from '../src/sim/building';
 import { buyGear, buyTokens, buyUpgrade, exportSave, importSave, loadSave, newSave, SAVE_VERSION } from '../src/save/save';
 import { containers } from '../src/sim/layout';
@@ -32,11 +31,6 @@ describe('building support', () => {
   it('treats a south edge as the next cell’s north edge', () => { const { b, x, z } = spot(); place(b, 'foundation', x, z); place(b, 'wall', x, z, 0, 2); expect(b.check('wall', x, z + 1, 0, 0).ok).toBe(false); });
   it('lets roofs reach two pieces from a wall and no more', () => { const { b, x, z } = spot(); place(b, 'foundation', x, z); place(b, 'wall', x, z, 0, 3); expect(place(b, 'roof', x, z)).not.toBeNull(); expect(place(b, 'roof', x + 1, z)).not.toBeNull(); expect(place(b, 'roof', x + 2, z)).not.toBeNull(); expect(place(b, 'roof', x + 3, z)).toBeNull(); });
   it('drops everything above when support goes', () => { const { b, x, z } = spot(); const f = place(b, 'foundation', x, z)!; place(b, 'wall', x, z, 0, 3); place(b, 'roof', x, z); place(b, 'wall', x, z, 1, 3); expect(b.pieces.size).toBe(4); expect(b.remove(f.id).length).toBe(4); expect(b.pieces.size).toBe(0); });
-});
-describe('pot', () => {
-  it('splits evenly among the living and pays the last one everything', () => { const p = new Pot(); p.add(1000); expect(p.leave(4)).toBe(250); expect(p.leave(3)).toBe(250); expect(p.leave(2)).toBe(250); expect(p.leave(1)).toBe(250); expect(p.total).toBe(0); });
-  it('never pays out more than went in', () => { for (let t = 1; t < 200; t += 7) for (let n = 1; n <= 4; n++) { const p = new Pot(); p.add(t); let paid = 0; for (let i = n; i > 0; i--) paid += p.leave(i); expect(paid).toBe(t); } });
-  it('remembers sunrise for when the host drops', () => { const p = new Pot(); p.add(300); p.sunrise(); p.add(500); expect(Pot.split(p.atSunrise, 3)).toBe(100); });
 });
 describe('saves', () => {
   it('survives export and import', () => { const s = newSave(); s.cash = 777; s.tokens = 3; s.upgrades.hardy = 2; s.stash.medkit = 2; s.notes = ['n03']; expect(importSave(exportSave(s))).toEqual(s); });

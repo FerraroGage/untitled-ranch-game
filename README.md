@@ -19,7 +19,9 @@ All versions play together. The Windows and Android versions update themselves f
 
 ## How it works
 
-A day lasts about eight minutes and a night about four and a half. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep the pot. Stay and the next night pays more. Die and you lose the pot, your loot and the gear you brought.
+A day lasts about eight minutes and a night about four and a half. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep your share of the pot. Stay and the next night pays more. Leaving or dying sets the pay back to the first night, and dying also costs you the pot, your loot and the gear you brought. In a group anyone can leave early, shop at home and watch while the others play on.
+
+Somewhere in the thicket east of the ranch there is a bunker with a slit in its door. Whoever lives there sells a few things, other ones each day, and takes the money from your share of the pot. While the creature is near, the slit stays shut.
 
 It cannot be killed, and it always knows roughly where you are. Its eyes glow, so watch the tree line.
 
@@ -29,7 +31,7 @@ Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood fro
 
 Beyond the fence are woods, clearings and two mountains. Deer and hares feed there, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
-Pick an outfit and one of six classes at the campfire before you go in. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs to spikes and lanterns, or strengthen what already stands.
+Pick an outfit and one of six classes at the campfire before you go in. Each class can do one thing nobody else can. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs to spikes and lanterns, or strengthen what already stands.
 
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
@@ -49,6 +51,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Map | M | In the backpack | Map button |
 | Change gun, shoot | Q, left mouse | RB, RT | Gun button, target button |
 | Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
+| Quick wheel: heal, eat, light, throw | Hold Z and lean the mouse | Hold d-pad up and lean the right stick | Bandage button, then tap |
 | Craft | K | In the backpack | In the backpack |
 
 Every key can be changed in Settings.

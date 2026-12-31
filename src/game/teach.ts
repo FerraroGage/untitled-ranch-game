@@ -30,6 +30,7 @@ const STEPS: Step[] = [
   { id: 'light', when: (c) => night(c), done: (_, f) => f.lit, text: (d) => `${k(d, 'F', 'X', 'The flashlight button')} for your light. It helps you see, and helps other things see you.` },
   { id: 'quiet', when: (c) => night(c, 25), done: (_, f) => f.crouched > 3, text: (d) => `Noise carries. ${k(d, 'Ctrl', 'B', 'The crouch button')} to move quietly. Running can be heard far away.` },
   { id: 'insects', when: (c) => night(c, 60), done: () => false, text: () => 'Listen to the insects. When they stop, get inside and keep still.' },
+  { id: 'wheel', when: (c) => (c.me?.hp ?? 100) < 70 && ((c.me?.gear.bandage ?? 0) > 0 || (c.me?.gear.medkit ?? 0) > 0), done: (c) => (c.me?.hp ?? 0) > 90, text: (d) => d === 'touch' ? 'The bandage button opens a wheel with everything you can use. Tap a bandage.' : `Hold ${k(d, 'Z', 'd-pad up', '')} for a wheel with everything you can use. Lean towards a bandage and let go.` },
   { id: 'warm', when: (c) => (c.me?.warm ?? 1) < 0.5, done: (_, f) => f.fire, text: () => 'You are getting cold. Light a stove or a campfire. Wood or scrap will burn.' },
   { id: 'gate', when: (c) => c.fast!.phase === 'day' && c.fast!.night === 2, done: (_, f) => f.sold, text: () => 'You made it. Sell loot at the drop box. Walk out of the gate to keep your pay, or stay another night for more.' },
 ];

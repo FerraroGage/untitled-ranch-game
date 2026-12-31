@@ -65,7 +65,7 @@ Choices made while building, so they can be changed later.
 - **Grass fades by dots.** It thins out with distance in a fixed pattern of dots, so nothing appears next to you.
 - **No two trees match.** Height, width and lean vary, from saplings to old giants.
 - **The menu is a place.** Your group sits at a fire outside the gate, wearing what they picked.
-- **Outfits are free.** They only change looks. Classes give small bonuses, never a new ability, so any group can work.
+- **Outfits are free.** They only change looks. They have nothing to do with the class you pick.
 - **Open groups have no server.** A host who opens a group takes one of 14 known names on the free meeting service, and anyone looking asks each name. So at most 14 open groups can be listed at once.
 - **Building forgives.** Anything taken down unharmed within 20 seconds gives everything back. Walls can be changed or strengthened where they stand.
 - **Auto holds a frame rate.** You say how smooth, and the game keeps giving up the things you notice least until it gets there: glow, haze, far detail, then sharpness. If a smaller picture does not make it faster, it goes back to the sharp one. It remembers what worked for the next start.
@@ -86,3 +86,7 @@ Choices made while building, so they can be changed later.
 - **Comfort is a setting.** Camera movement is a slider, down to none. The edges can darken while you move, and the middle dot can be bigger.
 - **Touch buttons say what they are by shape.** Actions are round and fan out from the big one under the thumb, shooting is red, and pages are small squares at the top.
 - **The relay login is public on purpose.** Every player's game needs it, and a page has nowhere to hide it. It lives in `public/relay.json`, so it can be changed without a new version. It has no card behind it, so the worst that can happen is that the free amount for the month runs out. `tools/netcost.mjs` measures how much a group uses.
+- **Each class can do one thing nobody else can**, has one bonus and one limit, and brings no free gear. Two of the same class do not add up. Every number is in `src/data/perks.ts`, and the cards and the rules read the same ones.
+- **Pay grows with nights in a row.** Walking out takes your share as it stands and starts you at the first night next time, while friends play on for their own money. Dying takes everything from that stay. Money, training and gear that were at home before are never touched. The result is written the moment it happens, so loading a stay again cannot undo a death.
+- **The man in the bunker** takes money from your own share of the pot, never from a friend's. He is dearer than home (1.3 times by day, 1.9 at night), buys loot for three quarters of what it is worth, and has other goods each day. His slit shuts while the creature is within 45 m and for 14 seconds after. No voice was recorded, so he talks in short written lines.
+- **One wheel for everything you can use.** It fills itself from the gear table. The old keys still work.
