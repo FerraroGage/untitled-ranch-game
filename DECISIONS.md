@@ -73,7 +73,13 @@ Choices made while building, so they can be changed later.
 - **Tips are short visits.** A tip stays 4 to 8 seconds, depending on its length, and never comes back.
 - **Three bandages are your health.** The creature takes a whole one with each hit. A long fall, an empty stomach, the cold and a bear trap take half. Hunger never takes the last half, so it cannot kill you by itself.
 - **The creature always knows where you are.** It keeps coming back to look, and hiding buys time, not safety. A rattle can still draws it away for a moment. Its eyes give off their own light, so you can see it coming.
-- **The map is live and there is a compass.** The compass shows the box, the ways out and your friends. The map shows the same and where you are. The creature is on neither.
+- **The map is live and there is a compass.** The compass, the small map, the big map and the marks in the world read one list, so they always agree: the box, the ways out, friends, marks and flags. The creature is on none of them, unless somebody marks it.
+- **The map is surveyed from the real ground.** Its height lines, woods, roads, fences and buildings are worked out from the same numbers as the land itself. The small map is cut from the same drawing. Nothing on it is drawn by hand, so it cannot be wrong after the land changes.
+- **Places are inked in once somebody has been there.** Until then they are faint pencil without a name. The gate, the farmhouse, the road, the drop box and the old road out are always there, so nobody gets lost. The group shares what it found, and a run that is picked up again still knows it.
+- **Names never cover each other.** Each name looks for room beside its place. If there is none it waits until you look closer.
+- **A mark is one press.** The host works out what you were looking at, so nobody can mark a thing they could not see. A mark stays 40 seconds, two per person. A flag on the map stays until it is moved, taken away or reached.
+- **Posts point home.** Where trails meet there is a post, and its arrow points to the trail that leads to the farmhouse. Poles, heaps of stone and dead trees stand where one part of the valley ends. No words on any of them, and all of them are on the map.
+- **Every page works with a gamepad.** The d-pad or the left stick goes to the nearest thing in that direction. Arrow keys do the same.
 - **Nights are shorter**, 4.5 minutes instead of 6, because the creature now leaves fewer quiet stretches.
 - **Containers open.** Drawers slide, lids lift and doors swing while you search, and stay ajar after, so you can see what has been searched.
 - **Building picks the next piece for you.** Easy is on when you open building: look down for a floor, ahead for walls, up for a roof, and hold. It leaves the last side for a door and picks the material you have. The full list of pieces is one tap away.

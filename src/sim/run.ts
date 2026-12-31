@@ -17,6 +17,7 @@ import { TRADE, nearShop, scared, shopOpen, stockOn, type Stock } from './bunker
 import { Rake } from './rake';
 import { Wild, type Dead } from './wildlife';
 import { type Input, type Mover, stepMover } from './move';
+import { Board } from './board';
 import { type Phase, strangeEvents, type StrangeEvent, weatherAt } from './sky';
 
 export interface Player extends Mover {
@@ -33,6 +34,7 @@ export type Cmd =
   | { c: 'light'; on: boolean } | { c: 'door'; id: number } | { c: 'force'; id: number } | { c: 'search'; id: number } | { c: 'take'; id: number; i: number } | { c: 'drop'; i: number } | { c: 'dropmat'; m: MatId; n: number } | { c: 'dropgear'; k: GearId } | { c: 'close' } | { c: 'chest'; id: number } | { c: 'stash'; id: number; w: 'mat' | 'loot' | 'gear'; k: string; n: number } | { c: 'stow'; id: number } | { c: 'scrap'; id: number } | { c: 'lift'; id: number } | { c: 'put'; x: number; z: number; r: number } | { c: 'rack'; id: number } | { c: 'use'; k: GearId; yaw: number; pitch: number } | { c: 'pile'; id: number } | { c: 'log'; id: number } | { c: 'hatch'; id: number }
   | { c: 'hide'; id: number } | { c: 'unhide' } | { c: 'gen'; id: number } | { c: 'sell' } | { c: 'buy'; k: GearId; n: number } | { c: 'trade' } | { c: 'mend'; id: number } | { c: 'leave' } | { c: 'note'; id: number } | { c: 'revive'; id: number } | { c: 'fire'; id: number } | { c: 'reload' } | { c: 'make'; k: RecipeId } | { c: 'stop' }
   | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'swap'; id: number; k: PieceKind; t: Tier } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | GunId } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number } | { c: 'work'; k: WorkId; id: number }
+  | { c: 'mark'; yaw: number; pitch: number } | { c: 'flag'; x: number; z: number } | { c: 'unflag' }
   | { c: 'dress'; id: number } | { c: 'plant'; id: number } | { c: 'harvest'; id: number } | { c: 'berries'; id: number } | { c: 'cook'; id: number };
 /** A tree on the ground: which one, the way it fell, and the wood still in it. */
 export interface Felled { i: number; a: number; left: number }
@@ -48,6 +50,7 @@ export class Sim {
   felled: Felled[] = []; rocks: number[] = boulders.map(() => WORK.mine.hits); soil: number[] = digs.map(() => 0); private bark = new Map<number, number>(); private falling: { i: number; a: number; t: number; p: number }[] = [];
   wild: Wild; dead: (Dead & { at: number })[] = []; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: number[] = plots.map(() => 0); bushes: number[] = bushes.map(() => 1); private turned = new Map<number, number>(); private smellT = 20;
   events: SimEvent[] = []; strange: StrangeEvent[] = []; carcass: { x: number; z: number } | null = null; quiet = 0; fog = 0; rain = 0; private r: Rng; private nextId = 1; private genNoise = 0; private slowT = 0; nightsSurvived = 0;
+  /** What the group knows of the map, and the marks on it. */ board = new Board();
   constructor(public seed: number) {
     this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed))); this.wild = new Wild(seed);
     const r = new Rng(hash('setup', seed));
@@ -62,11 +65,11 @@ export class Sim {
   slots(p: Player) { return backpackSlots(p.up.backpack) + p.mods.slots; }
   /** Everything that makes this run this run, as plain data. Sounds, throws and swings in the air are let go. */
   keep() {
-    return { seed: this.seed, night: this.night, phase: this.phase, phaseT: this.phaseT, time: this.time, rev: this.rev, nightsSurvived: this.nightsSurvived, quiet: this.quiet, smellT: this.smellT, nextId: this.nextId, r: this.r.at, pot: { total: this.pot.total, atSunrise: this.pot.atSunrise, spent: this.pot.spent }, bought: this.bought, shut: this.shut, tried: [...this.tried], doors: this.doors, filled: [...this.filled], pilesLeft: this.pilesLeft, genOk: this.genOk, genFuel: this.genFuel, fires: this.fires, drops: this.drops, junk: this.junk, stores: [...this.stores], racks: [...this.racks], laid: this.laid, felled: this.felled, rocks: this.rocks, soil: this.soil, bark: [...this.bark], turned: [...this.turned], dead: this.dead, blood: this.blood, plots: this.plots, bushes: this.bushes, strange: this.strange, carcass: this.carcass, pieces: [...this.build.pieces.values()], players: [...this.players.values()].map((p) => ({ ...p, make: null, loading: 0, wantLoad: false, reloadT: 0, tool: 0 as const, toolT: 0, ack: 0, peak: -99 })), rake: this.rake.keep(), wild: this.wild.keep() };
+    return { seed: this.seed, night: this.night, phase: this.phase, phaseT: this.phaseT, time: this.time, rev: this.rev, nightsSurvived: this.nightsSurvived, quiet: this.quiet, smellT: this.smellT, nextId: this.nextId, r: this.r.at, pot: { total: this.pot.total, atSunrise: this.pot.atSunrise, spent: this.pot.spent }, bought: this.bought, shut: this.shut, tried: [...this.tried], doors: this.doors, filled: [...this.filled], pilesLeft: this.pilesLeft, genOk: this.genOk, genFuel: this.genFuel, fires: this.fires, drops: this.drops, junk: this.junk, stores: [...this.stores], racks: [...this.racks], laid: this.laid, felled: this.felled, rocks: this.rocks, soil: this.soil, bark: [...this.bark], turned: [...this.turned], dead: this.dead, blood: this.blood, plots: this.plots, bushes: this.bushes, strange: this.strange, carcass: this.carcass, board: this.board.keep(), pieces: [...this.build.pieces.values()], players: [...this.players.values()].map((p) => ({ ...p, make: null, loading: 0, wantLoad: false, reloadT: 0, tool: 0 as const, toolT: 0, ack: 0, peak: -99 })), rake: this.rake.keep(), wild: this.wild.keep() };
   }
   /** Picks a run up where it was put down. */
   static from(k: KeptSim): Sim {
-    const s = new Sim(k.seed); const { r, pot, filled, bark, turned, pieces, players, rake, wild, stores, racks, tried, ...rest } = k; for (const j of s.junk) s.world.setSolid(JUNK_REF + j.id, null); Object.assign(s, rest); s.stores = new Map(stores ?? []); s.racks = new Map(racks ?? []); s.junk ??= []; for (const j of s.junk) syncJunk(s, j); s.tried = new Set(tried ?? []); s.r.at = r; Object.assign(s.pot, pot); s.filled = new Map(filled.map(([i, f]) => [i, f.map((x) => (x as string) === 'food' ? 'beans' : x).filter(isFind)])); s.bark = new Map(bark); s.turned = new Map(turned); s.build.load(pieces); for (const p of pieces) s.syncPiece(p, p.id);
+    const s = new Sim(k.seed); const { r, pot, filled, bark, turned, pieces, players, rake, wild, stores, racks, tried, board, ...rest } = k; for (const j of s.junk) s.world.setSolid(JUNK_REF + j.id, null); Object.assign(s, rest); s.stores = new Map(stores ?? []); s.racks = new Map(racks ?? []); s.junk ??= []; for (const j of s.junk) syncJunk(s, j); s.tried = new Set(tried ?? []); s.board.wake(board); s.r.at = r; Object.assign(s.pot, pot); s.filled = new Map(filled.map(([i, f]) => [i, f.map((x) => (x as string) === 'food' ? 'beans' : x).filter(isFind)])); s.bark = new Map(bark); s.turned = new Map(turned); s.build.load(pieces); for (const p of pieces) s.syncPiece(p, p.id);
     s.players = new Map(players.map((p) => [p.id, { ...p, rise: p.rise ?? 0, risen: !!p.risen, gear: { ...NO_GEAR, ...p.gear, beans: Math.min(GEAR.beans.max, (p.gear.beans ?? 0) + ((p as { cans?: number }).cans ?? 0)) }, pouch: { ...NO_MATS, ...p.pouch }, mags: GUN_IDS.reduce<number[]>((l, g) => { l[g] = p.mags[g] ?? 0; return l; }, [0]), life: GUN_IDS.reduce<number[]>((l, g) => { l[g] = p.life?.[g] ?? GUNS[g].life; return l; }, [0]), boost: p.boost ?? {}, cell: p.cell ?? 1, carry: p.carry ?? '', carryHp: p.carryHp ?? 0, open: null, nextUse: 0, up: { ...NO_UPGRADES, ...p.up }, mods: perk(p.cls) }])); s.rake.wakeFrom(rake); s.wild.wakeFrom(wild);
     for (const f of s.felled) if (trees[f.i]?.box) s.world.clear(trees[f.i].box!); s.rocks.forEach((n, i) => { if (n <= 0) s.world.clear(boulders[i].box); }); openings.forEach((o) => s.syncDoor(o.id)); s.world.gate(s.gateOpen()); return s;
   }
@@ -89,7 +92,7 @@ export class Sim {
   share(p: Player): [number, number] { const all = this.group(); if (p.state !== 'alive' && p.state !== 'down') return [0, 0]; const g = EXITS.reduce((a, b) => Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a); return [this.pot.share(p.id, all), Math.round(this.pot.share(p.id, all, this.pot.total + lootValue(p.items)) * g.pays)]; }
   /** Which way a hunter who keeps still feels the creature is, or null. Never how far. */
   sense(p: Player): number | null { const k = this.rake; if (!p.mods.sense || p.state !== 'alive' || p.stance !== 1 || p.speed > 0.05 || !k.active || k.lvl !== p.lvl || Math.hypot(k.x - p.x, k.z - p.z) > p.mods.sense) return null; return Math.round(Math.atan2(k.x - p.x, -(k.z - p.z)) * 10) / 10; }
-  emit(ev: SimEvent) { this.events.push(ev); }
+  emit(ev: SimEvent) { this.events.push(ev); if (ev.e === 'tripped' && ev.v === 2) this.board.caught(this, ev); }
   sound(e: string, x: number, y: number, z: number, v = 1, l: number = 0) { this.emit({ e, x, y, z, v, l }); }
   say(to: number, d: string) { this.emit({ e: 'say', d, to }); }
   noise(x: number, z: number, lvl: Level, r: number, pid: number) { this.wild.hear(this, x, z, lvl, r, pid); const p = this.players.get(pid); this.rake.hear(this, x, z, lvl, r * (buildingAt(x, z) && lvl === 0 ? 0.72 : 1) * (1 - this.rain * 0.3), p?.id ?? -1); }
@@ -163,6 +166,8 @@ export class Sim {
   // ---- commands ------------------------------------------------------------------------------------------------
   command(id: number, m: Cmd) {
     const p = this.players.get(id); if (!p || p.state !== 'alive' || this.over) return;
+    // Marks can be put down from anywhere, a hiding place too.
+    if (m.c === 'mark') return this.board.look(this, p, m.yaw, m.pitch); if (m.c === 'flag') return this.board.flag(this, p, m.x, m.z); if (m.c === 'unflag') return this.board.unflag(this, p);
     if (p.hide >= 0 && m.c !== 'unhide' && m.c !== 'use') return; if (p.carry && ['hatch', 'hide', 'search', 'chest', 'make', 'work', 'build', 'dress'].includes(m.c)) { this.say(id, 'Put that down first'); return; }
     const close = (x: number, z: number, r = PLAYER.reach + 0.9) => Math.hypot(p.x - x, p.z - z) < r, loud = (r: number) => this.noise(p.x, p.z, p.lvl, r, id);
     switch (m.c) {
@@ -325,7 +330,7 @@ export class Sim {
     for (const s of [...timers.get(this) ?? []]) { s.t -= dt; if (s.t <= 0) { s.p.open = false; timers.get(this)!.delete(s); } }
     for (const l of this.lures) { l.t -= dt; if (l.t <= 0 && l.n > 0) { l.n--; if (l.k && l.k !== 'lure') { this.emit({ e: l.k, x: l.x, y: l.y + 0.1, z: l.z, v: 1, l: l.lvl }); frighten(this, l.k, l.x, l.z, l.lvl, l.p ?? -1); continue; } l.t = this.r.range(1.1, 2.4); this.sound('cans', l.x, l.y + 0.1, l.z, l.n === 4 ? 1 : 0.7, l.lvl); this.noise(l.x, l.z, l.lvl, NOISE.lure, -1); this.rake.lured(this); } } this.lures = this.lures.filter((l) => l.n > 0);
     this.quiet = Math.max(0, this.quiet - dt); while (this.phase === 'night' && this.strange.length && this.phaseT > this.strange[0].t) this.happen(this.strange.shift()!);
-    this.grow(dt); if (this.dead.length) this.tickBlood(dt); this.rake.update(this, dt); this.wild.update(this, dt); if (this.rake.active && this.rake.state !== 'trapped') this.checkTraps(this.rake, this.rake.lvl, -1);
+    this.board.update(this, dt); this.grow(dt); if (this.dead.length) this.tickBlood(dt); this.rake.update(this, dt); this.wild.update(this, dt); if (this.rake.active && this.rake.state !== 'trapped') this.checkTraps(this.rake, this.rake.lvl, -1);
     if ((this.campT -= dt) <= 0) { this.campT = 0.5; tickCamp(this, 0.5); }
     { const was = this.shut > 0; this.shut = scared(this) ? 14 : Math.max(0, this.shut - dt); if (was !== this.shut > 0) this.rev++; }
     this.slowT -= dt; if (this.slowT <= 0) { this.slowT = 1; if (this.rake.clawing >= 0) this.rev++; }

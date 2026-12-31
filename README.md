@@ -48,13 +48,16 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Flashlight | F | X | Torch button |
 | Build | B | LB | Hammer button |
 | Backpack | Tab | Y | Bag button |
-| Map | M | In the backpack | Map button |
+| Map | M | View | Map button |
+| Mark what you look at | G or middle mouse | Press d-pad up | Flag button |
 | Change gun, shoot | Q, left mouse | RB, RT | Gun button, target button |
 | Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
 | Quick wheel: heal, eat, light, throw | Hold Z and lean the mouse | Hold d-pad up and lean the right stick | Bandage button, then tap |
-| Craft | K | In the backpack | In the backpack |
+| Craft | K | In the backpack (LB and RB turn the page) | In the backpack |
 
 Every key can be changed in Settings.
+
+The map fills in as you find places, and the group shares it. Tap it to put a flag down. Marks and flags show up for friends in the world, on the compass and on both maps.
 
 To play with friends, tap Play with friends. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
 
