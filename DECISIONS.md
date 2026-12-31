@@ -85,3 +85,4 @@ Choices made while building, so they can be changed later.
 - **The gate is solid.** It opens in the morning, when the pay is counted. The creature goes around by the gaps in the fence.
 - **Comfort is a setting.** Camera movement is a slider, down to none. The edges can darken while you move, and the middle dot can be bigger.
 - **Touch buttons say what they are by shape.** Actions are round and fan out from the big one under the thumb, shooting is red, and pages are small squares at the top.
+- **The relay login is public on purpose.** Every player's game needs it, and a page has nowhere to hide it. It lives in `public/relay.json`, so it can be changed without a new version. It has no card behind it, so the worst that can happen is that the free amount for the month runs out. `tools/netcost.mjs` measures how much a group uses.

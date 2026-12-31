@@ -70,7 +70,7 @@ npm run build
 
 ## Known problems
 
-- Players connect directly to each other. Some school, work and mobile networks block that, and the game says so when it happens.
+- Players connect directly to each other. Where a network blocks that, a small relay passes the traffic on. It has a monthly limit, and once that is used up those networks cannot join until the next month.
 - Everyone in a group needs the same version. The game says so if they differ.
 - Gamepad support has not been tried with a real gamepad.
 
