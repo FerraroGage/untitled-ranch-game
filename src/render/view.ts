@@ -16,6 +16,7 @@ import { cellCenter, isTrap, type Piece } from '../sim/building';
 import type { Client } from '../net/client';
 import type { SimEvent } from '../sim/run';
 import { still } from './still';
+import { containerAt } from './openables';
 import { Builder, type Choice, Kit, cheap, fine, QUALITY, type Quality, U, roofsOnMap, roomOf } from './kit';
 import { Sky, breaks } from './sky';
 import { Culler } from './cull';
@@ -107,7 +108,9 @@ export class View {
     this.hands.shoot(g, left); const D = this.cam.getWorldDirection(V()), P = this.cam.position, big = g === 1 ? 0.45 : g === 2 ? 1.1 : 1; this.kickV.set(1.55 * big, (Math.random() - 0.4) * 0.7 * big, (Math.random() - 0.5) * 1.1 * big); this.zoom = 2.2 * big; this.feel.jolt(0.24 + big * 0.42); this.muzzle = big * 1.2; this.muzzleAt.copy(P).addScaledVector(D, 1.7).y += 0.25; this.smoke = 0.7 + big * 0.9; const at = P.clone().addScaledVector(D, 0.95).add(V(0, -0.07, 0)); this.blast(at, D, g, false); this.trace(w, P.clone(), D.clone(), g, lvl);
     if (!lvl && this.flockT <= 0 && this.w.rain < 0.6) { const p = this.shots.scatter(P, this.lookYaw); if (p) { this.flockT = 40 + Math.random() * 30; this.onFlock?.(p); } }
   }
+  /** The containers, which swing open when searched. */ get open() { return this.props.open; }
   event(e: SimEvent, me: number, w?: World) {
+    if (e.e === 'search') { const k = containerAt(e.x!, e.z!, e.l ?? 0); if (k) this.open.found(k.id, this.time); }
     const near = (r: number) => Math.hypot((e.x ?? 0) - this.cam.position.x, (e.z ?? 0) - this.cam.position.z) < r; switch (e.e) {
       case 'clawed': if (e.p === me) { this.hurt = 1; this.feel.blow(1); this.hitLook = (Math.random() < 0.5 ? -1 : 1) * 0.16; } this.bloodT = 1; break; case 'hurt': if (e.p === me) { this.hurt = Math.max(this.hurt, 0.6); this.feel.jolt(0.4); } break;
       case 'break_wood': case 'break_metal': if (near(9)) this.feel.jolt(0.4); if (near(50) && e.x !== undefined) this.fx.burst(e.x, e.y!, e.z!, e.e === 'break_metal' ? 2 : 1); break; case 'glass': break;
@@ -124,6 +127,7 @@ export class View {
     this.time += dt; const t = this.time; U.uTime.value = t; const fast = c?.fast, me = c?.me, v = c?.view() ?? null; let lvl: number = me?.lvl ?? 0; const cam = this.cam; if (!fast || !me) { if (this.wide) this.demo(f, t); else this.stage.camp(cam, Math.min(dt, 0.1), t, f.motion); if (Math.abs(cam.fov - 47) > 0.01) { cam.fov = 47; cam.updateProjectionMatrix(); } } else if (!this.film) this.stage.hide();
     if (fast) { this.w = weatherAt(fast.seed, fast.night, fast.phase, fast.pt); this.dark = darkness(fast.phase, fast.pt); if (c) this.applySlow(c); } else { this.w = { rain: 0, fog: 0.12, wind: 0.4, cloud: 0.35, storm: false }; this.dark = 1; }
     if (this.wx) this.w = { ...this.w, ...this.wx }; const w = this.w; blow(Math.min(dt, 0.1), w.wind); this.gust = gustAt(this.cam.position.x, this.cam.position.z); U.uRain.value = w.rain; const wet = U.uWet.value; U.uWet.value = wet + (clamp(0.28 + w.rain * 1.5, 0, 1) - wet) * Math.min(1, dt * (w.rain > 0.05 ? 0.25 : 0.03) + (this.slowN++ < 3 ? 1 : 0));
+    this.open.update(Math.min(dt, 0.1), t, fast ? `${fast.seed},${fast.night}` : '', c?.slow?.searched ?? []);
     // Where the eyes are.
     let shown: { x: number; z: number } | null = null; if (c && me) {
       const st = me.st, ghost = st === 'dead' || st === 'left'; this.lookYaw = f.yaw; this.lookPitch = f.pitch; let x = c.eyeX, y = c.eyeY, z = c.eyeZ; const h = hides[me.hide];
