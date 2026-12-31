@@ -25,6 +25,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           mkdir -p shots
+          # If the emulator dies, write down which signal it was.
+          printf '#!/bin/sh\necho "$(date) $1 signal $2" >> /tmp/died.txt\ncat > /dev/null\n' | sudo tee /usr/local/bin/died; sudo chmod +x /usr/local/bin/died
+          echo '|/usr/local/bin/died %e %s' | sudo tee /proc/sys/kernel/core_pattern
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -37,7 +40,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: node tools/phone.mjs
       - if: failure()
-        run: free -m; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -20
+        run: cat /tmp/died.txt; awk 'NR % 6 == 1' shots/emulator.txt; tail -4 shots/emulator.txt; free -m; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -20
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "shots${{ strategy.job-index }}", path: shots }
