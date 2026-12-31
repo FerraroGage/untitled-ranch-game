@@ -158,6 +158,8 @@ function lead(b: Sim['wild']['list'][number], x: number, z: number) { b.home = {
 // ---- every step --------------------------------------------------------------------------------------------------
 /** Food left out, racks, scarecrows and cots. Runs a few times a second at most. */
 export function tickCamp(sim: Sim, dt: number) {
+  // Nobody is coming back for the first of three hundred things on the ground.
+  while (sim.drops.length > 300) { const i = sim.drops.findIndex((d) => d.n !== undefined); sim.drops.splice(Math.max(0, i), 1); sim.rev++; }
   for (const d of [...sim.drops]) if (d.bait !== undefined && (d.bait -= dt) <= 0) {
     d.bait = 7; const R = sim.rake; for (const b of sim.wild.list) { const far = Math.hypot(b.x - d.x, b.z - d.z); if (far > 80 || b.s > 1 || b.leaving || (d.item === 'meat' && b.kind < 2)) continue; if (far < 2.2) { if (sim.time % 3 < 1) { sim.drops = sim.drops.filter((q) => q !== d); sim.rev++; } break; } lead(b, d.x, d.z); }
     // Meat smells. At night it brings something else.
