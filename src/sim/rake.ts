@@ -109,7 +109,7 @@ export class Rake implements Body {
   private cuts = 0;
   canSee(sim: Sim, p: Player): boolean {
     if (p.lvl !== this.lvl || p.state !== 'alive' || p.hide >= 0) return false;
-    const d = dist(this, p); let range = RAKE.sight * (sim.phase === 'day' ? 1.9 : 1) * (p.light && p.bat > 0 ? RAKE.lightBonus : 1) * (p.stance === 1 ? RAKE.crouchSight : 1) * (p.speed < 0.3 ? RAKE.darkStill : 1) * (sim.lightAt(p.x, p.z, p.lvl) > 0.4 ? 1.3 : 1) * (1 - sim.fog * 0.4);
+    const d = dist(this, p); let range = RAKE.sight * (sim.phase === 'day' ? 1.9 : 1) * (p.light && p.bat > 0 ? RAKE.lightBonus : 1) * (p.stance === 1 ? RAKE.crouchSight : 1) * (p.speed < 0.3 ? RAKE.darkStill : 1) * (sim.lightAt(p.x, p.z, p.lvl) > 0.4 ? 1.3 : 1) * (1 - sim.sky(p.x, p.z).fog * 0.4);
     if (this.state === 'hunt') range *= 1.35;
     if (d > range) return false;
     const a = Math.atan2(-(p.x - this.x), -(p.z - this.z)); if (Math.abs(angDiff(this.yaw, a)) > 1.25 && d > 3.5) return false;
@@ -275,7 +275,7 @@ export class Rake implements Body {
     const wins: { x: number; z: number; win: number }[] = b ? openings.filter((o) => o.b === b.i && !o.inner && o.kind === 'window').map((o) => ({ x: o.x + o.out[0] * 0.75, z: o.z + o.out[1] * 0.75, win: 1000 + o.id })) : [];
     if (!b) for (const q of sim.build.pieces.values()) if (q.k === 'window' && q.gy === 0) { const x = q.gx * 2 + (q.r === 0 ? 1 : 0), z = q.gz * 2 + (q.r === 0 ? 0 : 1); if (Math.hypot(x - p.x, z - p.z) < 6) wins.push({ x: x + (q.r === 3 ? Math.sign(x - p.x) * 0.8 : 0), z: z + (q.r === 0 ? Math.sign(z - p.z) * 0.8 : 0), win: 10000 + q.id }); }
     const good = wins.filter((w) => w.win !== this.lastWin && sim.world.nearestFree(w.x, w.z, 0, 0.8) && Math.hypot(w.x - p.x, w.z - p.z) < 13); if (good.length) { at = good.filter((w) => sim.world.sees(w.x, this.y + 1.9, w.z, p.x, eye, p.z, 0)).sort(() => this.r.next() - 0.5)[0] ?? this.r.pick(good); this.lastWin = at.win; }
-    else if (!b) { const far = 48 * (1 - sim.fog * 0.5); for (let i = 0; i < 18 && !at; i++) { const a = p.yaw + (i < 12 ? this.r.range(-0.75, 0.75) : this.r.range(-3.1, 3.1)), d = this.r.range(Math.min(24, far - 4), far), f = this.free(sim, p.x - Math.sin(a) * d, p.z - Math.cos(a) * d, 0); if (f && Math.hypot(f.x - p.x, f.z - p.z) > 20 && sim.world.sees(f.x, sim.world.floorAt(f.x, f.z, 50, 0) + 2, f.z, p.x, eye, p.z, 0)) at = { x: f.x, z: f.z, win: -1 }; } }
+    else if (!b) { const far = 48 * (1 - sim.sky(p.x, p.z).fog * 0.5); for (let i = 0; i < 18 && !at; i++) { const a = p.yaw + (i < 12 ? this.r.range(-0.75, 0.75) : this.r.range(-3.1, 3.1)), d = this.r.range(Math.min(24, far - 4), far), f = this.free(sim, p.x - Math.sin(a) * d, p.z - Math.cos(a) * d, 0); if (f && Math.hypot(f.x - p.x, f.z - p.z) > 20 && sim.world.sees(f.x, sim.world.floorAt(f.x, f.z, 50, 0) + 2, f.z, p.x, eye, p.z, 0)) at = { x: f.x, z: f.z, win: -1 }; } }
     if (!at) return false; this.set('watch', 60); this.loom = { ...at, there: false, fuse: this.r.range(1.4, 5.5) * (1.2 - bold * 0.5), age: 0, away: 0 }; return true;
   }
   /** Whether anybody could notice it standing at a spot. */

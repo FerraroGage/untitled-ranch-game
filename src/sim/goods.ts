@@ -165,7 +165,7 @@ export function tickCamp(sim: Sim, dt: number) {
     // Meat smells. At night it brings something else.
     if (d.item === 'meat' && sim.phase === 'night' && !d.lvl) sim.rake.hear(sim, d.x, d.z, 0, 60, -1); if (d.item === 'meat' && R.active && R.lvl === d.lvl && Math.hypot(R.x - d.x, R.z - d.z) < 2.4) { sim.drops = sim.drops.filter((q) => q !== d); sim.sound('eat', d.x, d.y + 0.3, d.z, 1, d.lvl); sim.rev++; }
   }
-  for (const [id, k] of sim.racks) if (k.raw > 0 && (k.t += dt * (sim.rain > 0.3 ? 0.4 : 1)) >= FOOD.dry) { k.t = 0; k.raw--; k.done++; const q = sim.build.pieces.get(id); if (q) { q.on = k.raw + k.done * 10; sim.rev++; } }
+  for (const [id, k] of sim.racks) { if (k.raw <= 0) continue; const q = sim.build.pieces.get(id); if (!q) continue; const [x, z] = cellCenter(q.gx, q.gz); if ((k.t += dt * (sim.hush(x, z) > 0.3 ? 0.4 : 1)) < FOOD.dry) continue; k.t = 0; k.raw--; k.done++; q.on = k.raw + k.done * 10; sim.rev++; }
   const R = sim.rake; for (const q of sim.build.pieces.values()) {
     const crow = q.k === 'scarecrow'; if (!crow && q.k !== 'barrel') continue; const [x, z] = cellCenter(q.gx, q.gz); if (!crow && !sim.fires.some((f) => f.id === q.id + 100)) continue;
     for (const b of sim.wild.list) if (b.s < 2 && Math.hypot(b.x - x, b.z - z) < 13) sim.wild.bolt(sim, b, x, z, 3, false);

@@ -195,13 +195,15 @@ export const HALF_BAR = 16.67;
 /** Half bandages left, 0 to 6. */
 export const halves = (hp: number) => hp <= 0 ? 0 : Math.max(1, Math.min(6, Math.ceil((hp - 0.6) / (100 / 6))));
 export const SURVIVAL = {
-  coldNight: 1 / 340, coldRain: 1 / 480, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
+  coldNight: 1 / 340, coldRain: 1 / 480, /** Being out while it snows, and just being in the cold north. */ coldSnow: 1 / 420, coldNorth: 1 / 900, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
   hunger: 1 / 1500, starve: 40, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
 export type Kind = 0 | 1 | 2 | 3 | 4;
 /** Whether a deer or an elk carries antlers. Its number decides, so that everybody sees the same one. */
 export const antlered = (id: number) => hash(id, 'buck') % 3 === 0;
+/** wet: how many fronts bring rain or snow. south, drop, high, night: degrees in the south, how much colder the far north is, how much each meter up costs, and how much the night does. pile: snow a second while it falls hard, where 1 is as deep as it gets. melt: a second, for each degree over freezing. settle: a second, always. old: what lies in the coldest places on the first morning. */
+export const WEATHER = { wet: 0.5, south: 4.2, drop: 7.5, high: 0.1, night: 1.8, pile: 1 / 105, melt: 1 / 700, settle: 1 / 2600, old: 0.75 };
 /** Deer, hares, coyotes, elk, foxes. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. meat, hide: what a body gives. cry: what is heard when one is caught. feet: what running sounds like. */
 export const BEASTS = [
   { day: 5, night: 2, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3, hide: true, prey: true, cry: 'deer_alarm', feet: 'deer_run' },

@@ -105,3 +105,8 @@ Choices made while building, so they can be changed later.
 - **One count of steps.** Your view, your hands and the sound of your steps read the same count of ground covered. Turning the motion setting down makes the movement smaller. Turned off, the view only changes height.
 - **What others do is read from what the game already sends.** Blows, shots, reloads, eating and bandaging come from events, and somebody standing still beside a friend on the ground is shown helping them up.
 - **A new weapon needs three short lines:** `src/render/holds.ts` for how others hold it, `src/render/feel.ts` for how it kicks, and `SWING` and `BITE` in `src/render/tools.ts` if it is swung.
+- **Weather has a place.** Fronts drift across the valley, so it can rain at the house, be dry at the pond and snow in the north at the same moment. It is worked out from the seed, the time and the place, so nothing has to be sent and everyone sees the same.
+- **The north is cold.** It is about seven degrees colder there than at the gate, and high ground and nights cost a little more. Rain turns to sleet and then to snow. Snow piles up in two to three minutes of heavy snowfall and takes much longer to go. Some lies in the coldest places from the first morning.
+- **Snow lies where it can fall.** One picture of the valley from above knows every roof, porch and overhang, so rooms, tunnels and the ground under a porch stay dry. A little blows in at open doors.
+- **Tracks in the snow are a gift.** The creature leaves long prints with toes, unlike anything else, and they stay until new snow fills them. Phones on Low and Lowest leave them out.
+- **Snow is quiet.** Insects, leaves and birds fade there, so the insects going silent warns you less. The tracks make up for it.

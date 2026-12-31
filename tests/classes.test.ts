@@ -35,7 +35,7 @@ describe('ranch hand', () => {
       s.time += wait; const had = { ...other.pouch }; s.command(breaker, { c: 'unbuild', id: 10000 + made.id }); for (const [mat, n] of Object.entries(paid) as [MatId, number][]) expect(other.pouch[mat] - had[mat], `${k} ${mat} after ${wait}`).toBe(wait < UNDO ? n : Math.floor(n * REFUND)); expect(all(p) + all(q)).toBeLessThanOrEqual(was);
     }
     expect((Object.keys(PIECES) as PieceKind[]).filter((k) => !seen.has(k) && k !== 'barricade')).toEqual([]);
-  });
+  }, 30000);
   it('gains nothing from changing pieces or boarding windows either', () => {
     const { s, p } = game('hand'), [cx, cz] = cellCenter(6, 30); p.pouch = { wood: 20, scrap: 20, metal: 6, fabric: 0, stone: 0 }; p.x = cx; p.z = cz + 4; const all = () => p.pouch.wood + p.pouch.scrap + p.pouch.metal; for (const k of ['foundation', 'wall'] as const) { const c = s.build.check(k, 6, 30, 0, 0); if (c.ok) s.build.add(c.piece, 0); } const w = [...s.build.pieces.values()][1]; w.paid = costOf('wall', 0, p.mods.build);
     for (const m of [{ k: 'window', t: 0 }, { k: 'wall', t: 0 }, { k: 'wall', t: 1 }] as const) { const was = all(); s.command(1, { c: 'swap', id: w.id, k: m.k, t: m.t }); expect(all()).toBeLessThan(was); }

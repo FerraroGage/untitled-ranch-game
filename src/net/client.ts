@@ -42,7 +42,7 @@ export class Client {
       case 'bag': this.bag = m.bag; if (this.fast) this.me = { ...this.fast.me, ...m.bag }; break;
       case 'slow': { if (m.rev < this.slowRev) break; const all = { ...this.slow, ...m } as Slow; this.slowRev = m.rev; if (all.doors && all.pieces && all.plots) this.applySlow(this.slow = all); break; }
       case 'fast': {
-        if (this.fast && m.n <= this.fast.n) return; const first = !this.me; this.fast = m; if (!this.bag) return; this.me = { ...m.me, ...this.bag }; this.world.gate(m.phase === 'day' && m.night > 1); const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
+        if (!this.bag || (this.fast && m.n <= this.fast.n)) return; const first = !this.me; this.fast = m; this.me = { ...m.me, ...this.bag }; this.world.gate(m.phase === 'day' && m.night > 1); const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
       }
     }
   }

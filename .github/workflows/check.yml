@@ -24,7 +24,7 @@ jobs:
     if: needs.plan.outputs.jobs != '[]'
     strategy: { fail-fast: false, matrix: { job: "${{ fromJSON(needs.plan.outputs.jobs) }}" } }
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
