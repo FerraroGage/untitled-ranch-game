@@ -1,4 +1,5 @@
 /** Every number worth tuning lives here. */
+import { hash } from '../core/rng';
 export const TIME = { day: 480, night: 270 };
 
 export const NIGHT_PAY = [100, 200, 350, 550, 800];
@@ -21,11 +22,11 @@ export const LOOT: Record<LootId, { name: string; slots: number; value: number; 
   // Worth money as they are. Mended at a workbench they beat anything you can put together yourself.
   oldpistol: { name: 'Broken pistol', slots: 2, value: 60, weight: 3, danger: 0.45 },
   oldshot: { name: 'Broken shotgun', slots: 4, value: 120, weight: 1.8, danger: 0.8 },
-  // Never lying in a drawer: one comes off a deer, the other out of the rock up on the mountains.
-  hide: { name: 'Deer hide', slots: 3, value: 35, weight: 0, danger: 0 },
+  // Never lying in a drawer: one comes off an animal, the other out of the rock up on the mountains.
+  hide: { name: 'Hide', slots: 3, value: 35, weight: 0, danger: 0 },
   silver: { name: 'Silver', slots: 2, value: 30, weight: 0, danger: 0 },
   // Only a proper knife takes these off in one piece.
-  finehide: { name: 'Clean deer hide', slots: 3, value: 55, weight: 0, danger: 0 },
+  finehide: { name: 'Clean hide', slots: 3, value: 55, weight: 0, danger: 0 },
   harepelt: { name: 'Hare pelt', slots: 1, value: 12, weight: 0, danger: 0 },
 };
 export const BACKPACK_SLOTS = 12;
@@ -198,11 +199,23 @@ export const SURVIVAL = {
   hunger: 1 / 1500, starve: 40, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
-/** Deer, then hares. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. */
+export type Kind = 0 | 1 | 2 | 3 | 4;
+/** Whether a deer or an elk carries antlers. Its number decides, so that everybody sees the same one. */
+export const antlered = (id: number) => hash(id, 'buck') % 3 === 0;
+/** Deer, hares, coyotes, elk, foxes. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. meat, hide: what a body gives. cry: what is heard when one is caught. feet: what running sounds like. */
 export const BEASTS = [
-  { day: 7, night: 3, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3, prey: true },
-  { day: 7, night: 3, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1, prey: true },
+  { day: 5, night: 2, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3, hide: true, prey: true, cry: 'deer_alarm', feet: 'deer_run' },
+  { day: 4, night: 2, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1, hide: false, prey: true, cry: 'hare_run', feet: 'hare_run' },
+  { day: 0, night: 3, walk: 1.2, run: 9.4, size: 0.2, tall: 0.75, hp: 2, aim: 0.44, wide: 0.36, high: 0.34, ears: 0.9, rake: 55, meat: 0, hide: true, prey: true, cry: 'paws', feet: 'paws' },
+  { day: 3, night: 3, walk: 1.2, run: 9, size: 0.5, tall: 1.9, hp: 3, aim: 1.15, wide: 0.75, high: 0.65, ears: 0.9, rake: 54, meat: 5, hide: true, prey: true, cry: 'elk_alarm', feet: 'elk_run' },
+  { day: 1, night: 1, walk: 1, run: 9.8, size: 0.16, tall: 0.5, hp: 1, aim: 0.28, wide: 0.28, high: 0.26, ears: 0.95, rake: 46, meat: 0, hide: true, prey: true, cry: 'paws', feet: 'paws' },
 ] as const;
+/** Everything alive at once, at most: each guest is sent where they are many times a second. near: nothing appears closer to a player than this. */
+export const HERDS = { most: 16, near: 60 };
+/** A bull elk. warn: how near makes it stand its ground. charge: how near is too near. hit: the share of a health bar it takes, but never the last of it. push: meters. */
+export const BULL = { warn: 13, charge: 5.5, windup: 0.9, run: 8.6, hit: HALF_BAR, push: 2.4 };
+/** Coyotes. edge: seconds before dusk they come and after dawn they go. ring: how far off they circle. fire: how far they keep from one. weak: the health below which they dare to bite. */
+export const PACK = { edge: 75, ring: 21, fire: 14, light: 24, shy: 5.5, weak: 34, bite: 6, body: 75 };
 /** What a hit does. A deer takes two. The shotgun only counts as two up close. */
 export const HURTS: Record<GunId, number> = { 1: 1, 2: 2, 3: 2, 4: 2, 5: 2, 6: 1, 7: 2, 8: 2 }, SHOT_CLOSE = 14;
 /** Seconds of holding, and how far blood is smelled at night. */

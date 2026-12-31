@@ -49,7 +49,11 @@ Choices made while building, so they can be changed later.
 - **No path is the path.** Trails bend, fork and meet again, so there is always another way round. The fence is down in six places.
 - **Every morning three things are going on somewhere**, each in a different direction: crows over something dead, smoke from a camp someone just left, a red cloth tied to a post. Each has loot around it. They come from the run's seed, so everyone in a game sees the same ones and no two runs go the same way. What nobody took is gone the next morning.
 - **There are two ways out.** The gate is close. The old logging road in the north is far, but the buyer there pays 15% more.
-- **Food can be hunted and grown.** Deer and hares feed in the clearings and run from noise, light and the Rake. Potatoes take most of a day. Cooking needs a fire, and a fire can be seen.
+- **Food can be hunted and grown.** Deer, hares and elk feed in the open and run from noise, light and the Rake. Potatoes take most of a day. Cooking needs a fire, and a fire can be seen.
+- **Animals are never the real danger.** A bull elk warns before it charges and one knock never kills. Coyotes only bite somebody badly hurt, and never take the last of their health. What they do is raise the price of a mistake.
+- **Coyotes are kept off by the same things the Rake notices.** Light, noise and fire drive them away. A body left lying at night is gone in the morning.
+- **Pelts are sold as hides.** Coyotes and foxes give no meat. Their pelt is the same item as a deer hide, so there is one thing to learn and one price.
+- **At most 16 animals are alive at once.** Every guest is sent where they are 15 times a second. Animals nobody is near are moved closer to people, always out of sight and 60 meters off.
 - **Light has weight.** On every level but Lowest, mist is worked out along each line of sight, so sun, moon, lamps and flashlights cut real beams through it and trees throw shadows in it.
 - **The camera is a head.** It leans, breathes, lands and flinches. Heavy steps, falling trees, thunder and gunshots shake it. Camera movement in Settings turns that down or off.
 - **The sun moves and breaks through.** It rises in the east and sets in the west. Clouds open and close at the same times for everyone in a game, so some mornings are bright and some hours turn gray. Bright light with real shadows makes the gray and the night feel worse, which is the point.

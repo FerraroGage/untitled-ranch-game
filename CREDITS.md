@@ -1,6 +1,6 @@
 # Credits
 
-The creature, the coats, the glove leather and stitching, and the deer were made for this game with the scripts in `tools`. Everything else is listed here with its author, license and link. Sounds were cut and levelled, never synthesized. The music was written for this game and is played with recorded notes from real instruments.
+The creature, the coats, the glove leather and stitching, and the animals were made for this game with the scripts in `tools`. Everything else is listed here with its author, license and link. Sounds were cut and levelled, never synthesized. The music was written for this game and is played with recorded notes from real instruments.
 
 ## Scanned models
 

@@ -1,5 +1,5 @@
 /** Messages between devices. Everything that arrives is checked here before the game sees it. */
-import { BOOSTS, GEAR, JUNK, LOOT, MATS, PIECES, RECIPES, UPGRADES, WORK, type BoostId, type GunId, type JunkId, type LootId, type MatId, type Mats, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
+import { BOOSTS, type Kind, GEAR, JUNK, LOOT, MATS, PIECES, RECIPES, UPGRADES, WORK, type BoostId, type GunId, type JunkId, type LootId, type MatId, type Mats, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
 import { CLASS_IDS, PARTS, WEAR, cleanClass, cleanLook, type ClassId, type Look } from '../data/looks';
 import type { Cmd, SimEvent, Joiner, Fire, DoorState, Felled } from '../sim/run';
 import { HALF, boulders, bushes, digs, plots, trees } from '../sim/layout';
@@ -23,8 +23,8 @@ export interface Bag { items: string[]; pouch: Mats; gear: Gear; fuel: Num; /** 
 export type Self = Me & Bag;
 export interface Me { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; held: 0 | GunId; mag: Num; /** Whole seconds left of everything that is working. */ boost: Partial<Record<BoostId, Num>>; carry: JunkId | ''; make: { k: RecipeId; t: Num } | null; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num; /** My part of the pot, and what walking out right now would pay with what I carry. */ share: Num; take: Num; /** Seconds until I get up by myself, or 0. */ rise: Num; /** Where the creature is, for a hunter keeping still. */ sense: Num | null }
 export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num; speed: Num; crouch: boolean; claw: boolean }
-/** kind: 0 deer, 1 hare. s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away. */
-export interface BeastView { id: Num; kind: 0 | 1; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 }
+/** kind: 0 deer, 1 hare, 2 coyote, 3 elk, 4 fox. s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away, 4 head low (only those that charge or eat bodies). */
+export interface BeastView { id: Num; kind: Kind; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 | 4 }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; /** Animals near this player. */ beasts: BeastView[]; me: Me; over: boolean }
 export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: Drop[]; junk: Junk[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; /** Containers somebody has looked into, and how many things are still in there. */ searched: [Num, Num][]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[]; /** Generators somebody found to be seized. */ seized: Num[]; /** The bunker: whether the slit is open, and what is left at what price. */ shop: { open: boolean; list: [GearId, Num, Num][] }; /** Places somebody has been to, by number. */ seen: Num[]; /** Marks put down for each other. */ marks: Omit<Mark, 'until'>[] }
 export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cls: ClassId; score: Num; phone: boolean; ready: boolean; /** Reached through a relay, not directly. */ relay: boolean }
@@ -80,7 +80,7 @@ const mats = (v: unknown) => obj(v) && Object.keys(MATS).every((k) => n(v[k], 0,
 const opened = (v: unknown) => v === null || (obj(v) && (v.k === 'box' || v.k === 'chest') && int(v.id) && names(v.items, 200) && (v.mats === undefined || mats(v.mats)) && (v.gear === undefined || (obj(v.gear) && Object.entries(v.gear).every(([k, q]) => has(GEAR, k) && int(q, 0, 999)))));
 const bag = (v: unknown) => obj(v) && n(v.fuel) && names(v.items, 64) && mats(v.pouch) && list(v.life, 12, (q) => n(q, 0, 999)) && (v.near === null || (obj(v.near) && mats(v.near.mats) && names(v.near.items, 400))) && opened(v.open) && obj(v.gear) && Object.keys(GEAR).every((k) => int(v.gear[k], 0, 999));
 const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload, v.share, v.take, v.rise].every((q) => n(q, -1e6, 1e9)) && (v.sense === null || n(v.sense, -4, 4)) && int(v.held, 0, 8) && obj(v.boost) && Object.entries(v.boost).every(([k, q]) => has(BOOSTS, k) && int(q, 0, 999)) && (v.carry === '' || has(JUNK, v.carry)) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
-const animal = (v: unknown) => obj(v) && int(v.id) && int(v.kind, 0, 1) && n(v.x, -500, 500) && n(v.z, -500, 500) && n(v.yaw, -10, 10);
+const animal = (v: unknown) => obj(v) && int(v.id) && int(v.kind, 0, 4) && n(v.x, -500, 500) && n(v.z, -500, 500) && n(v.yaw, -10, 10);
 const list = (v: unknown, max: number, f: (q: any) => boolean) => Array.isArray(v) && v.length <= max && v.every(f);
 /** Every part of the slow state, and what a good one looks like. */
 const PARTS_OF: Record<string, (q: unknown) => boolean> = {
@@ -110,7 +110,7 @@ const PARTS_OF: Record<string, (q: unknown) => boolean> = {
 export function fromHost(v: unknown): ToClient | null {
   if (!obj(v)) return null; let ok = false;
   switch (v.t) {
-    case 'fast': ok = int(v.n) && int(v.seed, 0, 2 ** 32) && int(v.night, 1, 9999) && (v.phase === 'day' || v.phase === 'night') && n(v.pt, 0, 1e5) && n(v.pot, 0, 1e9) && n(v.sun, 0, 1e9) && n(v.quiet, 0, 1e5) && int(v.rev) && list(v.players, 4, pv) && pos(v.rake) && int(v.rake.s, 0, 20) && n(v.rake.yaw, -1e5, 1e5) && list(v.beasts, 40, (q) => animal(q) && int(q.s, 0, 3)) && self(v.me) && b(v.over); break;
+    case 'fast': ok = int(v.n) && int(v.seed, 0, 2 ** 32) && int(v.night, 1, 9999) && (v.phase === 'day' || v.phase === 'night') && n(v.pt, 0, 1e5) && n(v.pot, 0, 1e9) && n(v.sun, 0, 1e9) && n(v.quiet, 0, 1e5) && int(v.rev) && list(v.players, 4, pv) && pos(v.rake) && int(v.rake.s, 0, 20) && n(v.rake.yaw, -1e5, 1e5) && list(v.beasts, 40, (q) => animal(q) && int(q.s, 0, q.kind > 1 ? 4 : 3)) && self(v.me) && b(v.over); break;
     case 'bag': ok = bag(v.bag); break;
     case 'slow': ok = int(v.rev) && Object.keys(v).every((k) => k === 't' || k === 'rev' || Object.hasOwn(PARTS_OF, k) && PARTS_OF[k](v[k])); break;
     case 'ev': ok = list(v.list, 400, (e) => obj(e) && str(e.e, 24) && (e.d === undefined || str(e.d, 900) || n(e.d, -1e9, 1e9)) && [e.x, e.y, e.z, e.v, e.l, e.p, e.to].every((q) => q === undefined || n(q, -1e9, 1e9))); break;
