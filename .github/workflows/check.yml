@@ -1,0 +1,50 @@
+# Runs the browser checks named in tools/ci.json on every push to a work branch. It publishes nothing.
+name: Checks
+on:
+  push: { branches: [v190] }
+permissions: { contents: read }
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs: { jobs: "${{ steps.j.outputs.jobs }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - run: npx tsc --noEmit && npx vitest run && npm run build && du -sm dist
+      - id: j
+        run: echo "jobs=$(jq -c . tools/ci.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, include-hidden-files: true, retention-days: 3 }
+  look:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy: { fail-fast: false, matrix: { job: "${{ fromJSON(needs.plan.outputs.jobs) }}" } }
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - env: { JOB: "${{ matrix.job }}", URL: 'http://localhost:5188/untitled-ranch-game/' }
+        run: |
+          mkdir -p shots/m
+          node tools/serve.mjs > serve.log 2>&1 &
+          npx vite > vite.log 2>&1 &
+          sleep 6; set -- $JOB; node "tools/$1.mjs" "${@:2}" 2>&1 | tee shots/log.txt; exit "${PIPESTATUS[0]}"
+      - if: always()
+        run: echo "name=$(echo "$JOB" | tr -c 'a-zA-Z0-9\n' '_')" >> "$GITHUB_OUTPUT"
+        id: n
+        env: { JOB: "${{ matrix.job }}" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ steps.n.outputs.name }}", path: shots, retention-days: 5 }
