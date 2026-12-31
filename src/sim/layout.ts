@@ -386,3 +386,41 @@ export const sites: { x: number; z: number; y: number }[] = [];
     sites.push({ x, z, y: groundY(x, z) });
   }
 }
+
+/** Things to find your way by. A post with a painted board stands where trails meet, and its arrow points to the trail that goes home. Where a trail crosses into another part of the valley something tall or white stands beside it. No words on any of them. */
+export type WaymarkKind = 'post' | 'arch' | 'cairn' | 'snag';
+/** ry: for a post, the way home. For the rest, the way the trail runs. */
+export interface Waymark { k: WaymarkKind; x: number; z: number; ry: number; /** The part of the valley it is seen from. */ reg: number }
+export const waymarks: Waymark[] = [];
+/** Old things in the emptiest stretches: heaps of rock, trunks that came down long ago, bones, and what is left of an older fence. */
+export type RelicKind = 'rocks' | 'trunk' | 'bones' | 'posts';
+export const relics: { k: RelicKind; x: number; z: number; y: number; ry: number; s: number }[] = [];
+{
+  const lines = [ROAD, ...TRACKS], HOME: [number, number] = [-6, 52], pts: { x: number; z: number; l: number; to: number; next: [number, number][] }[] = [], first: number[] = [];
+  lines.forEach((l, i) => { first.push(pts.length); l.forEach(([x, z], k) => { const n = pts.length; pts.push({ x, z, l: i, to: 1e9, next: [] }); if (k) { const d = Math.hypot(x - pts[n - 1].x, z - pts[n - 1].z); pts[n].next.push([n - 1, d]); pts[n - 1].next.push([n, d]); } }); });
+  // Trails join where one of them ends on another.
+  lines.forEach((l, i) => { for (const e of [first[i], first[i] + l.length - 1]) pts.forEach((q, j) => { if (q.l === i) return; const d = Math.hypot(q.x - pts[e].x, q.z - pts[e].z); if (d < 6) { pts[e].next.push([j, d]); q.next.push([e, d]); } }); });
+  const start = pts.reduce((a, q, i) => Math.hypot(q.x - HOME[0], q.z - HOME[1]) < Math.hypot(pts[a].x - HOME[0], pts[a].z - HOME[1]) ? i : a, 0); pts[start].to = 0; for (let todo = [start]; todo.length;) { const more: number[] = []; for (const i of todo) for (const [j, d] of pts[i].next) if (pts[i].to + d < pts[j].to) { pts[j].to = pts[i].to + d; more.push(j); } todo = more; }
+  // Everything solid, by squares of 8 m, so a spot is only held against what is near it.
+  const G = 8, grid = new Map<number, Box[]>(), sq = (x: number, z: number) => Math.floor(x / G) * 1000 + Math.floor(z / G); for (const b of boxes) if (!b.lvl && b.x1 - b.x0 < 60) for (let x = Math.floor((b.x0 - 3) / G); x <= Math.floor((b.x1 + 3) / G); x++) for (let z = Math.floor((b.z0 - 3) / G); z <= Math.floor((b.z1 + 3) / G); z++) { const k = x * 1000 + z, l = grid.get(k); if (l) l.push(b); else grid.set(k, [b]); }
+  const clear = (x: number, z: number, m: number) => { if (reach(x, z) > EDGE - 3 || Math.abs(reach(x, z) - FENCE) < 3 || grid.get(sq(x, z))?.some((b) => { const w = m + (b.mat === 'fence' ? 1 : 0.5); return x > b.x0 - w && x < b.x1 + w && z > b.z0 - w && z < b.z1 + w; })) return false; if (taken(x, z, m) || inBed(x, z, 1 + m) || pondEdge(x, z) < 1 + m || digs.some((d) => Math.hypot(d.x - x, d.z - z) < 1.6 + m) || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 1.4 + m) || piles.some((p) => !p.lvl && Math.hypot(p.x - x, p.z - z) < 2.2 + m) || sites.some((q) => Math.hypot(q.x - x, q.z - z) < 3.5 + m) || EXITS.some((e) => Math.hypot(e.x - x, e.z - z) < 7) || waymarks.some((w) => Math.hypot(w.x - x, w.z - z) < 2.5 + m)) return false; const g = slope(x, z); return Math.hypot(g[0], g[1]) < 0.55; };
+  const post = (x: number, z: number, r: number, h: number) => { const y = groundY(x, z); boxes.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, y0: y - 1, y1: y + h, lvl: 0, mat: 'mark', see: true }); };
+  // Where three ways or more meet, away from the houses, where nobody needs telling.
+  const forks: { x: number; z: number }[] = []; pts.forEach((p, i) => { const l = lines[p.l], end = i === first[p.l] || i === first[p.l] + l.length - 1; if (!end || Math.hypot(p.x - HOME[0], p.z - HOME[1]) < 40 || reach(p.x, p.z) > EDGE - 6 || !p.next.some(([j]) => pts[j].l !== p.l) || forks.some((f) => Math.hypot(f.x - p.x, f.z - p.z) < 16)) return; forks.push(p); });
+  for (const f of forks) {
+    const ways = pts.filter((q) => { const d = Math.hypot(q.x - f.x, q.z - f.z); return d > 5 && d < 11; }); if (!ways.length) continue; const home = ways.reduce((a, q) => q.to < a.to ? q : a), ry = Math.atan2(-(home.x - f.x), -(home.z - f.z)); let best: [number, number] | null = null, q = 1e9;
+    for (let i = 0; i < 16; i++) for (const d of [2.6, 3.3, 4.2]) { const a = i / 16 * Math.PI * 2, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d, r = roadDist(x, z); if (r < 1.7 || !clear(x, z, 0.3)) continue; const s = d + Math.abs(r - 2) * 0.5; if (s < q) { q = s; best = [x, z]; } } if (best) { waymarks.push({ k: 'post', x: best[0], z: best[1], ry, reg: regionAt(f.x, f.z) }); post(best[0], best[1], 0.11, 2.1); }
+  }
+  // Borders. The kinds take turns, so two that are near each other never look the same.
+  const KIND: WaymarkKind[] = ['arch', 'snag', 'cairn']; let turn = 0;
+  TRACKS.forEach((l, n) => { if (n < 3) return; for (let i = 2; i + 2 < l.length; i++) {
+    const [x, z] = l[i], a = regionAt(...l[i - 1]), b = regionAt(x, z); if (a === b || reach(x, z) < FENCE + 8 || waymarks.some((w) => Math.hypot(w.x - x, w.z - z) < 17)) continue; const dx = l[i + 1][0] - l[i - 1][0], dz = l[i + 1][1] - l[i - 1][1], L = Math.hypot(dx, dz), px = -dz / L, pz = dx / L, ry = Math.atan2(dx, dz), k = KIND[turn % 3];
+    if (k === 'arch' && [-1, 1].every((s) => clear(x + px * s * 1.9, z + pz * s * 1.9, 0.1))) { waymarks.push({ k, x, z, ry, reg: b }); for (const s of [-1, 1]) post(x + px * s * 1.9, z + pz * s * 1.9, 0.12, 2.8); turn++; continue; }
+    const at = [2.6, -2.6, 3.4, -3.4, 4.4, -4.4].map((d): [number, number] => [x + px * d, z + pz * d]).find(([u, v]) => roadDist(u, v) > 1.9 && clear(u, v, 0.45)); if (!at) continue; const q = k === 'arch' ? 'snag' : k; turn++; waymarks.push({ k: q, x: at[0], z: at[1], ry, reg: b }); post(at[0], at[1], q === 'cairn' ? 0.5 : 0.24, q === 'cairn' ? 1.1 : 6);
+  } });
+  // The barest ground, furthest from anything at all, a piece at a time.
+  const r = new Rng(60611), spots: { x: number; z: number; d: number }[] = [], near = new Map<number, { x: number; z: number }[]>(); for (const q of [...trees, ...boulders, ...bushes, ...digs, ...CAMPS, ...waymarks, ...props.filter((p) => !p.lvl), ...sites, ...piles.filter((p) => !p.lvl)]) { const k = sq(q.x, q.z), l = near.get(k); if (l) l.push(q); else near.set(k, [q]); }
+  for (let i = 0; i < 2600; i++) { const x = r.range(-EDGE + 8, EDGE - 8), z = r.range(-EDGE + 8, EDGE - 8); const out = reach(x, z); if (out > EDGE - 6 || roadDist(x, z) < 4.5 || (Math.abs(x) < 12 && z > 118)) continue; let d = 16; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of near.get(sq(x, z) + a * 1000 + b) ?? []) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); if (d > (out < FENCE ? 6 : 4) && clear(x, z, 1.7)) spots.push({ x, z, d }); }
+  spots.sort((a, b) => b.d - a.d); const many = REGIONS.map(() => 0); for (const q of spots) { if (relics.length >= 28) break; const g = regionAt(q.x, q.z); if (many[g] >= (g ? 3 : 9) || Math.hypot(q.x - HOME[0], q.z - HOME[1]) < 46 || relics.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 24)) continue; many[g]++; const k = r.pick<RelicKind>(g === 0 ? ['posts', 'bones', 'rocks', 'trunk'] : g === 3 ? ['bones', 'posts', 'rocks'] : g === 7 || g === 6 ? ['rocks', 'rocks', 'bones'] : ['trunk', 'rocks', 'trunk']), s = r.range(0.85, 1.2), ry = r.range(0, Math.PI); relics.push({ k, x: q.x, z: q.z, y: groundY(q.x, q.z), ry, s }); }
+  for (const o of relics) { const y = o.y, c = Math.cos(o.ry), n = Math.sin(o.ry), add = (u: number, v: number, w: number, h: number) => { const x = o.x + c * u + n * v, z = o.z - n * u + c * v; boxes.push({ x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: groundY(x, z) + h, lvl: 0, mat: 'prop', see: true }); }; if (o.k === 'rocks') { add(0, 0, 0.75 * o.s, 1 * o.s); add(1.15 * o.s, 0.35, 0.5 * o.s, 0.6 * o.s); } else if (o.k === 'trunk') for (let u = -2.2; u <= 2.3; u += 0.75) add(u * o.s, 0, 0.3, 0.55); else if (o.k === 'posts') for (const u of [-2.6, 0, 2.6]) add(u, 0, 0.09, 1.1); }
+}

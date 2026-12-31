@@ -1,5 +1,5 @@
 /** The map on paper. One drawing serves the big sheet and the small round map, so they always agree. Nothing here knows about the page around it. */
-import { BUILDINGS, EDGE_LINE, FENCES, GAPS, GARDEN, FIELD, GRAVES, HALF, POND, RAILS, REGIONS, ROAD, TRACKS } from '../sim/layout';
+import { BUILDINGS, EDGE_LINE, FENCES, GAPS, GARDEN, FIELD, GRAVES, HALF, POND, RAILS, REGIONS, ROAD, TRACKS, waymarks } from '../sim/layout';
 import { SPOTS, regionSpot, type Spot, type SpotKind } from '../sim/spots';
 import { clamp } from '../core/rng';
 import { survey, type P2 } from './survey';
@@ -66,6 +66,8 @@ export function drawLand(c: C, V: View, o: Look) {
   for (const g of GAPS) { const x = X(g.x), y = Y(g.z), q = Math.max(5, g.w * s * 0.75); c.beginPath(); c.arc(x, y, q, 0, 7); c.globalAlpha = 1; stroke(mini ? 1.6 : 1.8, RED, 0.9); }
   // Buildings where they really stand, as big as they really are.
   for (const b of BUILDINGS) { const known = o.seen.has(spotOf(b.i).id), w = Math.max(b.w * s, mini ? 9 : 5), h = Math.max(b.d * s, mini ? 7 : 4), x = X(b.x) - w / 2, y = Y(b.z) - h / 2; c.beginPath(); c.rect(x, y, w, h); if (known) { c.fillStyle = '#4b3a2a'; c.fill(); stroke(1.2, INK); if (s > 1.5 || mini) { c.beginPath(); if (b.w >= b.d) { c.moveTo(x + 1, y + h / 2); c.lineTo(x + w - 1, y + h / 2); } else { c.moveTo(x + w / 2, y + 1); c.lineTo(x + w / 2, y + h - 1); } stroke(0.9, '#cdbb92', 0.8); } } else { c.fillStyle = PAPER; c.globalAlpha = 0.5; c.fill(); stroke(1, INK, 0.45); } }
+  // The posts, poles, heaps of stone and dead trees that stand beside the trails.
+  for (const ink of [true, false]) { c.beginPath(); for (const w of waymarks) { if (inked[w.reg] !== ink || !on(w.x, w.z)) continue; const x = X(w.x), y = Y(w.z), q = clamp(1.7 + s * 0.75, 2.3, 5); if (w.k === 'post') { const a = -Math.sin(w.ry), b = -Math.cos(w.ry), l = q * 2.3; c.moveTo(x, y); c.lineTo(x + a * l, y + b * l); c.moveTo(x + a * l - (a + b * 0.75) * q * 0.85, y + b * l - (b - a * 0.75) * q * 0.85); c.lineTo(x + a * l, y + b * l); c.lineTo(x + a * l - (a - b * 0.75) * q * 0.85, y + b * l - (b + a * 0.75) * q * 0.85); } else if (w.k === 'arch') { c.moveTo(x - q, y + q); c.lineTo(x - q, y - q); c.moveTo(x + q, y + q); c.lineTo(x + q, y - q); c.moveTo(x - q * 1.5, y - q); c.lineTo(x + q * 1.5, y - q); } else if (w.k === 'cairn') { c.moveTo(x - q * 1.1, y + q * 0.8); c.lineTo(x, y - q); c.lineTo(x + q * 1.1, y + q * 0.8); c.closePath(); c.moveTo(x - q * 0.55, y - q * 0.1); c.lineTo(x + q * 0.55, y - q * 0.1); } else { c.moveTo(x, y + q); c.lineTo(x, y - q * 1.4); c.moveTo(x, y); c.lineTo(x - q * 0.9, y - q * 0.9); c.moveTo(x, y - q * 0.5); c.lineTo(x + q * 0.8, y - q * 1.3); } } stroke(3.4, PAPER, ink ? 0.7 : 0.35); stroke(1.5, INK, ink ? 1 : 0.45); }
   if (!mini) folds(c, V); c.restore();
 }
 /** As many of the real trees as there is room to draw. Dead ones are bare sticks, young ones are small. */

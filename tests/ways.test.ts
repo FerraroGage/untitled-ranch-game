@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, MINE, EXITS, GATE, START, TRACKS, groundY, reach, roadDist, sites, slope } from '../src/sim/layout';
+import { BUILDINGS, MINE, EXITS, GATE, START, TRACKS, groundY, reach, regionAt, relics, roadDist, sites, slope, waymarks } from '../src/sim/layout';
 import { World } from '../src/sim/world';
 import { placesOn, rumor } from '../src/sim/finds';
 import { Sim } from '../src/sim/run';
@@ -29,4 +29,10 @@ describe('leaving', () => {
   it('works at the gate', () => { const p = out(GATE.x, GATE.z); expect(p.state).toBe('left'); expect(p.payout).toBe(1000); });
   it('works on the old road, for more', () => { const p = out(EXITS[1].x, EXITS[1].z); expect(p.state).toBe('left'); expect(p.payout).toBe(1150); });
   it('works nowhere else', () => { expect(out(0, 60).state).toBe('alive'); });
+});
+describe('things to find your way by', () => {
+  it('puts a post where trails meet, and its arrow on a trail', () => { const posts = waymarks.filter((q) => q.k === 'post'); expect(posts.length).toBeGreaterThan(15); for (const q of posts) { const x = q.x - Math.sin(q.ry) * 7.5, z = q.z - Math.cos(q.ry) * 7.5; expect(roadDist(q.x, q.z)).toBeGreaterThan(1.6); expect(roadDist(x, z), `post at ${q.x | 0},${q.z | 0}`).toBeLessThan(5); } });
+  it('marks the borders in more than one way', () => expect(new Set(waymarks.map((q) => q.k)).size).toBe(4));
+  it('never stands anything in a trail, a building or each other', () => { for (const q of [...relics, ...waymarks.filter((w) => w.k !== 'arch')]) { expect(roadDist(q.x, q.z)).toBeGreaterThan(1.6); expect(BUILDINGS.some((b) => Math.abs(b.x - q.x) < b.w / 2 + 0.6 && Math.abs(b.z - q.z) < b.d / 2 + 0.6)).toBe(false); } for (const q of waymarks.filter((w) => w.k === 'arch')) expect(way(q.x, q.z)).not.toBeNull(); });
+  it('fills the bare ground in several parts of the valley', () => { expect(relics.length).toBeGreaterThan(18); expect(new Set(relics.map((q) => regionAt(q.x, q.z))).size).toBeGreaterThan(5); });
 });
