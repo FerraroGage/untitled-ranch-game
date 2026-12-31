@@ -58,3 +58,4 @@ Choices made while building, so they can be changed later.
 - **Getting the graphics chip ready is cheap.** While loading, one frame holds everything in the valley, but each thing draws a single triangle. Drawing all of it at once made weak devices stall or give up.
 - **Light bounces.** On High, each surface picks up some color from lit things around it on the screen, and everywhere daylight comes back up off the ground and in through windows. Real ray tracing is not possible in a browser.
 - **Frame rate is the player's choice.** A limit works everywhere. VSync can only be turned off in the Windows app, and takes effect the next time it opens, because it must be chosen before the window exists.
+- **Two dead starts mean Lowest.** A player cannot change the picture quality in a game that closes while loading, so after two in a row the game does it.
