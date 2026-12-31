@@ -90,7 +90,16 @@ public class MainActivity extends Activity {
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl("https://" + HOST + "/index.html");
         hideBars();
+        if (Build.VERSION.SDK_INT >= 29) {
+            warmth = n -> { heat = n; tellHeat(); };
+            ((android.os.PowerManager) getSystemService(POWER_SERVICE)).addThermalStatusListener(getMainExecutor(), warmth);
+        }
     }
+
+    /** Android says how hot the phone is, from 0 to 6. The game draws less when it climbs. */
+    private android.os.PowerManager.OnThermalStatusChangedListener warmth;
+    private int heat;
+    private void tellHeat() { if (web != null) web.evaluateJavascript("window.ranchHeat&&ranchHeat(" + heat + ")", null); }
 
     private WebResourceResponse asset(String path) {
         String p = path == null || path.equals("/") ? "index.html" : path.substring(1), end = p.substring(p.lastIndexOf('.') + 1);
@@ -236,8 +245,8 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { unregisterReceiver(installed); web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); tellHeat(); }
+    @Override protected void onDestroy() { if (warmth != null) ((android.os.PowerManager) getSystemService(POWER_SERVICE)).removeThermalStatusListener(warmth); unregisterReceiver(installed); web.destroy(); super.onDestroy(); }
 
     /** Back acts like Escape, so it opens the pause note instead of dropping the player out of a night. */
     @SuppressWarnings("deprecation")

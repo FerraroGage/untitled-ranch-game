@@ -151,3 +151,5 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 .enter{display:flex;gap:8px}.enter .code{flex:1;min-width:0;width:auto;margin:0;height:52px;font:600 26px Con;letter-spacing:.3em;text-align:center;border-radius:6px;padding:0 12px}.enter .code::placeholder{letter-spacing:0;font:400 17px Bar}.enter .stamp{min-width:110px;min-height:52px}
 .panel input[type=text]{border-radius:6px}.nav{border-radius:6px}
 .enter .code{max-width:none}
+/* Blurring the whole picture behind a page is heavy work on a phone */
+.touch .over.dim{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,8,10,.86)}
