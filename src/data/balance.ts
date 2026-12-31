@@ -109,11 +109,15 @@ export const PLAYER = {
   radius: 0.3, height: 1.78, eye: 1.66, crouchEye: 1.0, crouchHeight: 1.15,
   walk: 2.5, sprint: 4.7, crouch: 1.25, step: 0.42, reach: 2.6,
   staminaDrain: 1 / 9, staminaRegen: 1 / 13,
-  health: 100, medkit: 60, bandage: 25, reviveWindow: 45, reviveTime: 4, reviveHealth: 35,
+  health: 100, medkit: 100, bandage: 33.34, reviveWindow: 45, reviveTime: 4, reviveHealth: 33.34,
 };
+/** Health is three bandages. The creature takes a whole one, a long fall, hunger or cold take half. */
+export const HALF_BAR = 16.67;
+/** Half bandages left, 0 to 6. */
+export const halves = (hp: number) => hp <= 0 ? 0 : Math.max(1, Math.min(6, Math.ceil((hp - 0.6) / (100 / 6))));
 export const SURVIVAL = {
   coldNight: 1 / 340, coldRain: 1 / 480, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
-  hunger: 1 / 1500, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
+  hunger: 1 / 1500, starve: 40, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
 /** Deer, then hares. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. */
@@ -142,7 +146,7 @@ export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'w
 /** The three pages of the building list. */
 export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs'] }, { name: 'Defense', list: ['barricade', 'spikes', 'cans', 'beartrap'] }, { name: 'Light', list: ['campfire', 'lantern', 'floodlight'] }];
 export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number; time: number; trap?: boolean }> = {
-  foundation: { name: 'Foundation', cost: 4, hp: 1.6, time: 1.1 },
+  foundation: { name: 'Floor', cost: 4, hp: 1.6, time: 1.1 },
   wall: { name: 'Wall', cost: 4, hp: 1, time: 1.0 },
   half: { name: 'Half wall', cost: 2, hp: 0.6, time: 0.6 },
   doorway: { name: 'Doorway', cost: 3, hp: 1, time: 0.9 },
@@ -150,7 +154,7 @@ export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number;
   window: { name: 'Window', cost: 3, hp: 0.75, time: 0.9 },
   roof: { name: 'Roof', cost: 4, hp: 0.9, time: 1.1 },
   stairs: { name: 'Stairs', cost: 5, hp: 0.9, time: 1.3 },
-  barricade: { name: 'Barricade', cost: 2, hp: 0.6, time: 0.8 },
+  barricade: { name: 'Boards', cost: 2, hp: 0.6, time: 0.8 },
   spikes: { name: 'Stakes', cost: 4, hp: 0.8, time: 1.1, trap: true },
   cans: { name: 'Noise cans', cost: 2, hp: 0.1, time: 0.6, trap: true },
   beartrap: { name: 'Bear trap', cost: 5, hp: 0.6, time: 0.9, trap: true },
@@ -166,7 +170,7 @@ export const GRID = 2, WALL_H = 2.5;
 export const RAKE = {
   stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, flee: 6.4,
   sight: 21, lightBonus: 1.8, crouchSight: 0.55, darkStill: 0.75,
-  damage: 34, damageN1: 24, windup: 0.75, reach: 1.9, cooldown: 1.7,
+  damage: 33.34, windup: 0.75, reach: 1.9, cooldown: 1.7,
   breakDps: 26, breakPerNight: 5, trapHold: 9,
   minSpawn: 55,
 };

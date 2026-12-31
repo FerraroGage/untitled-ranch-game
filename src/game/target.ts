@@ -4,6 +4,7 @@ import { stoves, type Cmd } from '../sim/run';
 import { DRESS, FOOD, GEAR, PIECES, PLAYER, TIERS, WORK, type WorkId, TRAP_MAT, UPGRADES, WALL_H, type PieceKind, type Tier } from '../data/balance';
 import { LOOT, type LootId } from '../data/balance';
 import { canon, cellCenter, swaps, isEdge, isTrap, maxHp, type Piece } from '../sim/building';
+import type { Self } from '../net/protocol';
 import type { Client } from '../net/client';
 import { NOTES } from '../sim/story';
 export interface Target { key: string; text: string; hold: number; cmd: Cmd; x: number; y: number; z: number; tap?: Cmd; kind: string }
@@ -56,6 +57,25 @@ export function findGhost(c: Client, yaw: number, pitch: number, k: PieceKind, t
     if (!isTrap(k)) { const [gx, gz, r] = isEdge(k) ? canon(p.gx, p.gz, p.r) : [p.gx, p.gz, p.r], q = c.build.at(k, gx, gz, p.gy, r); if (q && swaps(q.k, k) && (q.k !== k || q.t < tier)) { const no = c.build.swap(q.id, k, tier); if (no && q.k !== k) continue; const why = no || poor; return { ok: !why, why, piece: { ...q, k, t: tier, ok: !why }, cmd: why ? null : { c: 'swap', id: q.id, k, t: tier }, note: q.k === k ? `Make it ${TIERS[tier].name.toLowerCase()}` : `Change it to a ${PIECES[k].name.toLowerCase()}` }; } }
     const ck = c.build.check(k, p.gx, p.gz, p.gy, p.r); if (ck.ok) return { ok: !poor, why: poor, piece: { ...ck.piece, t: tier, ok: !poor }, cmd: { c: 'build', k, t: tier, gx: ck.piece.gx, gz: ck.piece.gz, gy: ck.piece.gy, r: ck.piece.r } }; if (!first) { const [cx, cz] = cellCenter(p.gx, p.gz); first = { ok: false, why: ck.why, piece: { k, gx: p.gx, gz: p.gz, gy: p.gy, r: p.r, y: c.build.at('foundation', p.gx, p.gz, 0)?.y ?? groundY(cx, cz) + 0.12, t: tier, ok: false }, cmd: null }; } }
   return first;
+}
+/** What is up and what is missing in the shelter nearby. */
+export interface Plan { floor: number; walls: number; edges: number; door: boolean; roof: number; now: 'floor' | 'walls' | 'door' | 'roof' | 'done' | 'board' }
+/** The strongest material there is enough of, leaving metal for last. */
+export const bestTier = (me: Self, cost: number): Tier => { for (const t of [1, 0, 2] as Tier[]) if (me.pouch[TIERS[t].mat] >= cost) return t; return me.pouch.wood >= me.pouch.scrap ? 1 : 0; };
+/** Easy building. Picks the next useful piece from what stands here and where you look: down for floor, ahead for walls, up for a roof, and boards for any window or door of a house. */
+export function findNext(c: Client, yaw: number, pitch: number): { k: PieceKind; tier: Tier; ghost: Ghost | null; plan: Plan } | null {
+  const me = c.me; if (!me || me.lvl) return null; const B = c.build, tierOf = (k: PieceKind) => bestTier(me, PIECES[k].cost), plan: Plan = { floor: 0, walls: 0, edges: 0, door: false, roof: 0, now: 'floor' }, give = (k: PieceKind, now: Plan['now'], g?: Ghost | null) => { plan.now = now; const tier = tierOf(k); return { k, tier, ghost: g === undefined ? findGhost(c, yaw, pitch, k, tier, 0) : g, plan }; };
+  const b = findGhost(c, yaw, pitch, 'barricade', tierOf('barricade'), 0); if (b?.board) return give('barricade', 'board', b); if (buildingAt(c.eyeX, c.eyeZ)) return give('barricade', 'board', { ok: false, why: 'Look at a window or a door to board it up', piece: null, cmd: null });
+  // The floor nearest to you, and every floor joined to it.
+  let near: Piece | null = null, bd = 5; for (const p of B.pieces.values()) if (p.k === 'foundation') { const [x, z] = cellCenter(p.gx, p.gz), d = Math.hypot(x - c.eyeX, z - c.eyeZ); if (d < bd) { bd = d; near = p; } } if (!near) return give('foundation', 'floor');
+  const cells = new Map<string, [number, number]>(), todo: [number, number][] = [[near.gx, near.gz]]; while (todo.length && cells.size < 40) { const [x, z] = todo.pop()!, id = `${x},${z}`; if (cells.has(id) || !B.at('foundation', x, z, 0)) continue; cells.set(id, [x, z]); todo.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); }
+  const ex = c.eyeX, ez = c.eyeZ, ax = -Math.sin(yaw), az = -Math.cos(yaw), open: { gx: number; gz: number; r: number; q: number }[] = []; let doorway: Piece | null = null;
+  for (const [x, z] of cells.values()) { plan.floor++; if (B.at('roof', x, z, 0)) plan.roof++; for (const [r, nx, nz] of [[0, x, z - 1], [1, x + 1, z], [2, x, z + 1], [3, x - 1, z]]) { if (cells.has(`${nx},${nz}`)) continue; const [gx, gz, e] = canon(x, z, r), w = B.at('wall', gx, gz, 0, e); plan.edges++; if (w) { plan.walls++; if (w.k === 'doorway') { doorway = w; if (B.at('door', gx, gz, 0, e)) plan.door = true; } continue; } const mx = (e === 3 ? gx : gx + 0.5) * 2 - ex, mz = (e === 0 ? gz : gz + 0.5) * 2 - ez, d = Math.hypot(mx, mz); if (d > 6 || d < 0.45) continue; open.push({ gx, gz, r: e, q: Math.acos(Math.max(-1, Math.min(1, (mx * ax + mz * az) / d))) + d * 0.08 }); } }
+  const at = (k: PieceKind, now: Plan['now'], gx: number, gz: number, r: number) => { const tier = tierOf(k), cost = PIECES[k].cost, mat = TIERS[tier].mat, poor = me.pouch[mat] < cost ? `Gather ${cost - me.pouch[mat]} more ${mat}` : '', ck = B.check(k, gx, gz, 0, r); return give(k, now, ck.ok ? { ok: !poor, why: poor, piece: { ...ck.piece, t: tier, ok: !poor }, cmd: poor ? null : { c: 'build', k, t: tier, gx: ck.piece.gx, gz: ck.piece.gz, gy: 0, r: ck.piece.r } } : { ok: false, why: ck.why, piece: null, cmd: null }); };
+  const roof = () => { let best: [number, number] | null = null, q = 99; for (const [x, z] of cells.values()) if (!B.at('roof', x, z, 0) && B.check('roof', x, z, 0, 0).ok) { const [cx, cz] = cellCenter(x, z), d = Math.hypot(cx - ex - ax, cz - ez - az); if (d < q) { q = d; best = [x, z]; } } return best && q < 6 ? at('roof', 'roof', best[0], best[1], 0) : null; };
+  if (pitch < -0.75) { const g = findGhost(c, yaw, pitch, 'foundation', tierOf('foundation'), 0); if (g?.ok) return give('foundation', 'floor', g); } if (pitch > 0.5) { const g = roof(); if (g) return g; }
+  if (open.length) { open.sort((a, b) => a.q - b.q); const o = open[0]; return plan.edges - plan.walls === 1 && !doorway ? at('doorway', 'door', o.gx, o.gz, o.r) : at('wall', 'walls', o.gx, o.gz, o.r); }
+  if (plan.walls < plan.edges) return give('wall', 'walls', { ok: false, why: 'Step closer to the open side', piece: null, cmd: null }); if (doorway && !plan.door) return at('door', 'door', doorway.gx, doorway.gz, doorway.r); return roof() ?? give('foundation', 'done', { ok: false, why: 'Your shelter is finished. Look down beside it to make it bigger', piece: null, cmd: null });
 }
 /** In build mode, a damaged or removable piece you are looking at. */
 export function aimPiece(c: Client, yaw: number, pitch: number): { ref: number; name: string; hp: number; max: number; piece: Piece } | null {

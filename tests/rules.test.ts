@@ -51,3 +51,9 @@ describe('a run', () => {
   it('takes the pot, loot and gear on death', () => { const s = new Sim(9), p = join(s); s.pot.add(500); p.items.push('gold'); s.hurt(p, 200, true); expect(p).toMatchObject({ state: 'dead', payout: 0, items: [] }); expect(p.gear.medkit).toBe(0); expect(s.pot.total).toBe(0); expect(s.over).toBe(true); });
   it('lets a friend revive you for 45 seconds', () => { const s = new Sim(9), a = join(s, 1), b = join(s, 2); s.hurt(a, 200, true); expect(a.state).toBe('down'); s.command(2, { c: 'revive', id: 1 }); expect(a.state).toBe('alive'); a.hp = 1; s.hurt(a, 5, true); for (let i = 0; i < 460; i++) s.update(0.1); expect(a.state).toBe('dead'); expect(b.state).toBe('alive'); expect(s.over).toBe(false); });
 });
+describe('three bandages', () => {
+  const join = (s: Sim, id = 1) => s.addPlayer(id, { name: 'A' + id, color: 0, gear: { ...NO_GEAR, medkit: 1 }, up: { ...NO_UPGRADES } });
+  it('show whole, half and none', async () => { const { halves } = await import('../src/data/balance'); expect([100, 83.3, 66.7, 50, 33.3, 16.6, 0].map(halves)).toEqual([6, 5, 4, 3, 2, 1, 0]); });
+  it('go one at a time to the creature, half at a time to a long fall', () => { const s = new Sim(9), p = join(s), n: number[] = []; for (let i = 0; i < 2; i++) { s.hurt(p, 33.34, true); n.push(p.hp); } expect(n.map(Math.round)).toEqual([67, 33]); p.hp = 100; p.hide = -1; p.peak = p.y + 6; p.ground = true; s.update(0.05); expect(p.hp).toBeCloseTo(83.33); s.update(0.05); expect(p.hp).toBeCloseTo(83.33); });
+  it('hunger takes half at a time and never the last half', () => { const s = new Sim(9), p = join(s); let low = 100; for (let i = 0; i < 9000; i++) { p.food = 0; p.warm = 1; s.phaseT = 10; s.update(0.05); low = Math.min(low, p.hp); } expect(p.state).toBe('alive'); expect(low).toBeGreaterThan(10); expect(low).toBeLessThan(20); });
+});

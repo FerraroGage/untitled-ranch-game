@@ -34,10 +34,10 @@ export class Build {
     const [lo, hi] = cornersY(gx, gz); let y = near ? near.y : hi + 0.12;
     if (!isTrap(k) && buildingAt(cx, cz, 0.6)) return no('Too close to a building');
     if (gy === 0 && pondEdge(cx, cz) < 1.6) return no('Too wet here');
-    if (k === 'foundation') { if (gy) return no('Foundations go on the ground'); if (y - lo > 1.6 || y < hi) { if (near && y < hi) return no('Ground is too high here'); return no('Ground is too steep'); } }
+    if (k === 'foundation') { if (gy) return no('Floors go on the ground'); if (y - lo > 1.6 || y < hi) { if (near && y < hi) return no('Ground is too high here'); return no('Ground is too steep'); } }
     if (isTrap(k)) { if (gy) return no('Traps go on the ground'); y = this.at('foundation', gx, gz, 0)?.y ?? (buildingAt(cx, cz)?.y ?? groundY(cx, cz)); }
     const piece = { k, gx, gz, gy, r, y };
-    if (!isTrap(k) && this.reach({ ...piece, id: -1, t: 0, hp: 1 }) < 0) return no(k === 'door' ? 'Needs a doorway' : k === 'barricade' ? 'Needs a doorway or window' : k === 'roof' ? 'Needs a wall to rest on' : 'Needs a foundation');
+    if (!isTrap(k) && this.reach({ ...piece, id: -1, t: 0, hp: 1 }) < 0) return no(k === 'door' ? 'Put a doorway here first' : k === 'barricade' ? 'Needs a doorway or window' : k === 'roof' ? 'Put a wall under it first' : 'Put a floor here first');
     return { ok: true, piece };
   }
   add(piece: Omit<Piece, 'id' | 't' | 'hp'>, t: Tier): Piece { const p: Piece = { ...piece, id: this.next++, t, hp: maxHp(piece.k, t) }; this.pieces.set(p.id, p); this.index.set(keyOf(p), p); return p; }
