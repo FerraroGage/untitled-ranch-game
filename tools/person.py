@@ -187,10 +187,10 @@ def build(fine=1.0):
         v, f = vf; v = v.astype(np.float32); hid = np.zeros(len(v), bool)
         for o in cover: hid |= o.at(v) < -deep
         f = f[~hid[f].all(1)]; use, inv = np.unique(f, return_inverse=True); v = v[use]; f = inv.reshape(-1, 3); parts.append(dict(name=name, kind=kind, v=v, f=f, wear=wear, col=col, dull=dull, tris=tris)); print(name, len(v), len(f))
-    h = .0042 * fine; add("coat", "coat", C.skin((-.57, .70, -.24), (.57, 1.86, .26), h), 0, (1, 1, 1), 1, (2750, 800, 210), (M,), .012)
+    h = .0042 * fine; add("coat", "coat", C.skin((-.57, .70, -.24), (.57, 1.86, .26), h), 0, (1, 1, 1), 1, (2750, 800, 340), (M,), .012)
     add("trousers", "legs", L.skin((-.24, .20, -.16), (.24, 1.0, .19), h), 1, (1, 1, 1), 1, (1150, 330, 110), (C, B, Mirror(B)), .004)
     b = B.skin((.03, -.01, -.23), (.21, .31, .14), .0034 * fine); [add("boot", "boot", q, -1, (.075, .053, .036), .62, (660, 180, 44), (L,), .012) for q in (b, flip(*b))]
-    g = G.skin((.41, .80, -.17), (.59, 1.04, .05), .0021 * fine); [add("glove", "glove", q, -1, (.062, .052, .043), .7, (860, 210, 40), (C,), .004) for q in (g, flip(*g))]
+    g = G.skin((.41, .80, -.17), (.59, 1.04, .05), .0021 * fine); [add("glove", "glove", q, -1, (.062, .052, .043), .7, (860, 210, 26), (C,), .004) for q in (g, flip(*g))]
     add("mask", "head", M.skin((-.12, 1.50, -.23), (.12, 1.78, .08), .0030 * fine), 2, (1, 1, 1), .55, (980, 260, 60), (C,), .003); add("glass", "head", N.skin((-.09, 1.62, -.16), (.09, 1.72, -.10), .0021), -1, (.012, .014, .016), .05, (150, 48, 12), (M,), .001)
     add("pack", "pack", K.skin((-.22, .96, .10), (.22, 1.53, .40), .0044 * fine), 3, (1, 1, 1), 1, (1050, 300, 90), (C,), .004)
     for v, f, tag in straps(C): add(tag, "pack" if tag.startswith("back") else "coat", (v, f), -1, (.062, .056, .043) if tag == "pad" else (.03, .03, .031) if "clip" in tag else (.10, .088, .062), .45 if "clip" in tag else .95, (9999, max(8, int(len(f) * .3)), 0 if "clip" in tag or tag == "back" else max(8, int(len(f) * .1))))
