@@ -77,3 +77,10 @@ Choices made while building, so they can be changed later.
 - **Nights are shorter**, 4.5 minutes instead of 6, because the creature now leaves fewer quiet stretches.
 - **Containers open.** Drawers slide, lids lift and doors swing while you search, and stay ajar after, so you can see what has been searched.
 - **Building picks the next piece for you.** Easy is on when you open building: look down for a floor, ahead for walls, up for a roof, and hold. It leaves the last side for a door and picks the material you have. The full list of pieces is one tap away.
+- **Nothing unseen is drawn.** Trees and plants first find their front-most pixel cheaply, furniture is skipped when a wall hides it, and lamps that light nothing are left out of the math.
+- **The ground has three rings.** Full detail is close to you, less further out, and the rings trade places in a pattern of dots instead of along a line.
+- **On a computer, Auto protects the far view.** Above about 70 frames a second it only gives up a little sharpness. Trees and furniture never get simpler just to reach a high number.
+- **Phones aim for 120 and settle for less.** Pick for me tries 120, then 60, then 30, going down when the picture would suffer or the phone reports heat. Behind menus and in the background the game nearly stops working.
+- **Nothing repeats.** Every board shows its own stretch of wood and has its own tone and end joints. Mud, plaster and concrete are cut up and blended. Water stains, soot and old burns follow the building, not the picture.
+- **The gate is solid.** It opens in the morning, when the pay is counted. The creature goes around by the gaps in the fence.
+- **Comfort is a setting.** Camera movement is a slider, down to none. The edges can darken while you move, and the middle dot can be bigger.

@@ -15,7 +15,7 @@ A first-person survival horror game for one to four people. You take a caretaker
 | iPhone and iPad | Open the [game](https://ferrarogage.github.io/untitled-ranch-game/) in Safari, tap Share, then Add to Home Screen. |
 | Anything else | Play in a browser with WebGL 2. After the first visit it also works offline. |
 
-All versions play together. The Windows and Android versions update themselves from v1.5.0 on, and your progress stays on the device. On an old or slow device, choose Lowest under Settings, Picture quality.
+All versions play together. The Windows and Android versions update themselves from v1.5.0 on, and your progress stays on the device. On an old or slow device, choose Lowest under Settings, Picture quality. If games make you feel sick, turn down Camera movement in the same place.
 
 ## How it works
 
@@ -50,6 +50,8 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Change gun, shoot | Q, left mouse | RB, RT | Gun button, target button |
 | Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
 | Craft | K | In the backpack | In the backpack |
+
+Every key can be changed in Settings.
 
 To play with friends, tap Play with friends. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
 
