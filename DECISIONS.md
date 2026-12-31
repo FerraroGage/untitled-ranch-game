@@ -110,3 +110,12 @@ Choices made while building, so they can be changed later.
 - **Snow lies where it can fall.** One picture of the valley from above knows every roof, porch and overhang, so rooms, tunnels and the ground under a porch stay dry. A little blows in at open doors.
 - **Tracks in the snow are a gift.** The creature leaves long prints with toes, unlike anything else, and they stay until new snow fills them. Phones on Low and Lowest leave them out.
 - **Snow is quiet.** Insects, leaves and birds fade there, so the insects going silent warns you less. The tracks make up for it.
+- **Mornings start light.** A day begins a quarter dark instead of half, and daylight is a bit stronger, so the first look at the ranch shows the ranch. Nights are as dark as before.
+- **The chapel and the sawmill are named on the map from the start,** so there is always somewhere to head for. Everything else is still found by going there.
+- **On Low and Medium small things disappear sooner the smaller they are.** Trail posts and heaps of stone were drawn as far out as houses. Junk and posts cast no shadow on Low, and far animals move every other frame.
+- **The game goes straight to the menu when it has loaded.** No button in between and no brightness page. The slider is in Settings. Sound starts with the first click or key, because browsers do not allow it sooner.
+- **Every tree grew its own way.** About one in five is a sapling, one in six a tall pine with a bare lower trunk, one in sixteen a giant, and some are dead. Wood goes by how thick and tall the tree really is: 2 from a sapling, about 15 from an ordinary one, up to 48 from a giant. Dead ones give less. The prompt says how much before you swing.
+- **Near trees are as full as their far pictures.** On Low they used to have fewer branches up close than from afar.
+- **Trees and ground are skipped square by square, then one by one, against the view itself.** Before, trees up to 80 degrees to each side were drawn. On Medium and High a tree or house just outside the view still throws its shadow into it.
+- **Buildings and the gate are drawn as far as the weather lets you see.** Past about 55 meters they are only walls, roof and big boards. Trees are drawn about a quarter further out than before.
+- **The version after 1.9.0 is 1.9.2.** Installed games only update to a higher number.

@@ -132,7 +132,9 @@ class Beast {
   }
   /** Height of the nose above flat ground, used once to find how far the neck must bend to reach the grass. */
   nose() { const h = this.b.ix.head; return a1.set(...this.b.sp.tip).sub(this.b.rest[h]).applyQuaternion(this.q[h]).add(this.p[h]).y; }
-  hide() { this.mesh.visible = false; if (this.horns) this.horns.visible = false; this.fresh = true; }
+  /** Time that has passed since it last moved. Far ones on weak devices move every other frame. */
+  owed = 0;
+  hide() { this.owed = 0; this.mesh.visible = false; if (this.horns) this.horns.visible = false; this.fresh = true; }
 }
 /** Short overlapping hairs, drawn once at start: slope of the surface in red and green, height in blue, clumps in alpha. */
 function furMap(n = 256) {
@@ -141,9 +143,9 @@ function furMap(n = 256) {
 }
 const MAX = 44;
 export class Beasts {
-  group = new THREE.Group(); private pool: Beast[] = []; private bodies: Body[] = []; private make!: (k: number) => Beast; private pts!: THREE.Points; private size = new THREE.Vector2(); private frame = 0;
+  group = new THREE.Group(); private pool: Beast[] = []; private bodies: Body[] = []; private make!: (k: number) => Beast; private pts!: THREE.Points; private size = new THREE.Vector2(); private frame = 0; private lazy = false;
   static async load(kit: Kit): Promise<Beasts> {
-    const c = new Beasts(), src = await Promise.all(SPEC.map((s) => kit.model(s.name))), fur = furMap(), plain = !!kit.q.min, shadow = kit.q.level !== 'low'; fur.anisotropy = kit.q.aniso; c.bodies = src.map((g, i) => new Body(g, SPEC[i]));
+    const c = new Beasts(), src = await Promise.all(SPEC.map((s) => kit.model(s.name))), fur = furMap(), plain = !!kit.q.min, shadow = kit.q.level !== 'low'; c.lazy = !shadow; fur.anisotropy = kit.q.aniso; c.bodies = src.map((g, i) => new Body(g, SPEC[i]));
     // Hair lies backward on the trunk, down the neck and down the legs. Eyes and nose are drawn per pixel so they stay sharp.
     // One program for all of them. Everything that differs goes in as numbers.
     const coat = (k: number) => (u: Beast['u']) => { const S = SPEC[k], v4 = (...a: number[]) => ({ value: new THREE.Vector4(...a) }), v3 = (a: Trio) => ({ value: V(...a) }); return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }), { key: `beast${plain ? 'p' : ''}`, skin: 0.5, wet: false, uniforms: { dF: { value: fur }, bTint: u.tint, bShine: u.shine, bGut: u.gut, bTurn: u.turn, bHead: u.head, bFur: v4(...S.fur), bLay: v4(S.lay[0], S.lay[1], S.lay[2], S.rough), bLay2: v4(S.lay[3], S.lay[4], ...S.near), bMid: { value: new THREE.Vector2(...S.pivot) }, bEyeP: v4(...S.eye, S.eyeR), bLook: { value: V(...S.look).normalize() }, bIris: v4(...S.iris, S.dog ? 0.36 : 0.5), bGutC: v3(S.gut[0]), bGutR: v3(S.gut[1]) }, vertPars: 'varying vec3 vBP; varying vec3 vBN;', vert: 'vBP=position; vBN=normal;', fragPars: 'varying vec3 vBP; varying vec3 vBN; uniform sampler2D dF; uniform vec3 bTint,bLook,bGutC,bGutR; uniform float bShine,bGut; uniform vec2 bTurn,bMid; uniform vec4 bHead,bIris,bFur,bLay,bLay2,bEyeP; float bEye;',
@@ -165,7 +167,7 @@ export class Beasts {
     this.frame++; for (const s of this.pool) s.used = false; const pos = this.pts.geometry.attributes.position as THREE.BufferAttribute, glow = this.pts.geometry.attributes.glow as THREE.BufferAttribute; let n = 0;
     for (const r of list) {
       const sp = SPEC[r.kind], d = Math.hypot(cam.x - r.x, cam.z - r.z) * U.uCut.value, far = d > sp.far[2]; const s = far ? this.pool.find((q) => q.key === `a${r.kind}.${r.id}`) : this.slot(`a${r.kind}.${r.id}`, r.id, r.kind); if (!s) continue; s.used = true; s.seen = time;
-      if (far || !sees(r.x, groundY(r.x, r.z) + sp.box[0], r.z, sp.box[1])) { s.at.set(r.x, 0, r.z); s.hide(); continue; } s.live(r, cam, dt, time); this.show(s, d);
+      if (far || !sees(r.x, groundY(r.x, r.z) + sp.box[0], r.z, sp.box[1])) { s.at.set(r.x, 0, r.z); s.hide(); continue; } s.owed += dt; if (!this.lazy || d < sp.far[0] || !s.mesh.visible || (this.frame + r.id) % 2 === 0) { s.live(r, cam, s.owed, time); s.owed = 0; } this.show(s, d);
       // Eyes throw a torch beam back only to someone standing behind the torch.
       const h = s.eyes[0], ex = h.x - light.x, ey = h.y - light.y, ez = h.z - light.z, L = Math.hypot(ex, ey, ez) || 1, inBeam = light.on ? smooth(0.86, 0.97, (ex * light.dx + ey * light.dy + ez * light.dz) / L) * (1 - smooth(45, 80, L)) * smooth(2.5, 0.8, Math.hypot(cam.x - light.x, cam.y - light.y, cam.z - light.z)) : 0, lit = inBeam * smooth(0.2, 0.75, dark); let best = 0;
       if (lit > 0.01) for (let i = 0; i < 2; i++) { const f = smooth(0.12, 0.6, a1.copy(cam).sub(s.eyes[i]).normalize().dot(s.out[i])) * lit; best = Math.max(best, f); const a = f * smooth(5, 16, d) * Math.exp(-(Math.pow(L * U.uFogD.value, 1.35)) * 0.55); if (a > 0.01 && n < MAX * 2) { pos.setXYZ(n, s.eyes[i].x, s.eyes[i].y, s.eyes[i].z); glow.setX(n++, a); } } s.u.shine.value = best * 0.6;

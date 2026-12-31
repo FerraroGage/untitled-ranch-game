@@ -4,7 +4,7 @@ import { MEND, RISE, benchFor, makeTime, perk, priceOf, workTime, type Perk } fr
 import { HALF_BAR, halves, GEAR, GUNS, LOOT, NOISE, RECIPES, BARREL, BEASTS, BOOST, BULL, DRESS, FARM, FOOD, GUN_IDS, HURTS, JUNKING, MAT_IDS, SHOT_CLOSE, reloadTime, type BoostId, type GunId, type JunkId, type Mats, type RecipeId, NO_GEAR, NO_MATS, NO_UPGRADES, PIECES, PLAYER, TRAPS, TREE, WORK, type WorkId, REFUND, UNDO, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, costOf, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { placesOn } from './finds';
-import { type Box, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, hatches, hides, lamps, openings, piles, props, trees, waterDepth } from './layout';
+import { type Box, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, hatches, hides, lamps, openings, piles, props, trees, waterDepth, woodIn } from './layout';
 import { Vector3 } from 'three';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
@@ -269,8 +269,8 @@ export class Sim {
     p.nextWork = this.time + W.swing * 0.8 * workTime(p.mods, k); p.make = null; p.stam = Math.max(0, p.stam - W.tired); p.tool = W.n; p.toolT = W.swing + 0.5; this.sound(k, at.x, k === 'chop' ? p.y + 1 : at.y + 0.3, at.z, 1, 0); this.noise(at.x, at.z, 0, W.noise, p.id); this.rev++;
     if (k === 'mine' || k === 'dig') addMaterial(p.pouch, 'stone', k === 'mine' && this.rocks[id] <= 1 ? 3 : 1);
     if (k === 'chop') {
-      const n = (this.bark.get(id) ?? Math.round(W.hits * clamp(trees[id].s, 0.8, 1.3))) - 1; this.bark.set(id, n); if (n > 0) return;
-      const a = Math.atan2(at.x - p.x, at.z - p.z) + this.r.range(-0.25, 0.25); this.falling.push({ i: id, a, t: TREE.fall, p: p.id }); this.world.clear(trees[id].box!); this.emit({ e: 'tree_crack', x: at.x, y: at.y + 1, z: at.z, v: 1, l: 0 }); this.felled.push({ i: id, a: Math.round(a * 1000) / 1000, left: Math.round(TREE.wood * trees[id].s) }); return;
+      const n = (this.bark.get(id) ?? Math.round(W.hits * clamp(trees[id].s, 0.3, 2))) - 1; this.bark.set(id, n); if (n > 0) return;
+      const a = Math.atan2(at.x - p.x, at.z - p.z) + this.r.range(-0.25, 0.25); this.falling.push({ i: id, a, t: TREE.fall, p: p.id }); this.world.clear(trees[id].box!); this.emit({ e: 'tree_crack', x: at.x, y: at.y + 1, z: at.z, v: 1, l: 0 }); this.felled.push({ i: id, a: Math.round(a * 1000) / 1000, left: woodIn(trees[id]) }); return;
     }
     if (k === 'till') { const n = (this.turned.get(id) ?? 0) + 1; this.turned.set(id, n); if (n >= W.hits) { this.plots[id] = 1; this.turned.delete(id); } return; }
     if (k === 'mine') { const rich = boulders[id].rich, n = --this.rocks[id], got = addMaterial(p.pouch, 'metal', (n % 2 ? 1 : 2) + (rich ? 1 : 0)) + addMaterial(p.pouch, 'scrap', 1); if (!got) this.say(p.id, 'Your pouch is as heavy as you can carry'); if (n <= 0) { this.world.clear(boulders[id].box); this.sound('rock_break', at.x, at.y + 0.3, at.z, 1, 0); addMaterial(p.pouch, 'metal', rich ? 4 : 2); if (rich) this.give(p, 'silver', at, 'A piece of silver', 'There was silver in it, but your backpack is full'); } return; }

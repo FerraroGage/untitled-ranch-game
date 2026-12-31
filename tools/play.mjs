@@ -6,8 +6,8 @@ const c = await b.newContext({ viewport: { width: w, height: h }, ...(mobile ? {
 const p = await c.newPage(); p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 300), m.location().url); }); p.on('pageerror', (e) => console.log('PAGEERROR', e.stack.slice(0, 600)));
 p.on('response', (r) => { if (r.status() >= 400) console.log(r.status(), r.url()); });
 const shot = (n) => p.screenshot({ path: `shots/${out}-${n}.jpg`, type: 'jpeg', quality: 80 }), tap = (s) => p.locator(s).first().click({ timeout: 8000 });
-const t0 = Date.now(); await p.goto(`http://localhost:5177/?debug=1&nofilm&seed=7&${q}`); await p.waitForSelector('.dark button', { timeout: 60000 }); console.log('ready', Date.now() - t0); await shot('0load'); await tap('.dark button'); await p.waitForTimeout(1500);
-await shot('1bright'); await tap('.bright button'); await p.waitForTimeout(2500); await shot('2menu');
+const t0 = Date.now(); await p.goto(`http://localhost:5177/?debug=1&nofilm&seed=7&${q}`); await p.waitForSelector('.nav.main', { timeout: 60000 }); console.log('ready', Date.now() - t0); await shot('0load'); await p.waitForTimeout(1500);
+await shot('1bright'); await p.waitForTimeout(2500); await shot('2menu');
 await tap('[data-a=tab][data-v=supply]'); await p.waitForTimeout(400); await shot('3supply'); await tap('[data-a=tab][data-v=settings]'); await p.waitForTimeout(300); await shot('4settings'); await tap('[data-a=tab][data-v=work]');
 await tap('[data-a=solo]'); await p.waitForTimeout(4000); await shot('5start');
 const G = (f) => p.evaluate(f);

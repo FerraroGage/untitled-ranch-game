@@ -6,7 +6,7 @@ import { TREE, WORK } from '../data/balance';
 import { Rng, clamp, noise2, smooth } from '../core/rng';
 import type { Shape } from './impostor';
 import { type Kit, U, less, mergeGeos, patch, unquant } from './kit';
-import type { Forest } from './ground';
+import { type Forest, trunkAt } from './ground';
 import type { Effects } from './effects';
 import type { Culler } from './cull';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), CUT = 0.42;
@@ -23,7 +23,7 @@ export class Harvest {
   /** Past this, a boulder is a picture. */
   private get flat() { return Math.max(9, (this.low ? 24 : 40) / U.uCut.value); }
   async build() {
-    this.forest.extra.push((cam, c) => { const R = this.flat, far = U.uTree.value.y * 0.75; boulders.forEach((b, i) => { const d = Math.hypot(b.x - cam.x, b.z - cam.z), r = this.rocks[i]; if (r && r.left > 0 && d > R * 0.93 - 2.2 && d < far && c.sees(b.x, b.y, b.z, 1.6 * b.s)) this.forest.pics.put(3, b.x, b.y, b.z, r.mesh.rotation.y, r.mesh.scale.z * 0.88, r.mesh.scale.y, R); }); });
+    this.forest.extra.push((cam, c) => { const R = this.flat, far = U.uTree.value.y * 0.75; boulders.forEach((b, i) => { const d = Math.hypot(b.x - cam.x, b.z - cam.z), r = this.rocks[i]; if (r && r.left > 0 && d > R * 0.93 - 2.2 && d < far && c.sees(b.x, b.y, b.z, 1.6 * b.s)) this.forest.pics.put(4, b.x, b.y, b.z, r.mesh.rotation.y, r.mesh.scale.z * 0.88, r.mesh.scale.y, R); }); });
     const kit = this.kit, [mc, mn] = await Promise.all([kit.tex('brown_mud_03_color', true), kit.tex('brown_mud_03_normal'), kit.model('namaqualand_boulder_05'), kit.model('hatchet'), kit.model('rusted_spade_01')]);
     this.bark = patch(kit.mat('bark').clone(), { desat: 0.5, key: 'felled', frag: 'diffuseColor.rgb*=.5;' }); this.leaf = this.forest.still; this.ring = patch(new THREE.MeshStandardMaterial({ map: ringTexture(), roughness: 0.9 }), { key: 'ring' });
     // Rust runs down out of the cracks, so these stand out from ordinary stone.
@@ -39,7 +39,7 @@ export class Harvest {
   }
   reset() { for (const l of this.logs.values()) this.group.remove(l.root); this.logs.clear(); this.forest.without(new Set()); this.first = true; for (const s of this.soil) s.hole.userData.dug = false; }
   private fell(f: Felled, done: boolean): Log {
-    const t = trees[f.i], [green, wood] = this.forest.near(t.k), root = new THREE.Group(), tree = new THREE.Group(), [sx, sy] = treeSize(t), cutAt = CUT / sy, clip = (g: THREE.BufferGeometry, keepTop: boolean) => { const o = g.clone(), p = o.attributes.position = (g.attributes.position as THREE.BufferAttribute).clone(); for (let i = 0; i < p.count; i++) p.setY(i, keepTop ? Math.max(cutAt, p.getY(i)) - cutAt : Math.min(cutAt, p.getY(i))); return o; }, R = 0.2 * sx * 1.02, face = new THREE.CircleGeometry(R, 20);
+    const t = trees[f.i], [green, wood] = this.forest.near(t.k), root = new THREE.Group(), tree = new THREE.Group(), [sx, sy] = treeSize(t), cutAt = CUT / sy, thick = trunkAt(cutAt, t.k === 2), /** Cuts the trunk straight across. What was on the wrong side of the cut moves onto its rim, so both ends are as wide as the wood that closes them. */ clip = (g: THREE.BufferGeometry, keepTop: boolean) => { const o = g.clone(), p = o.attributes.position = (g.attributes.position as THREE.BufferAttribute).clone(); for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (keepTop ? y < cutAt : y > cutAt) { const x = p.getX(i), z = p.getZ(i), l = Math.hypot(x, z) || 1; p.setXYZ(i, x / l * thick, keepTop ? 0 : cutAt, z / l * thick); } else if (keepTop) p.setY(i, y - cutAt); } return o; }, R = thick * sx, face = new THREE.CircleGeometry(R, 20);
     root.position.set(t.x, t.y, t.z); const stump = new THREE.Mesh(clip(wood, false), this.bark); stump.rotation.y = t.r; stump.scale.set(sx, sy, sx); const top = new THREE.Mesh(face, this.ring); top.rotation.x = -Math.PI / 2; top.position.y = CUT + 0.004; root.add(stump, top);
     // The trunk turns about the cut. Its own spin is kept so the branches do not jump.
     const spin = new THREE.Group(); spin.rotation.y = t.r - f.a; const trunk = new THREE.Mesh(clip(wood, true), this.bark); trunk.scale.set(sx, sy, sx); const end = new THREE.Mesh(face, this.ring); end.rotation.x = Math.PI / 2; end.position.y = -0.004; spin.add(trunk, end); const needles = new THREE.Group(); if (green) { const m = new THREE.Mesh(green, this.leaf); m.scale.set(sx, sy, sx); m.position.y = -CUT; needles.add(m); } spin.add(needles); tree.add(spin); tree.position.y = CUT; const yaw = new THREE.Group(); yaw.rotation.y = f.a; yaw.add(tree); root.add(yaw); root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !this.low; o.receiveShadow = true; } }); this.group.add(root);

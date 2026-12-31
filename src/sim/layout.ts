@@ -330,14 +330,19 @@ const inBed = (x: number, z: number, m: number) => [GARDEN, FIELD].some((g) => M
 /** How thick the woods are here outside the fence, 0 to 1. Deepest in the north and west. */
 export function woods(x: number, z: number) { let w = (0.5 + 0.5 * smooth(0.36, 0.6, fbm(x / 52 + 3, z / 52 + 60, 140, 3)) + 0.2 * smooth(60, -120, x + z * 0.6)) * trait(x, z, 'trees'); for (const c of CLEARINGS) w *= smooth(c.r * 0.82, c.r + 7, Math.hypot(x - c.x, z - c.z)); for (const p of PEAKS) { const h = 1 - Math.hypot(x - p.x, z - p.z) / 46; if (h > 0) w *= 1 - smooth(0, 0.5, h) * 0.86; } return clamp(w, 0, 1); }
 
-/** How wide and how tall a tree stands. Every one is different: some shot up thin toward the light, some stayed short and full. Only for looks: the trunk you bump into is the same. */
+/** Kinds of tree. 0 and 1: firs with branches almost to the ground. 2: dead. 3: a pine whose needles start high up. */
+/** What became of a tree: most are ordinary, some are saplings, some are giants, some died, some are tall pines with a bare trunk. Taken from its own turn, so nothing else on the map moves. */
+function grown(t: Tree) { const u = (t.r * 53.13) % 1, v = (t.r * 91.7) % 1; if (t.k === 2) { if (u < 0.3) t.s *= 0.5; else if (u > 0.85) t.s = 1.5 + v * 0.4; return; } if (u < 0.17) { t.k = 3; t.s = Math.max(0.95, t.s * (1 + v * 0.4)); } else if (u < 0.21) t.k = 2; else if (u < 0.41) t.s = 0.22 + v * v * 0.33; else if (u < 0.47) { t.s = 1.7 + v * 0.45; if (v < 0.75) t.k = 3; } }
+/** How much wood is in a tree: thick and tall ones give more, dry dead ones less. */
+export function woodIn(t: Tree) { const [wide, tall] = treeSize(t); return Math.round(clamp(15 * Math.pow(wide, 1.3) * Math.sqrt(tall) * (t.k === 2 ? 0.7 : 1), 2, 48)); }
+/** How wide and how tall a tree stands. Every one is different: some shot up thin toward the light, some stayed short and full. The trunk you bump into only follows `s`. */
 export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 1, b = (t.r * 23.37) % 1, c = a * a * (3 - 2 * a); return [t.s * (0.8 + b * 0.42) * (1.1 - c * 0.2), Math.min(2.1, t.s * (0.66 + c * 0.86))]; }
 // Trees: thick at the edges, scattered inside, never on roads or by buildings.
 {
   const r = new Rng(77123), cell = new Map<string, Tree[]>();
   const add = (x: number, z: number, gap: number, s: number, k: number) => {
     const cx = Math.floor(x / 5), cz = Math.floor(z / 5); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) return;
-    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s, r: r.range(0, 6.283), k }; trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
+    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s, r: r.range(0, 6.283), k }; s = (grown(t), t.s); trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
     if (reach(x, z) < EDGE + 2) boxes.push(t.box = { x0: x - 0.22 * s, x1: x + 0.22 * s, z0: z - 0.22 * s, z1: z + 0.22 * s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
   };
   for (let i = 0; i < 4200; i++) {

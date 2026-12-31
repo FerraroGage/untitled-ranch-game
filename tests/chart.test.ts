@@ -13,7 +13,7 @@ describe('names on the map', () => {
       if (seen === all && k === 1 && !x && !z) least = Math.min(least, new Set(W.map((q) => q.t)).size); if (k === 1 && !x && !z) for (const t of ['Farmhouse', day > 1 ? 'Gate, open' : 'Gate, shut']) expect(W.some((q) => q.t === t), t).toBe(true);
     } expect(least).toBeGreaterThan(name.startsWith('phone') ? 15 : 28);
   });
-  it('gives no name to a place nobody has been to', () => { const p = paper(), t = drawNames(p.c, { x: 0, z: 0, s: 1.8, w: 1100, h: 900 }, { seen: known }).words.map((q) => q.t); expect(t).toContain('Farmhouse'); for (const no of ['Barn', 'Sawmill', 'Camp', 'COLD TIMBER']) expect(t).not.toContain(no); });
+  it('gives no name to a place nobody has been to', () => { const p = paper(), t = drawNames(p.c, { x: 0, z: 0, s: 1.8, w: 1100, h: 900 }, { seen: known }).words.map((q) => q.t); expect(t).toContain('Farmhouse'); for (const no of ['Barn', 'Camp', 'COLD TIMBER']) expect(t).not.toContain(no); });
   it('finds room around a spot, or says there is none', () => { const V: View = { x: 0, z: 0, s: 1, w: 200, h: 100 }, p: Put = { words: [], solid: [] }; expect(room(p, V, 20, 50, 10, 10, 60, 12)).toMatchObject({ x: 29 }); expect(room(p, V, 180, 50, 10, 10, 60, 12)!.x).toBeLessThan(120); p.solid.push({ x: 0, y: 0, w: 200, h: 100 }); expect(room(p, V, 100, 50, 10, 10, 60, 12)).toBeNull(); });
 });
 describe('the survey', () => {

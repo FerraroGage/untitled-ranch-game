@@ -19,7 +19,6 @@ button,input,select{font:inherit;color:inherit}button{background:none;border:0;p
 .dark.gone{opacity:0;pointer-events:none}.dark h1{font:600 clamp(34px,6.4vw,80px)/.95 Con,sans-serif;margin:0 0 .35em;color:var(--text);max-width:12em}
 .dark p{margin:0 0 .5em;color:var(--dim);max-width:44em}.dark .bar{height:3px;background:#22242a;margin:14px 0 10px;max-width:640px}.dark .bar i{display:block;height:100%;width:0;background:var(--hot)}
 .dark button{align-self:flex-start;margin-top:14px;padding:13px 28px;background:var(--text);color:#111;font:600 19px Bar;min-height:52px;border-radius:3px}.dark button:hover{background:var(--hot)}
-.bright{align-items:center;justify-content:center;text-align:center}.bright canvas{width:min(62vw,60vh,420px);height:auto;aspect-ratio:4/3;margin-bottom:16px}.bright input{accent-color:var(--hot);height:36px;width:min(70vw,420px)}.bright button{align-self:center}
 /* Menus: a dark side to read from, the fire on the other */
 .board,.over.dim{color:var(--text)}.board{position:absolute;inset:0;pointer-events:none!important}.board .side,.board .panel{pointer-events:auto}
 .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,7,9,.86) 0,rgba(6,7,9,.7) 20%,rgba(6,7,9,.12) 46%,transparent 60%),linear-gradient(0deg,rgba(6,7,9,.55),transparent 26%)}.board.open .shade{background:linear-gradient(90deg,rgba(6,7,9,.9) 0,rgba(6,7,9,.84) 46%,rgba(6,7,9,.2) 68%,transparent 80%)}
@@ -103,7 +102,6 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 .says,.touch .says{bottom:auto;top:calc(50% + 64px)}.strip .bits button{width:70px;font-size:11.5px}.strip svg{width:26px;height:26px}.strip .tops{margin-bottom:3px}.strip-info,.touch .strip-info{bottom:calc(128px + var(--sb))}.slip dt,.slip dd{padding:5px 0}.names b{font-size:16px}}
 @media (max-width:760px){.cards,.two{grid-template-columns:1fr 1fr;gap:6px}.cards button{padding:8px 9px}.inv{gap:4px 12px}.panel{width:64vw}.field{grid-template-columns:minmax(90px,130px) 1fr;gap:4px 10px}.crew span{font-size:12.5px}.notes{grid-template-columns:1fr}}
 @media (max-width:560px){.panel,.halt.open .panel{width:100%}.inv{grid-template:max-content max-content max-content/1fr;height:100%;overflow-y:auto;align-content:start}.pock{overflow:visible}.side{width:100%}}
-@media (max-height:300px){.bright canvas{height:80px;width:auto}.dark.bright{gap:6px}.bright p{margin:4px 0}.bright button{margin:2px 0;padding:6px 18px}}
 @media (prefers-reduced-motion:reduce){.held,.panel,.over.dim,.film::before,.film::after{animation:none}}
 .filming #hud,.filming #pad{opacity:0!important;pointer-events:none!important}.filming #pad *{pointer-events:none!important}
 .building .says{bottom:calc(196px + var(--sb))}
