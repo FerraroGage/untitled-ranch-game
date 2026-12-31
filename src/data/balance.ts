@@ -32,16 +32,16 @@ export const POUCH_WEIGHT = 90;
 
 export type GearId = 'axe' | 'spade' | 'pick' | 'flashlight' | 'batteries' | 'medkit' | 'bandage' | 'flare' | 'lure' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo' | 'seeds' | 'potato' | 'meat' | 'meal';
 /** `made` things cannot be bought. You put them together on the ranch, or find them there. */
-export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; made?: boolean; found?: boolean }> = {
+export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; made?: boolean; found?: boolean; /** Which part of the quick wheel it sits in. Things without one are not used by hand. */ use?: 'heal' | 'food' | 'light' | 'throw' }> = {
   axe: { name: 'Axe', price: 30, gives: 1, max: 1, note: 'Cuts down trees for wood' },
   spade: { name: 'Shovel', price: 25, gives: 1, max: 1, note: 'Digs up what is buried, and turns garden beds' },
   pick: { name: 'Pickaxe', price: 45, gives: 1, max: 1, note: 'Breaks boulders for metal. High up, for silver' },
   flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther' },
-  batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge' },
-  medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Gives back all three bandages' },
-  bandage: { name: 'Bandage', price: 0, gives: 1, max: 6, note: 'Gives back one bandage of health', made: true },
-  flare: { name: 'Flare', price: 25, gives: 1, max: 9, note: 'Burns for 40 seconds' },
-  lure: { name: 'Rattle can', price: 0, gives: 1, max: 4, note: 'Throw it. It goes to look', made: true },
+  batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge', use: 'light' },
+  medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Gives back all three bandages', use: 'heal' },
+  bandage: { name: 'Bandage', price: 0, gives: 1, max: 6, note: 'Gives back one bandage of health', made: true, use: 'heal' },
+  flare: { name: 'Flare', price: 25, gives: 1, max: 9, note: 'Burns for 40 seconds', use: 'light' },
+  lure: { name: 'Rattle can', price: 0, gives: 1, max: 4, note: 'Throw it. It goes to look', made: true, use: 'throw' },
   pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Six shots. Drives it off for a while' },
   pistolAmmo: { name: 'Pistol rounds', price: 40, gives: 6, max: 48, note: '6 rounds' },
   shotgun: { name: 'Shotgun', price: 700, gives: 1, max: 1, note: 'Two shots, very loud. Drives it off for longer' },
@@ -49,9 +49,9 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   rifle: { name: 'Old rifle', price: 0, gives: 1, max: 1, note: 'Five shots, heard everywhere. Drives it off longest', made: true },
   rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 25, note: '5 rounds' },
   seeds: { name: 'Seed potatoes', price: 10, gives: 4, max: 24, note: 'Plants 4 garden beds' },
-  potato: { name: 'Potato', price: 0, gives: 1, max: 12, note: 'Two make a meal at a fire', made: true, found: true },
+  potato: { name: 'Potato', price: 0, gives: 1, max: 12, note: 'Two make a meal at a fire', made: true, found: true, use: 'food' },
   meat: { name: 'Raw meat', price: 0, gives: 1, max: 6, note: 'One makes a meal at a fire', made: true, found: true },
-  meal: { name: 'Cooked meal', price: 0, gives: 1, max: 4, note: 'Fills you up and warms you', made: true },
+  meal: { name: 'Cooked meal', price: 0, gives: 1, max: 4, note: 'Fills you up and warms you', made: true, use: 'food' },
 };
 export type Gear = Record<GearId, number>;
 export const NO_GEAR: Gear = { axe: 0, spade: 0, pick: 0, flashlight: 0, batteries: 0, medkit: 0, bandage: 0, flare: 0, lure: 0, pistol: 0, pistolAmmo: 0, shotgun: 0, shells: 0, rifle: 0, rifleAmmo: 0, seeds: 0, potato: 0, meat: 0, meal: 0 };

@@ -16,16 +16,14 @@ export const OUTFITS: { name: string; look: Look }[] = [
   { name: 'Lumberjack', look: { coat: 2, print: 1, legs: 5, hat: 3, mask: 0, pack: 1 } }, { name: 'Night shift', look: { coat: 5, print: 0, legs: 4, hat: 5, mask: 0, pack: 1 } }, { name: 'Surveyor', look: { coat: 1, print: 3, legs: 2, hat: 4, mask: 2, pack: 3 } }, { name: 'Drifter', look: { coat: 7, print: 1, legs: 0, hat: 2, mask: 2, pack: 2 } },
 ];
 export const cleanLook = (v: unknown): Look => { const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return Object.fromEntries(PARTS.map((k) => { const n = o[k]; return [k, typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < WEAR[k].list.length ? n : 0]; })) as unknown as Look; };
-/** The small ways one job differs from another. Times are multiplied, so below 1 is quicker. */
-export interface Mods { /** Extra stamina training. */ stam: number; noise: number; work: number; build: number; search: number; make: number; heal: number; revive: number; battery: number; cold: number; slots: number; dress: number; fuel: number }
-const NONE: Mods = { stam: 0, noise: 1, work: 1, build: 1, search: 1, make: 1, heal: 1, revive: 1, battery: 1, cold: 1, slots: 0, dress: 1, fuel: 1 };
 export const CLASS_IDS = ['caretaker', 'hand', 'scout', 'medic', 'mechanic', 'hunter'] as const; export type ClassId = typeof CLASS_IDS[number];
-export const CLASSES: Record<ClassId, { name: string; line: string; perks: string[]; mods: Mods }> = {
-  caretaker: { name: 'Caretaker', line: 'Used to long nights on their own', perks: ['One more backpack space', 'Cold and hunger 15% slower'], mods: { ...NONE, slots: 1, cold: 0.85 } },
-  hand: { name: 'Ranch hand', line: 'Good with an axe and a hammer', perks: ['Builds 30% faster', 'Chops, digs and mines 20% faster'], mods: { ...NONE, build: 0.7, work: 0.8 } },
-  scout: { name: 'Scout', line: 'In, out, and gone', perks: ['Searches 40% faster', '16% more stamina'], mods: { ...NONE, search: 0.6, stam: 8 } },
-  medic: { name: 'Medic', line: 'Gets people back on their feet', perks: ['Helps people up twice as fast', 'Bandages and medkits heal 30% more'], mods: { ...NONE, revive: 0.5, heal: 1.3 } },
-  mechanic: { name: 'Mechanic', line: 'Keeps the lights on', perks: ['Fuel lasts 40% longer in generators', 'Flashlight lasts 25% longer', 'Makes things 30% faster'], mods: { ...NONE, fuel: 1.4, battery: 0.75, make: 0.7 } },
-  hunter: { name: 'Hunter', line: 'Knows how to stay unheard', perks: ['Footsteps 20% quieter', 'Cuts meat twice as fast'], mods: { ...NONE, noise: 0.8, dress: 0.5 } },
+/** One line each for what only this class can do, what it is better at, and what it cannot do. The numbers behind them are in perks.ts. */
+export const CLASSES: Record<ClassId, { name: string; can: string; plus: string; but: string }> = {
+  caretaker: { name: 'Caretaker', can: 'Opens locked doors quietly, without breaking them', plus: '2 more backpack spaces', but: 'No help in a chase' },
+  hand: { name: 'Ranch hand', can: 'Builds with 25% less material', plus: 'Chops, digs and mines 40% faster', but: 'Pieces are not stronger' },
+  scout: { name: 'Scout', can: 'Runs 5% faster', plus: 'Searches 40% faster', but: 'Normal stamina, and a hunting creature is still faster' },
+  medic: { name: 'Medic', can: 'Gets up alone once per run, even with nobody around', plus: 'Helps people up twice as fast, bandages heal 50% more', but: 'Getting up takes 12 seconds and uses a bandage' },
+  mechanic: { name: 'Mechanic', can: 'Repairs seized generators for 4 metal', plus: 'Makes workbench items anywhere', but: 'Repairs are loud, and work without a bench takes 50% longer' },
+  hunter: { name: 'Hunter', can: 'Crouched and still, the compass shows where the creature is within 30 m', plus: 'Hits keep it away 30% longer', but: 'Never shows how far it is' },
 };
 export const cleanClass = (v: unknown): ClassId => CLASS_IDS.includes(v as ClassId) ? v as ClassId : 'caretaker';

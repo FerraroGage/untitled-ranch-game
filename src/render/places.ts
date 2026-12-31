@@ -1,8 +1,9 @@
 /** The places out past the fence, piece by piece, and the things people left in every building. Nothing here is written down anywhere: the objects tell it. */
 import * as THREE from 'three';
-import { BUILDINGS, FENCES, GAPS, GRAVES, LINE, MINE, RAILS, STACK, SWING, TROUGH, TRUCK, WAGON, groundY } from '../sim/layout';
+import { BUILDINGS, BUNKER, FENCES, GAPS, GRAVES, LINE, MINE, RAILS, STACK, SWING, TROUGH, TRUCK, WAGON, groundY } from '../sim/layout';
 import { Rng, noise2, smooth } from '../core/rng';
 import { Builder, type Kit } from './kit';
+import { makeBunker } from './bunker';
 type V3 = [number, number, number]; type P2 = [number, number]; type Bld = (typeof BUILDINGS)[number];
 /** An outline (x, y), counter-clockwise, pulled out from z0 to z1. */
 export function prism(B: Builder, m: string, out: P2[], z0: number, z1: number, tint = 1, ends = true) {
@@ -131,6 +132,7 @@ export function makePlaces(kit: Kit) {
       if (!q.fresh) mound(B, 'dirt', q.x, q.z + 1.15, y - 0.09, 0.44, 0.95, 0.16, r.range(0.7, 1.1), 4); else { const cz = q.z + 1.2; for (let k = 0; k < 20; k++) { const a = r.range(0, 6.283), d = r.range(0.75, 1.35), x = q.x + Math.cos(a) * d * 0.72, z = cz + Math.sin(a) * d; B.lump('dirt', [x, groundY(x, z) + 0.03, z], r.range(0.1, 0.27), r.range(0.07, 0.2), r.range(0.1, 0.25), r.range(0.55, 1)); } const n = 12; for (let k = 0; k < n; k++) { const P = (a: number): V3 => [q.x + Math.cos(a / n * 6.283) * 0.46, y + 0.035, cz + Math.sin(a / n * 6.283) * 0.86]; B.tri('dirt', P(k + 1), P(k), [q.x, y + 0.03, cz], [[0, 0], [0.3, 0], [0.15, 0.7]], 0.04); } for (let k = 0; k < 5; k++) { const a = r.range(-0.5, 0.5); B.beam('gray', [q.x - 0.3 + k * 0.14, y - 0.05, cz + r.range(-0.4, 0.3)], [q.x - 0.4 + k * 0.2 + a * 0.3, y + r.range(0.25, 0.75), cz + r.range(-0.7, 0.6)], 0.15, 0.025, 4, 0.7); } B.beam('wood', [q.x + 1.15, y + 0.35, cz], [q.x + 1.35, y + 1.35, cz + 0.12], 0.034, 0.034, 6); B.m.makeRotationFromEuler(new THREE.Euler(0, 0, -0.2)).setPosition(q.x + 1.1, y + 0.1, cz); B.box('rust', -0.1, -0.2, -0.008, 0.1, 0.28, 0.008); B.m.identity(); } }
     // A low stone edge around them, fallen in places.
     for (const [ax, az, bx, bz] of [[-82.2, 159.6, -82.2, 169.6], [-82.2, 169.6, -66.8, 169.6], [-66.8, 169.6, -66.8, 159.6], [-82.2, 159.6, -76, 159.6]]) { const l = Math.hypot(bx - ax, bz - az), n = Math.floor(l / 0.5); for (let i = 0; i < n; i++) { if (r.chance(0.3)) continue; const t = i / n, x = ax + (bx - ax) * t + r.range(-0.05, 0.05), z = az + (bz - az) * t + r.range(-0.05, 0.05); B.lump('rock', [x, groundY(x, z) + 0.04, z], r.range(0.17, 0.26), r.range(0.12, 0.2), r.range(0.15, 0.22), r.range(0.85, 1.3)); } } done(B, 'graves', -74.5, 164.6, 9.5); }
+  { const B = new Builder(); makeBunker(B); done(B, 'bunker', BUNKER.x - 1.5, BUNKER.z, 8); }
   return { root, list };
 }
 /** A curved front fender: a strip bent over the wheel. */

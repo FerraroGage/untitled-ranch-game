@@ -1,0 +1,61 @@
+/** The bunker in the thicket: a front wall in the slope, a steel door without a handle, and a slit with somebody behind it. */
+import * as THREE from 'three';
+import { BUNKER, groundY } from '../sim/layout';
+import { noise2, smooth } from '../core/rng';
+import { Builder, type Kit } from './kit';
+type V3 = [number, number, number];
+/** The face of the wall looks west. y: the ground in front of the door. */
+const F = BUNKER.x - BUNKER.w / 2, Z = BUNKER.z, Y = groundY(BUNKER.dx - 0.5, Z), SLIT = [1.49, 1.602, 0.165] as const, SHELF = [1.02, 1.13, 0.2] as const;
+/** The lamp beside the door. */
+export const DOOR_LAMP = { x: F - 0.16, y: Y + 2.12, z: Z + 0.98 };
+export function makeBunker(B: Builder) {
+  B.m.makeTranslation(F, Y, Z); const D = BUNKER.d / 2, rows = [-0.6, 0.44, 0.9, 1.36, 1.82, 2.28, BUNKER.h], tone = [0.86, 1, 0.92, 1.05, 0.95, 1.02];
+  // Poured concrete still shows the boards it was poured between, so every course has a shade of its own.
+  for (let i = 0; i + 1 < rows.length; i++) { const x = 0, o = { skip: 'e', tint: tone[i], foot: i ? 1 : 0.55 }, y0 = rows[i], y1 = rows[i + 1]; if (y0 >= 2.08) B.box('concrete', x, y0, -D, 0.35, y1, D, o); else for (const s of [-1, 1]) B.box('concrete', x, y0, s < 0 ? -D : 0.58, 0.35, Math.min(y1, 2.28), s < 0 ? -0.58 : D, o); if (y0 < 2.08 && y1 > 2.08) B.box('concrete', x, 2.08, -0.58, 0.35, y1, 0.58, o); }
+  B.box('concrete', -0.4, 2.2, -0.86, 0.02, 2.36, 0.86, { tint: 0.9 }); B.box('concrete', -0.12, BUNKER.h, -D - 0.16, 2.05, BUNKER.h + 0.16, D + 0.16, { tint: 0.82 }); B.box('concrete', -0.62, -0.5, -0.78, 0.2, 0.05, 0.78, { tint: 0.8 });
+  for (const s of [-1, 1]) for (let i = 0; i + 1 < rows.length; i++) B.box('concrete', 0.35, rows[i], s < 0 ? -D : D - 0.3, 1, rows[i + 1], s < 0 ? -D + 0.3 : D, { skip: s < 0 ? 'ews' : 'ewn', tint: tone[i], foot: i ? 1 : 0.55 });
+  // The walls that hold the earth back, lower and lower.
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const p = D + i * 1.02, q = p + 1.02, H = (v: number) => 2.72 - (v - D) * 0.5, [a, b] = s < 0 ? [-q, -p] : [p, q], ha = H(Math.abs(a)), hb = H(Math.abs(b)), t = [0.95, 0.85, 1, 0.88][i], uv = (l: [number, number][]) => l, X0 = 0.62, X1 = 0.96; B.quad('concrete', [X0, -0.6, a], [X0, -0.6, b], [X0, hb, b], [X0, ha, a], uv([[a, -0.6], [b, -0.6], [b, hb], [a, ha]]), [t * 0.6, t * 0.6, t, t]); B.quad('concrete', [X0, ha, a], [X0, hb, b], [X1, hb, b], [X1, ha, a], uv([[a, 0], [b, 0], [b, 0.33], [a, 0.33]]), t * 0.8); if (i === 3) { const e = s * q, h = H(q), [m, n] = s < 0 ? [X1, X0] : [X0, X1]; B.quad('concrete', [m, -0.6, e], [n, -0.6, e], [n, h, e], [m, h, e], uv([[0, 0], [0.33, 0], [0.33, h], [0, h]]), t * 0.8); } }
+  // Earth and stones that came over the top.
+  for (let i = 0; i < 15; i++) { const z = -D - 0.1 + i * 0.42 + noise2(i, 3, 5) * 0.2; B.lump(i % 4 ? 'dirt' : 'rock', [0.75 + noise2(i, 9, 4) * 0.8, BUNKER.h + 0.16, z], 0.36, 0.16 + noise2(i, 1, 8) * 0.12, 0.34, 0.8); }
+  // The frame and the door, with its two openings left out.
+  for (const s of [-1, 1]) B.box('rust', 0.07, 0, s < 0 ? -0.58 : 0.5, 0.34, 2.08, s < 0 ? -0.5 : 0.58); B.box('rust', 0.07, 2.02, -0.5, 0.34, 2.08, 0.5); const slab = (y0: number, y1: number, hole = 0) => { const o = { tint: 0.72, grain: false }; if (!hole) B.box('rusty', 0.16, y0, -0.5, 0.22, y1, 0.5, o); else for (const s of [-1, 1]) B.box('rusty', 0.16, y0, s < 0 ? -0.5 : hole, 0.22, y1, s < 0 ? -hole : 0.5, o); };
+  slab(0.05, SHELF[0]); slab(SHELF[0], SHELF[1], SHELF[2]); slab(SHELF[1], SLIT[0]); slab(SLIT[0], SLIT[1], SLIT[2]); slab(SLIT[1], 2.02);
+  for (const [y0, y1, w] of [SLIT, SHELF]) { B.box('rust', 0.135, y0 - 0.035, -w - 0.03, 0.16, y0, w + 0.03, { tint: 0.9 }); B.box('rust', 0.135, y1, -w - 0.03, 0.16, y1 + 0.03, w + 0.03, { tint: 0.9 }); for (const s of [-1, 1]) B.box('rust', 0.135, y0, s < 0 ? -w - 0.03 : w, 0.16, y1, s < 0 ? -w : w + 0.03, { tint: 0.9 }); }
+  // A dark box behind each opening, seen from the inside.
+  for (const [y0, y1, w] of [SLIT, SHELF]) { const x0 = 0.24, x1 = 0.72, k = (m: number) => m * 0.12, U: [number, number][] = [[0, 0], [0.4, 0], [0.4, 0.4], [0, 0.4]], a = y0 - 0.14, b = y1 + 0.14, c = w + 0.1; B.quad('darkwood', [x1, a, -c], [x1, a, c], [x1, b, c], [x1, b, -c], U, k(0.5)); B.quad('darkwood', [x0, a, c], [x1, a, c], [x1, a, -c], [x0, a, -c], U, k(1.4)); B.quad('darkwood', [x0, b, -c], [x1, b, -c], [x1, b, c], [x0, b, c], U, k(0.7)); B.quad('darkwood', [x0, a, -c], [x1, a, -c], [x1, b, -c], [x0, b, -c], U, k(1)); B.quad('darkwood', [x1, a, c], [x0, a, c], [x0, b, c], [x1, b, c], U, k(1)); }
+  for (const y of [0.36, 1.28, 1.86]) { B.box('rust', 0.142, y - 0.045, -0.5, 0.16, y + 0.045, 0.5, { tint: 0.8 }); for (let i = 0; i < 6; i++) B.beam('rust', [0.122, y, -0.44 + i * 0.176], [0.144, y, -0.44 + i * 0.176], 0.03, 0.03, 6, 1.3); } for (const y of [0.3, 1.02, 1.8]) B.beam('rust', [0.1, y - 0.09, 0.52], [0.1, y + 0.09, 0.52], 0.055, 0.055, 8, 1.1);
+  // A lip under the lower opening, where things come out.
+  B.box('plate', 0.03, SHELF[0] - 0.02, -0.21, 0.16, SHELF[0] - 0.003, 0.21, { tint: 0.8 }); B.box('plate', 0.02, SHELF[0] - 0.02, -0.21, 0.035, SHELF[0] + 0.025, 0.21, { tint: 0.7 });
+  // The lamp in its cage, and the pipe that feeds it.
+  { const l: V3 = [DOOR_LAMP.x - F, DOOR_LAMP.y - Y, DOOR_LAMP.z - Z]; B.box('rust', -0.06, l[1] - 0.09, l[2] - 0.09, 0.02, l[1] + 0.09, l[2] + 0.09); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; B.beam('rust', [-0.06, l[1] + Math.sin(a) * 0.07, l[2] + Math.cos(a) * 0.07], [-0.24, l[1] + Math.sin(a) * 0.055, l[2] + Math.cos(a) * 0.055], 0.008, 0.008, 4); } for (const x of [-0.13, -0.24]) for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, b = (i + 1) / 8 * 6.283, r = x < -0.2 ? 0.055 : 0.064; B.beam('rust', [x, l[1] + Math.sin(a) * r, l[2] + Math.cos(a) * r], [x, l[1] + Math.sin(b) * r, l[2] + Math.cos(b) * r], 0.008, 0.008, 4); } B.beam('rust', [-0.02, l[1] + 0.08, l[2]], [-0.02, BUNKER.h + 0.02, l[2]], 0.03, 0.03, 6, 0.8); }
+  // Up on the heap: the only other sign that somebody breathes down there.
+  { const x = 2.1, z = 1.5, h = groundY(F + x, Z + z) - Y; B.beam('rusty', [x, h - 0.4, z], [x, h + 0.75, z], 0.17, 0.17, 10, 0.9); B.beam('rusty', [x, h + 0.86, z], [x, h + 0.93, z], 0.34, 0.34, 10, 0.8); for (let i = 0; i < 3; i++) { const a = i * 2.1; B.beam('rust', [x + Math.cos(a) * 0.08, h + 0.7, z + Math.sin(a) * 0.08], [x + Math.cos(a) * 0.1, h + 0.88, z + Math.sin(a) * 0.1], 0.015, 0.015, 4); } }
+  // A drum for the rain, against the wall.
+  { const x = -0.36, z = -2.2, g = groundY(F + x, Z + z) - Y; B.beam('rusty', [x, g - 0.05, z], [x, g + 0.84, z], 0.56, 0.56, 16, 0.95); for (const y of [0.27, 0.55, 0.83]) B.beam('rust', [x, g + y - 0.012, z], [x, g + y + 0.012, z], 0.585, 0.585, 16, 0.9); B.beam('darkwood', [x, g + 0.845, z], [x, g + 0.846, z], 0.5, 0.5, 16, 0.25); }
+  B.m.identity();
+}
+/** What moves: the plate behind the slit, the eyes, and a glove that pushes things out. */
+export class Hatch {
+  group = new THREE.Group(); /** 0 shut, 1 open. */ a = 0; /** Called when the plate starts to move, for the sound of it. */ onSlide: ((open: boolean) => void) | null = null;
+  private plate: THREE.Group; private hand: THREE.Group; private face = new THREE.Group(); private balls: THREE.Mesh[] = []; private lids: THREE.Mesh[] = []; private want = false; private gift = 0; private blink = 2; private bulb: THREE.MeshStandardMaterial;
+  constructor(kit: Kit) {
+    const g = this.group; g.position.set(F, Y, Z); { const B = new Builder(); B.box('rust', 0.224, SLIT[0] - 0.03, -SLIT[2] - 0.02, 0.236, SLIT[1] + 0.03, SLIT[2] + 0.02, { tint: 1.15 }); B.beam('rust', [0.224, 1.55, -0.1], [0.2, 1.55, -0.1], 0.02, 0.02, 6); this.plate = B.group(kit, false); }
+    // A thick glove, palm down, on something wrapped in cloth.
+    { const B = new Builder(); B.box('hay', -0.02, SHELF[0] + 0.002, -0.1, 0.12, SHELF[0] + 0.05, 0.09, { tint: 0.75 }); B.box('rust', -0.022, SHELF[0] + 0.001, -0.012, 0.122, SHELF[0] + 0.052, 0.004, { tint: 0.5 }); for (let i = 0; i < 4; i++) { const z = -0.055 + i * 0.03; B.beam('bark', [0.055, SHELF[0] + 0.062, z], [0.16, SHELF[0] + 0.074, z * 0.9], 0.027, 0.024, 6, 0.75); } B.beam('bark', [0.1, SHELF[0] + 0.05, 0.07], [0.17, SHELF[0] + 0.066, 0.04], 0.028, 0.026, 6, 0.75); B.box('bark', 0.15, SHELF[0] + 0.05, -0.062, 0.25, SHELF[0] + 0.092, 0.048, { tint: 0.75 }); B.beam('bark', [0.24, SHELF[0] + 0.07, -0.006], [0.6, SHELF[0] + 0.074, -0.02], 0.088, 0.075, 8, 0.5); this.hand = B.group(kit, false); }
+    const dull = (r: number, gr: number, b: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, gr, b) }), cloth = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 1 }), skin = new THREE.MeshStandardMaterial({ color: 0x38241a, roughness: 0.75, emissive: 0x3a1c0a, emissiveIntensity: 0.1 });
+    // Only a band of skin between a scarf and a pulled-down cap.
+    const ball = (r: number, m: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); q.position.set(x, y, z); q.scale.set(sx, sy, sz); this.face.add(q); return q; }; ball(0.1, skin, 0.09, 0, 0, 0.92, 1.18, 0.76); ball(0.1, cloth, 0.092, 0.094, 0, 1, 0.78, 0.86); ball(0.1, cloth, 0.088, -0.096, 0, 1.02, 0.8, 0.84); ball(0.014, skin, 0.002, -0.017, 0, 1.1, 2, 0.8);
+    for (const s of [-1, 1]) { const e = ball(0.0125, dull(0.1, 0.094, 0.082), 0.0155, 0.004, s * 0.032, 1, 1, 1), iris = new THREE.Mesh(new THREE.CircleGeometry(0.0058, 12), dull(0.012, 0.009, 0.006)); iris.rotation.y = -Math.PI / 2; iris.position.x = -0.0127; e.add(iris); const spark = new THREE.Mesh(new THREE.CircleGeometry(0.0012, 6), dull(0.7, 0.6, 0.42)); spark.rotation.y = -Math.PI / 2; spark.position.set(-0.0129, 0.0024, -0.0018); e.add(spark); this.balls.push(e); this.lids.push(ball(0.0136, skin, 0.0158, 0.006, s * 0.032, 1.02, 1.04, 1.12)); ball(0.011, cloth, 0.0045, 0.0265, s * 0.034, 0.6, 0.42, 2); }
+    this.face.position.set(0.3, 1.552, 0); g.add(this.plate, this.hand, this.face); this.bulb = new THREE.MeshStandardMaterial({ color: 0x2a2620, emissive: 0xffa552, emissiveIntensity: 0 }); const b = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), this.bulb); b.position.set(DOOR_LAMP.x - F + 0.02, DOOR_LAMP.y - Y, DOOR_LAMP.z - Z); g.add(b); this.hand.visible = this.face.visible = false; g.traverse((o) => { o.castShadow = false; });
+  }
+  /** Something is on its way out through the lower opening. */
+  give() { this.gift = 2.6; }
+  /** How bright the lamp is: off while the slit stays shut, which is a warning to anyone who knows. */
+  lamp(open: boolean, dark: number, t: number) { const v = open ? smooth(0.1, 0.4, dark) * (noise2(t * 5, 7, 12) > 0.93 ? 0.4 : 1) : 0; this.bulb.emissiveIntensity = v * 4; return v; }
+  update(open: boolean, P: THREE.Vector3, dt: number, t: number) {
+    const dx = P.x - F, dz = P.z - Z, d = Math.hypot(dx, dz), want = open && d < (this.want ? 5.2 : 4.4) && dx < 0.5; if (want !== this.want) { this.want = want; this.onSlide?.(want); } this.a = Math.max(0, Math.min(1, this.a + (want ? dt * 3.2 : -dt * 4.6))); const k = smooth(0, 1, this.a); this.plate.position.z = k * (SLIT[2] * 2 + 0.03);
+    this.face.visible = this.a > 0.02; if (this.face.visible) { const lean = smooth(4, 1.4, d); this.face.position.set(0.36 - lean * 0.055, 1.548 + Math.sin(t * 1.3) * 0.0025, Math.max(-0.05, Math.min(0.05, dz * 0.03)) + noise2(t * 0.4, 1, 3) * 0.012 - 0.006); this.face.rotation.y = Math.max(-0.35, Math.min(0.35, dz * -0.12)); const ya = Math.max(-0.5, Math.min(0.5, Math.atan2(dz, -dx) - this.face.rotation.y * -1)), pi = Math.max(-0.35, Math.min(0.35, Math.atan2(P.y - Y - 1.55, d))), dart = (noise2(Math.floor(t * 0.9), 2, 9) - 0.5) * 0.24; this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + noise2(t, 5, 5) * 4; const lid = this.blink < 0 ? 0 : 1; for (const e of this.balls) e.rotation.set(0, ya + dart, -pi); for (const l of this.lids) { l.position.y = lid ? 0.0125 : 0.0055; l.scale.y = lid ? 0.5 : 1.06; } }
+    if (this.gift > 0) { this.gift -= dt; const s = 2.6 - this.gift, out = smooth(0, 0.5, s) * (1 - smooth(1.9, 2.5, s)); this.hand.visible = out > 0.01; this.hand.position.x = 0.3 - out * 0.3; } else this.hand.visible = false;
+  }
+}

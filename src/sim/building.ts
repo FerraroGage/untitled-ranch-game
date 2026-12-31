@@ -3,7 +3,7 @@ import { GRID, PIECES, TIERS, WALL_H, type PieceKind, type Tier } from '../data/
 import { type Box, buildingAt, groundY, HALF, pondEdge } from './layout';
 
 /** r: 0 = the cell's north edge, 3 = its west edge, and the facing of stairs (0-3). gy: storey. */
-export interface Piece { id: number; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number; y: number; hp: number; open?: boolean; on?: number }
+export interface Piece { id: number; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number; y: number; hp: number; open?: boolean; on?: number; /** Material it cost whoever put it up. */ paid?: number }
 export const EDGE: readonly PieceKind[] = ['wall', 'half', 'doorway', 'window', 'door', 'barricade'];
 export const isEdge = (k: PieceKind) => EDGE.includes(k);
 export const wallLike = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'doorway' || k === 'window';

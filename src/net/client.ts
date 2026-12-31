@@ -1,5 +1,6 @@
 /** What this device knows. Predicts its own movement and smooths everyone else's. */
-import { CLASSES, type ClassId, type Look } from '../data/looks';
+import { type ClassId, type Look } from '../data/looks';
+import { perk } from '../data/perks';
 import { PROTOCOL } from '../config';
 import type { Upgrades, Gear } from '../data/balance';
 import { angDiff, lerp } from '../core/rng';
@@ -18,19 +19,24 @@ export class Client {
   private snaps: Snap[] = []; private pending: Input[] = []; private seq = 1; private outT = 0; private out: Input[] = []; private offset: number | null = null; private pingT = 0; private solid = new Map<number, string>(); errX = 0; errY = 0; errZ = 0; private delay = 0.1; private jitter = 0.02;
   constructor(private up: Uplink, private now: () => number, staminaLevel = 0, private single = false) { this.self = { x: 0, y: 0, z: 0, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel }; }
   hello(name: string, look: Look, cls: ClassId, score: number, phone: boolean, token: string) { this.cls = cls; this.up.send({ t: 'hello', v: PROTOCOL, name, look, cls, score, phone, token }); }
-  private cls: ClassId = 'caretaker'; private trained = 0;
+  private cls: ClassId = 'caretaker';
   /** Changing clothes or jobs while waiting around the fire. */
-  wear(look: Look, cls: ClassId) { this.cls = cls; this.self.staminaLevel = this.trained + CLASSES[cls].mods.stam; this.up.send({ t: 'wear', look, cls }); }
+  wear(look: Look, cls: ClassId) { this.cls = cls; this.up.send({ t: 'wear', look, cls }); }
   /** Mine, as the host has it. */
-  get mods() { return CLASSES[this.lobbyList.find((p) => p.id === this.id)?.cls ?? this.cls].mods; }
-  gear(gear: Gear, up: Upgrades) { this.up.send({ t: 'gear', gear, up }); this.trained = up.stamina; this.self.staminaLevel = up.stamina + CLASSES[this.cls].mods.stam; }
+  get mods() { return perk(this.lobbyList.find((p) => p.id === this.id)?.cls ?? this.cls); }
+  gear(gear: Gear, up: Upgrades) { this.up.send({ t: 'gear', gear, up }); this.self.staminaLevel = up.stamina; }
   cmd(c: Cmd) { this.flushInputs(); this.up.send({ t: 'cmd', c }); }
+  /** The run is over for everyone and the group stays together: back to an empty ranch, with the same line to the same people. */
+  private renew(seed: number) { this.seed = seed; this.started = this.back = false; this.renewed = true; this.ended = null; this.world = new World(); this.build = new Build(); this.fast = null; this.slow = null; this.bag = null; this.me = null; this.events = []; this.slowRev = 0; this.snaps = []; this.pending = []; this.out = []; this.seq = 1; this.offset = null; this.solid.clear(); this.gone.clear(); this.errX = this.errY = this.errZ = 0; }
+  /** Set when a new round was called. Whoever looks after this client clears it. */ renewed = false;
+  /** Keeps the line open while its owner looks at another page. */
+  idle(dt: number) { this.events = []; if ((this.pingT -= dt) < 0) { this.pingT = 1; this.up.send({ t: 'ping', n: this.now() }, true); } }
   bye() { this.up.send({ t: 'bye' }); this.up.close(); }
   relink(up: Uplink) { this.up = up; this.closed = false; this.seq = 1; this.pending = []; this.out = []; this.offset = null; this.snaps = []; }
   receive(raw: unknown) {
     const m = fromHost(raw); if (!m) { this.bad++; return; }
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) this.back = true; } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break;
+      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) this.back = true; } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break; case 'again': this.renew(m.seed); break;
       case 'ev': this.events.push(...m.list); break; case 'pong': this.ping = lerp(this.ping || this.now() - m.n, this.now() - m.n, 0.3); break;
       case 'bag': this.bag = m.bag; if (this.fast) this.me = { ...this.fast.me, ...m.bag }; break;
       case 'slow': { if (m.rev < this.slowRev) break; const all = { ...this.slow, ...m } as Slow; this.slowRev = m.rev; if (all.doors && all.pieces && all.plots) this.applySlow(this.slow = all); break; }
@@ -42,7 +48,7 @@ export class Client {
   /** Start from where the host says we are, then replay the inputs it has not seen yet. */
   private reconcile(me: Me, first: boolean) {
     const p = this.self, ox = p.x, oy = p.y, oz = p.z, ol = p.lvl; this.pending = this.pending.filter((i) => i.s > me.ack); const yaw = p.yaw, pitch = p.pitch, stance = p.stance, speed = p.speed;
-    p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food;
+    p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food; p.pace = this.mods.pace;
     if (me.st === 'alive' && me.hide < 0) for (const i of this.pending) stepMover(this.world, p, i);
     if (!first) { p.yaw = yaw; p.pitch = pitch; } p.stance = stance; p.speed = speed; const jump = first || ol !== p.lvl || Math.hypot(ox - p.x, oz - p.z) > 2.5; if (jump) { this.errX = this.errY = this.errZ = 0; } else { this.errX += ox - p.x; this.errY += oy - p.y; this.errZ += oz - p.z; }
   }

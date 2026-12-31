@@ -18,17 +18,17 @@ export interface PlayerView { id: number; name: string; color: number; x: Num; y
 /** What somebody carries. */
 export interface Bag { items: string[]; pouch: { scrap: Num; wood: Num; metal: Num }; gear: Gear; fuel: Num; cans: Num }
 export type Self = Me & Bag;
-export interface Me { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; held: 0 | 1 | 2 | 3; mag: Num; make: { k: RecipeId; t: Num } | null; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num }
+export interface Me { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; held: 0 | 1 | 2 | 3; mag: Num; make: { k: RecipeId; t: Num } | null; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num; /** My part of the pot, and what walking out right now would pay with what I carry. */ share: Num; take: Num; /** Seconds until I get up by myself, or 0. */ rise: Num; /** Where the creature is, for a hunter keeping still. */ sense: Num | null }
 export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num; speed: Num; crouch: boolean; claw: boolean }
 /** kind: 0 deer, 1 hare. s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away. */
 export interface BeastView { id: Num; kind: 0 | 1; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; /** Animals near this player. */ beasts: BeastView[]; me: Me; over: boolean }
-export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; n?: Num; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[] }
+export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; n?: Num; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[]; /** Generators somebody found to be seized. */ seized: Num[]; /** The bunker: whether the slit is open, and what is left at what price. */ shop: { open: boolean; list: [GearId, Num, Num][] } }
 export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cls: ClassId; score: Num; phone: boolean; ready: boolean; /** Reached through a relay, not directly. */ relay: boolean }
 export type ToHost = { t: 'hello'; v: Num; name: string; look: Look; cls: ClassId; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'wear'; look: Look; cls: ClassId } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
 /** Only the parts that changed. The first one has them all. */
 export type SlowPart = { t: 'slow'; rev: Num } & Partial<Slow>;
-export type ToClient = Fast | SlowPart | { t: 'bag'; bag: Bag } | { t: 'ev'; list: SimEvent[] } | { t: 'welcome'; id: Num; seed: Num; running: boolean } | { t: 'lobby'; players: LobbyPlayer[]; host: Num } | { t: 'start'; seed: Num } | { t: 'move'; code: string; host: Num } | { t: 'no'; why: string } | { t: 'pong'; n: Num } | { t: 'end'; share: Num } | { t: 'rest' };
+export type ToClient = Fast | SlowPart | { t: 'bag'; bag: Bag } | { t: 'ev'; list: SimEvent[] } | { t: 'welcome'; id: Num; seed: Num; running: boolean } | { t: 'lobby'; players: LobbyPlayer[]; host: Num } | { t: 'start'; seed: Num } | { t: 'move'; code: string; host: Num } | { t: 'no'; why: string } | { t: 'pong'; n: Num } | { t: 'end'; share: Num } | { t: 'rest' } | { t: 'again'; seed: Num };
 
 type O = Record<string, any>;
 const obj = (v: unknown): v is O => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -40,11 +40,12 @@ export const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\
 export function cleanGear(v: unknown): Gear { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(GEAR) as GearId[]).map((k) => [k, int(o[k], 0, GEAR[k].max) ? o[k] : 0])) as Gear; }
 export function cleanUp(v: unknown): Upgrades { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(UPGRADES) as UpgradeId[]).map((k) => [k, int(o[k], 0, 5) ? o[k] : 0])) as Upgrades; }
 const input = (v: unknown): v is Input => obj(v) && int(v.s) && n(v.mx, -1.01, 1.01) && n(v.mz, -1.01, 1.01) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) && b(v.sprint) && b(v.crouch) && n(v.dt, 0, 0.11);
-const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook'], plain = ['unhide', 'sell', 'leave', 'med', 'eat', 'battery', 'flare', 'bandage', 'reload', 'stop'];
+const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook', 'mend'], plain = ['unhide', 'sell', 'trade', 'leave', 'med', 'eat', 'battery', 'flare', 'bandage', 'reload', 'stop'];
 export function validCmd(v: unknown): Cmd | null {
   if (!obj(v) || typeof v.c !== 'string') return null; const c = v.c;
   if (withId.includes(c)) return int(v.id) ? { c, id: v.id } as Cmd : null; if (plain.includes(c)) return { c } as Cmd;
   if (c === 'light') return b(v.on) ? { c, on: v.on } : null; if (c === 'take') return int(v.id) && int(v.i, 0, 40) ? { c, id: v.id, i: v.i } : null; if (c === 'drop') return int(v.i, 0, 40) ? { c, i: v.i } : null; if (c === 'dropmat') return (v.m === 'scrap' || v.m === 'wood' || v.m === 'metal') && int(v.n, 1, 999) ? { c, m: v.m, n: v.n } : null;
+  if (c === 'buy') return typeof v.k === 'string' && Object.hasOwn(GEAR, v.k) && int(v.n, 1, 9) ? { c, k: v.k as GearId, n: v.n } : null;
   if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null; if (c === 'lure') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null;
   if (c === 'work') return typeof v.k === 'string' && Object.hasOwn(WORK, v.k) && int(v.id, 0, 1e5) ? { c, k: v.k as WorkId, id: v.id } : null;
   if (c === 'hold') return int(v.h, 0, 3) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
@@ -69,7 +70,7 @@ const pos = (v: unknown) => obj(v) && n(v.x, -500, 500) && n(v.y, -100, 200) && 
 const MOST = WEAR.coat.list.length - 1, worn = (v: unknown) => obj(v) && PARTS.every((k) => int(v[k], 0, WEAR[k].list.length - 1));
 const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, MOST) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 6);
 const bag = (v: unknown) => obj(v) && n(v.fuel) && n(v.cans) && Array.isArray(v.items) && v.items.length < 64 && v.items.every((i: unknown) => str(i, 12)) && obj(v.pouch) && Object.values(v.pouch).every((q) => n(q, 0, 1e5)) && obj(v.gear) && Object.keys(GEAR).every((k) => int(v.gear[k], 0, 999));
-const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload].every((q) => n(q, -1e6, 1e9)) && int(v.held, 0, 3) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
+const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload, v.share, v.take, v.rise].every((q) => n(q, -1e6, 1e9)) && (v.sense === null || n(v.sense, -4, 4)) && int(v.held, 0, 3) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
 const animal = (v: unknown) => obj(v) && int(v.id) && int(v.kind, 0, 1) && n(v.x, -500, 500) && n(v.z, -500, 500) && n(v.yaw, -10, 10);
 const list = (v: unknown, max: number, f: (q: any) => boolean) => Array.isArray(v) && v.length <= max && v.every(f);
 /** Every part of the slow state, and what a good one looks like. */
@@ -90,6 +91,8 @@ const PARTS_OF: Record<string, (q: unknown) => boolean> = {
   blood: (q) => list(q, 200, (v) => Array.isArray(v) && v.length === 3 && n(v[0], -500, 500) && n(v[1], -500, 500) && n(v[2], 0, 9)),
   plots: (q) => list(q, plots.length, (v) => n(v, 0, 3)) && (q as unknown[]).length === plots.length,
   bushes: (q) => list(q, bushes.length, (v) => int(v, 0, 1)) && (q as unknown[]).length === bushes.length,
+  seized: (q) => list(q, 20, (v) => int(v, 0, 99)),
+  shop: (q) => obj(q) && b(q.open) && list(q.list, 60, (w) => Array.isArray(w) && w.length === 3 && typeof w[0] === 'string' && Object.hasOwn(GEAR, w[0]) && int(w[1], 0, 99) && int(w[2], 0, 1e5)),
 };
 /** Checks a message from the host. */
 export function fromHost(v: unknown): ToClient | null {
@@ -100,7 +103,7 @@ export function fromHost(v: unknown): ToClient | null {
     case 'slow': ok = int(v.rev) && Object.keys(v).every((k) => k === 't' || k === 'rev' || Object.hasOwn(PARTS_OF, k) && PARTS_OF[k](v[k])); break;
     case 'ev': ok = list(v.list, 400, (e) => obj(e) && str(e.e, 24) && (e.d === undefined || str(e.d, 900) || n(e.d, -1e9, 1e9)) && [e.x, e.y, e.z, e.v, e.l, e.p, e.to].every((q) => q === undefined || n(q, -1e9, 1e9))); break;
     case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running); break; case 'lobby': ok = int(v.host) && list(v.players, 4, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, MOST) && worn(p.look) && CLASS_IDS.includes(p.cls) && n(p.score, 0, 1e9) && b(p.phone) && b(p.relay)); break;
-    case 'start': ok = int(v.seed, 0, 2 ** 32); break; case 'move': ok = typeof v.code === 'string' && cleanCode(v.code) === v.code && int(v.host); break; case 'no': ok = str(v.why, 200); break; case 'pong': ok = n(v.n, 0, 1e15); break; case 'end': ok = n(v.share, 0, 1e9); break; case 'rest': ok = true; break;
+    case 'start': ok = int(v.seed, 0, 2 ** 32); break; case 'move': ok = typeof v.code === 'string' && cleanCode(v.code) === v.code && int(v.host); break; case 'no': ok = str(v.why, 200); break; case 'pong': ok = n(v.n, 0, 1e15); break; case 'end': ok = n(v.share, 0, 1e9); break; case 'rest': ok = true; break; case 'again': ok = int(v.seed, 0, 2 ** 32); break;
   }
   return ok ? v as ToClient : null;
 }
