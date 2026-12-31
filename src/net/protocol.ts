@@ -2,9 +2,11 @@
 import { GEAR, PIECES, RECIPES, UPGRADES, WORK, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
 import { CLASS_IDS, PARTS, WEAR, cleanClass, cleanLook, type ClassId, type Look } from '../data/looks';
 import type { Cmd, SimEvent, Joiner, Fire, DoorState, Felled } from '../sim/run';
-import { boulders, bushes, digs, plots, trees } from '../sim/layout';
+import { HALF, boulders, bushes, digs, plots, trees } from '../sim/layout';
 import type { Input } from '../sim/move';
 import type { Piece } from '../sim/building';
+import type { Mark } from '../sim/board';
+import { SPOTS } from '../sim/spots';
 import type { Dead } from '../sim/wildlife';
 export type { Dead };
 
@@ -23,7 +25,7 @@ export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num
 /** kind: 0 deer, 1 hare. s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away. */
 export interface BeastView { id: Num; kind: 0 | 1; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; /** Animals near this player. */ beasts: BeastView[]; me: Me; over: boolean }
-export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; n?: Num; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[] }
+export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; n?: Num; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[]; /** Places somebody has been to, by number. */ seen: Num[]; /** Marks put down for each other. */ marks: Omit<Mark, 'until'>[] }
 export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cls: ClassId; score: Num; phone: boolean; ready: boolean; /** Reached through a relay, not directly. */ relay: boolean }
 export type ToHost = { t: 'hello'; v: Num; name: string; look: Look; cls: ClassId; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'wear'; look: Look; cls: ClassId } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
 /** Only the parts that changed. The first one has them all. */
@@ -40,13 +42,14 @@ export const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\
 export function cleanGear(v: unknown): Gear { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(GEAR) as GearId[]).map((k) => [k, int(o[k], 0, GEAR[k].max) ? o[k] : 0])) as Gear; }
 export function cleanUp(v: unknown): Upgrades { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(UPGRADES) as UpgradeId[]).map((k) => [k, int(o[k], 0, 5) ? o[k] : 0])) as Upgrades; }
 const input = (v: unknown): v is Input => obj(v) && int(v.s) && n(v.mx, -1.01, 1.01) && n(v.mz, -1.01, 1.01) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) && b(v.sprint) && b(v.crouch) && n(v.dt, 0, 0.11);
-const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook'], plain = ['unhide', 'sell', 'leave', 'med', 'eat', 'battery', 'flare', 'bandage', 'reload', 'stop'];
+const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook'], plain = ['unhide', 'sell', 'leave', 'med', 'eat', 'battery', 'flare', 'bandage', 'reload', 'stop', 'unflag'];
 export function validCmd(v: unknown): Cmd | null {
   if (!obj(v) || typeof v.c !== 'string') return null; const c = v.c;
   if (withId.includes(c)) return int(v.id) ? { c, id: v.id } as Cmd : null; if (plain.includes(c)) return { c } as Cmd;
   if (c === 'light') return b(v.on) ? { c, on: v.on } : null; if (c === 'take') return int(v.id) && int(v.i, 0, 40) ? { c, id: v.id, i: v.i } : null; if (c === 'drop') return int(v.i, 0, 40) ? { c, i: v.i } : null; if (c === 'dropmat') return (v.m === 'scrap' || v.m === 'wood' || v.m === 'metal') && int(v.n, 1, 999) ? { c, m: v.m, n: v.n } : null;
   if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null; if (c === 'lure') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null;
   if (c === 'work') return typeof v.k === 'string' && Object.hasOwn(WORK, v.k) && int(v.id, 0, 1e5) ? { c, k: v.k as WorkId, id: v.id } : null;
+  if (c === 'mark') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'flag') return n(v.x, -HALF, HALF) && n(v.z, -HALF, HALF) ? { c, x: v.x, z: v.z } : null;
   if (c === 'hold') return int(v.h, 0, 3) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
   if (c === 'swap') return int(v.id) && typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) ? { c, id: v.id, k: v.k as 'wall', t: v.t as 0 } : null;
   if (c === 'build') return typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) && int(v.gx, -130, 130) && int(v.gz, -130, 130) && int(v.gy, 0, 3) && int(v.r, 0, 3) ? { c, k: v.k as 'wall', t: v.t as 0, gx: v.gx, gz: v.gz, gy: v.gy, r: v.r } : null;
@@ -89,6 +92,8 @@ const PARTS_OF: Record<string, (q: unknown) => boolean> = {
   dead: (q) => list(q, 60, (v) => animal(v) && int(v.left, 0, 1)),
   blood: (q) => list(q, 200, (v) => Array.isArray(v) && v.length === 3 && n(v[0], -500, 500) && n(v[1], -500, 500) && n(v[2], 0, 9)),
   plots: (q) => list(q, plots.length, (v) => n(v, 0, 3)) && (q as unknown[]).length === plots.length,
+  seen: (q) => list(q, SPOTS.length, (v) => int(v, 0, SPOTS.length - 1)),
+  marks: (q) => list(q, 40, (m) => pos(m) && int(m.id) && int(m.p) && ['look', 'flag', 'caught'].includes(m.k) && str(m.w, 24)),
   bushes: (q) => list(q, bushes.length, (v) => int(v, 0, 1)) && (q as unknown[]).length === bushes.length,
 };
 /** Checks a message from the host. */
