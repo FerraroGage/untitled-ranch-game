@@ -4,7 +4,7 @@ export const STEPS = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
 export const CUTS = [1, 1.25, 1.6, 2.1, 2.7, 3.5];
 export class AutoScale {
   step = 0; cutStep = 0; /** Very long frames in a row. One is a hiccup, several mean a very slow device. */ private long = 0; private t = 0; private n = 0; private sum = 0; private late = 0; private gpu = 0; private gn = 0; private cpu = 0; private good = 0; private wait = 4; private trial = 0; private rest = 0.5; /** How long it has been slow at the lowest step. */ stuck = 0;
-  constructor(private fps: number) {}
+  constructor(public fps: number) {}
   get scale() { return STEPS[this.step]; }
   get cut() { return CUTS[this.cutStep]; }
   /** ms: time since the last frame. cpu: time this thread worked on it. gpu: measured drawing time, or 0 when the device does not say. Returns true when the scale changed. */

@@ -161,6 +161,8 @@ export class View {
   /** Keeps the frame rate up by drawing fewer pixels, only while that is what it takes. */
   autoScale(ms: number, cpu: number) { if (this.auto.frame(ms, cpu, this.clock.take())) { this.post.setScale(this.auto.scale); U.uCut.value = this.q.cut * this.auto.cut; } }
   /** Seconds this device has been too slow with everything already cut. */
+  /** The player's own limit changes what counts as too slow. */
+  setCap(cap: number) { this.auto.fps = cap ? Math.min(cap * 0.8, Math.max(60, this.q.fps)) : this.q.fps; }
   get stuck() { return this.auto.stuck; }
   /** For checks: sets how much is cut by hand. */
   cut(n: number) { U.uCut.value = this.q.cut * n; }

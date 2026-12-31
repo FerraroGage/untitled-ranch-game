@@ -4,6 +4,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'ranch', privileges: { standard:
 // Progress lives here, apart from the program, so updates and reinstalls never touch it. Do not change this path, even if the game is renamed.
 app.setPath('userData', path.join(app.getPath('appData'), 'Untitled Ranch Game'));
 app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// VSync has to be chosen before the window exists, so the game leaves a note here for next time.
+const VSYNC = path.join(app.getPath('userData'), 'vsync-off'); if (fs.existsSync(VSYNC)) { app.commandLine.appendSwitch('disable-gpu-vsync'); app.commandLine.appendSwitch('disable-frame-rate-limit'); }
+ipcMain.on('vsync', (_, on) => { try { if (on) fs.rmSync(VSYNC, { force: true }); else fs.writeFileSync(VSYNC, ''); } catch { /* it stays as it was */ } });
 if (!app.requestSingleInstanceLock() && !process.env.RANCH_TEST) app.quit();
 const ROOT = path.join(__dirname, 'app'); let win = null;
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
