@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDINGS, CAMPS, HALF, buildingAt, dug, groundY, openings, roadDist, trees } from '../sim/layout';
-import { clamp, smooth } from '../core/rng';
+import { clamp, hash, smooth } from '../core/rng';
 import { RISE, SIZE, SPOTS, STEP } from '../data/bake';
 
 export type Level = 'low' | 'medium' | 'high';
@@ -164,6 +164,15 @@ function simple(q: THREE.Material, low: boolean) {
   const p = q as THREE.MeshPhysicalMaterial; if (!p.isMeshPhysicalMaterial) return q; const glass = p.transmission > 0; if (glass) { p.transmission = 0; p.transparent = true; p.opacity = 0.3; p.depthWrite = false; } if (!low && !glass) return q;
   const s = new THREE.MeshStandardMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(s, p); s.defines = { STANDARD: '' }; return s;
 }
+/** Cloth and hide come with bumps only. Their color and dullness are plain enough to work out here, which saves a download. */
+const WOVEN: Record<string, (x: number, y: number, n: number) => number> = {
+  denmin_fabric_02: (x, y, n) => 150 + ((x + y) % 4 < 2 ? 16 : -14) + (n - 0.5) * 62, brown_leather: (_x, _y, n) => 122 + (n - 0.5) * 78,
+};
+function woven(name: string, set: string) {
+  const N = 128, d = new Uint8Array(N * N * 4), arm = name.endsWith('_arm'), soft = (x: number, y: number, s: number) => { const X = x / s, Y = y / s, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, q = N / s, h = (u: number, v: number) => hash(set, (u + q) % q, (v + q) % q) % 1000 / 1000, e = a * a * (3 - 2 * a), g = b * b * (3 - 2 * b); return (h(i, j) * (1 - e) + h(i + 1, j) * e) * (1 - g) + (h(i, j + 1) * (1 - e) + h(i + 1, j + 1) * e) * g; };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = soft(i, j, 32) * 0.5 + soft(i, j, 8) * 0.3 + soft(i, j, 4) * 0.2, v = Math.max(0, Math.min(255, WOVEN[set](i, j, n))), q = (j * N + i) * 4, hide = set === 'brown_leather'; d.set(arm ? [255, hide ? 150 + n * 60 : 236, 0, 255] : hide ? [v, v * 0.68, v * 0.44, 255] : [v, v, v, 255], q); }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; return t;
+}
 export class Kit {
   ktx: KTX2Loader; gltf: GLTFLoader; mgr = new THREE.LoadingManager(); private texs = new Map<string, Promise<THREE.Texture>>(); mats = new Map<string, THREE.MeshStandardMaterial>(); models = new Map<string, THREE.Group>(); map!: ReturnType<typeof makeMap>; land: Land;
   constructor(public r: THREE.WebGLRenderer, public q: Quality) {
@@ -172,7 +181,7 @@ export class Kit {
   tex(name: string, srgb = false): Promise<THREE.Texture> {
     // The lowest setting leaves out bumps and roughness, which is also a much smaller download.
     if (this.q.min && /_(normal|arm)$/.test(name)) { const flat = new THREE.DataTexture(new Uint8Array(name.endsWith('arm') ? [255, 220, 0, 255] : [128, 128, 255, 255]), 1, 1); flat.needsUpdate = true; return Promise.resolve(flat); }
-    let p = this.texs.get(name); if (!p) { p = this.ktx.loadAsync(`tex/${name}.ktx2`).then((t) => { this.smaller(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
+    let p = this.texs.get(name); if (!p) { const set = name.replace(/_(color|arm)$/, ''); p = (set !== name && set in WOVEN ? Promise.resolve(woven(name, set) as THREE.Texture) : this.ktx.loadAsync(`tex/${name}.ktx2`)).then((t) => { this.smaller(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.q.aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; }); this.texs.set(name, p); } return p; }
   /** Phones leave out the largest size of every big picture. Their screens are too small to show it, and memory is what they run out of. */
   private cutDown = new WeakSet<THREE.Texture>(); private smaller(t: THREE.Texture | null) { const c = t as THREE.CompressedTexture | null; if (!c || this.q.level !== 'low' || this.cutDown.has(c)) return; this.cutDown.add(c); const m = c.mipmaps; if (!m || m.length < 4 || m[0].width < 1024) return; const rest = c.mipmaps = m.slice(1); (c as unknown as { image: unknown }).image = { width: rest[0].width, height: rest[0].height }; c.needsUpdate = true; }
   mat(name: string): THREE.MeshStandardMaterial {
