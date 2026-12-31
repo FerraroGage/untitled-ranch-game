@@ -11,7 +11,7 @@ export const MOST = 2.2;
 const PLAN = {
   low: { k: 8, b: [21, 11], seg: [3, 2], r: [3.2, 5.6, 15, 34], cards: [2, 2], thick: 1.7, px: 0.0018, atlas: 384 },
   medium: { k: 8, b: [18, 8], seg: [4, 2], r: [5.5, 11.5, 23, 48], cards: [2, 2], thick: 1.12, px: 0.0009, atlas: 384 },
-  high: { k: 8, b: [28, 13], seg: [5, 2], r: [6.5, 13.5, 27, 62], cards: [2, 2], thick: 1, px: 0.0007, atlas: 512 },
+  high: { k: 8, b: [28, 13], seg: [5, 2], r: [6.5, 13.1, 27, 62], cards: [2, 2], thick: 1, px: 0.0007, atlas: 512 },
 };
 const FAR = 3; // one tuft in this many is left in the furthest ring
 /** Width and height each kind of tuft may fill, for its picture: meadow grass, bunchgrass with seed heads, short turf, reeds. */

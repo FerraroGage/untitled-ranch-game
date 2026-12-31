@@ -1,8 +1,13 @@
 name: Android check
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+    inputs:
+      skip: { description: 'JSON list of things to leave out, one phone each', default: '[""]' }
 permissions: { contents: read }
 jobs:
   phone:
+    strategy: { fail-fast: false, matrix: { skip: "${{ fromJSON(inputs.skip) }}" } }
+    env: { SKIP: "${{ matrix.skip }}" }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -35,8 +40,9 @@ jobs:
         run: free -m; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -20
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots }
+        with: { name: "shots${{ strategy.job-index }}", path: shots }
   update:
+    if: inputs.skip == '[""]'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
