@@ -3,12 +3,14 @@ import type { Client } from '../net/client';
 import type { Input } from '../input/input';
 import { BUILDINGS } from '../sim/layout';
 interface Step { id: string; when: (c: Client) => boolean; done: (c: Client, f: Flags) => boolean; text: (d: Input['device']) => string; }
-export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; made: number; shot: number; worked: number; dressed: number; farmed: number; cooked: number }
+export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; marked: boolean; made: number; shot: number; worked: number; dressed: number; farmed: number; cooked: number }
 const k = (d: Input['device'], key: string, pad: string, touch: string) => d === 'touch' ? touch : `<kbd>${d === 'pad' ? pad : key}</kbd>`;
 const day = (c: Client, t = 0) => c.fast!.phase === 'day' && c.fast!.night === 1 && c.fast!.pt > t, night = (c: Client, t = 0) => c.fast!.phase === 'night' && c.fast!.pt > t;
 const STEPS: Step[] = [
   { id: 'move', when: () => true, done: (_, f) => f.moved > 5 && f.looked > 0.6, text: (d) => d === 'touch' ? 'Left thumb walks. Push it all the way to run. Right thumb looks around.' : d === 'pad' ? 'Left stick walks, right stick looks.' : '<kbd>W A S D</kbd> to walk, mouse to look, <kbd>Shift</kbd> to run.' },
   { id: 'house', when: (c) => day(c), done: (c) => BUILDINGS.some((b) => Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 13), text: () => 'You have until dark. Follow the road to the farmhouse.' },
+  { id: 'map', when: (c) => day(c, 25), done: (_, f) => f.bag, text: (d) => `${k(d, 'M', 'the view button', 'The map button')} opens the map. Places are filled in once you have been there.` },
+  { id: 'mark', when: (c) => c.fast!.players.length > 1 && day(c, 45), done: (_, f) => f.marked, text: (d) => `${k(d, 'Z', 'up', 'The flag button')} marks what you look at, so your friends can see it.` },
   { id: 'search', when: (c) => day(c), done: (_, f) => f.searched > 1, text: (d) => `Search drawers, shelves and crates. Hold ${k(d, 'E', 'A', 'the hand button')}.` },
   { id: 'bag', when: (c) => (c.me?.items.length ?? 0) > 0, done: (_, f) => f.bag, text: (d) => `Loot sells at the drop box by the gate. ${k(d, 'Tab', 'Y', 'The backpack button')} shows what you carry, and a map.` },
   { id: 'gather', when: (c) => day(c, 60), done: (_, f) => f.gathered > 1, text: () => 'Gather wood and scrap from piles. You need it to board up doors and windows.' },
@@ -31,7 +33,7 @@ const STEPS: Step[] = [
 /** Seconds a tip stays: long enough to read it, never longer. Every control is also listed under Pause. */
 export const readFor = (text: string) => Math.max(4, Math.min(8, 2 + text.replace(/<[^>]*>/g, '').length * 0.06));
 export class Teach {
-  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false, made: 0, shot: 0, worked: 0, dressed: 0, farmed: 0, cooked: 0 }; private gap = 2.5;
+  private now: Step | null = null; private t = 0; flags: Flags = { moved: 0, looked: 0, searched: 0, gathered: 0, built: 0, lit: false, hid: false, bag: false, watch: false, crouched: 0, fire: false, sold: false, marked: false, made: 0, shot: 0, worked: 0, dressed: 0, farmed: 0, cooked: 0 }; private gap = 2.5;
   constructor(private taught: string[], private save: () => void) {}
   update(c: Client, dt: number, d: Input['device'], busy: boolean): string | null {
     if (!c.fast || !c.me || c.me.st !== 'alive') return null; if (this.now) { const say = this.now.text(d); if (!busy) this.t += dt; const did = this.now.done(c, this.flags) && this.t > 1.2; if (did || this.t > readFor(say)) { this.taught.push(this.now.id); this.save(); this.now = null; this.gap = did ? 3 : 7; return null; } return busy ? null : say; }
