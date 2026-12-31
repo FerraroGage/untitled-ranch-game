@@ -17,7 +17,8 @@ import { Updater } from './net/update';
 import { bringHome, buyGear, buyTokens, buyUpgrade, exportSave, importSave, packOut, readSave, writeSave, type SaveData, type Settings } from './save/save';
 import type { SimEvent } from './sim/run';
 import { weatherAt, darkness } from './sim/sky';
-import { benches, buildingAt, groundY, props, trees, digs, boulders } from './sim/layout';
+import { benches, buildingAt, groundY, props, trees, digs, boulders, containers } from './sim/layout';
+import { containerAt, openSounds } from './render/openables';
 import { PLAYER } from './data/balance';
 import type { Choice } from './render/kit';
 
@@ -39,6 +40,11 @@ function pickLevel(): Choice { const q = (params.get('q') ?? save.settings.quali
 function guessLevel(): Choice { const c = document.createElement('canvas').getContext('webgl2'), e = c?.getExtension('WEBGL_debug_renderer_info'), gpu = String(c && e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''); c?.getExtension('WEBGL_lose_context')?.loseContext(); const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8, cores = navigator.hardwareConcurrency ?? 4; if (/SwiftShader|Basic Render|llvmpipe/i.test(gpu) || /Adreno \(TM\) [2-5]\d\d|Mali-(4|T|G3\d|G5[12])|PowerVR (SGX|Rogue G|Rogue GE8)|HD Graphics( [2-5]\d{3}|\b(?! ?\d))|GMA/i.test(gpu) || memory <= 2 || cores <= 2) return 'lowest'; if (phone) return ipad || (/Adreno \(TM\) (7[3-9]|8)|Mali-G7[1-9]\d|Immortalis|Xclipse/.test(gpu) && (navigator.hardwareConcurrency ?? 4) >= 8) ? 'medium' : 'low'; return /Intel|UHD|Iris|Vega \d\b|Radeon\(TM\) Graphics/i.test(gpu) && !/Arc/i.test(gpu) ? 'medium' : 'high'; }
 
 // ---- starting a run
+/** Opening a container: heard from where it stands. */
+function opening(k: (typeof containers)[number]) { const r = 0.93 + Math.random() * 0.14; for (const [name, rate, v, delay] of openSounds(k.kind)) void sound.play(name, { x: k.x, y: k.y, z: k.z, l: k.lvl, v, rate: rate * r, delay, ref: 2 }); }
+/** What this player has a hand in, so it swings open while the button is held. */
+let rummaged = -1, rummagedAt = 0;
+function rummage(id: number) { if (view.open.hand === id) { if (id >= 0) rummagedAt = performance.now(); return; } view.open.hand = id; if (id < 0) return; rummaged = id; rummagedAt = performance.now(); opening(containers[id]); }
 function resetRun() { yaw = 0; pitch = 0; crouch = building = watch = false; piece = 'foundation'; tier = 0; rot = 0; target = null; useDown = false; useT = 0; placing = 0; settled = false; lastSt = ''; searched = new Set(); night = 0; sold = 0; spectate = 0; reconnect = 0; noteOpen = false; aiming = false; fired = firedT = gapT = 0; wasMaking = ''; sound.heal(); }
 const packed = () => { const p = clone(ui.pack ?? save.stash); for (const k of Object.keys(GEAR) as GearId[]) p[k] = Math.min(p[k], save.stash[k]); return p; };
 /** This device runs the game, and plays in it too. */
@@ -146,7 +152,7 @@ async function install() { const p = (window as unknown as { ranchInstall?: { pr
 // ---- what happened
 const radios = props.filter((p) => /radio|Television/.test(p.m));
 function onEvent(e: SimEvent) {
-  const c = client!, mine = e.p === c.id, gun = ([1, 2, 3] as GunId[]).find((g) => GUNS[g].gear === e.e); if (gun && mine) { fired = Math.max(0, fired - 1); return; } view.event(e, c.id, c.world); if (gun) { void sound.shot(GUNS[gun].gear, GUNS[gun].deaf, { x: e.x!, y: e.y!, z: e.z!, l: e.l ?? 0 }, false); return; } if (e.x !== undefined && sound.has(e.e)) void sound.play(e.e, { x: e.x, y: e.y ?? 1, z: e.z!, v: e.v ?? 1, l: e.l ?? 0 }); const T = teach?.flags;
+  const c = client!, mine = e.p === c.id, gun = ([1, 2, 3] as GunId[]).find((g) => GUNS[g].gear === e.e); if (gun && mine) { fired = Math.max(0, fired - 1); return; } view.event(e, c.id, c.world); if (e.e === 'search') { const k = containerAt(e.x!, e.z!, e.l ?? 0); if (k && !(k.id === rummaged && performance.now() - rummagedAt < 3000)) opening(k); } if (gun) { void sound.shot(GUNS[gun].gear, GUNS[gun].deaf, { x: e.x!, y: e.y!, z: e.z!, l: e.l ?? 0 }, false); return; } if (e.x !== undefined && sound.has(e.e)) void sound.play(e.e, { x: e.x, y: e.y ?? 1, z: e.z!, v: e.v ?? 1, l: e.l ?? 0 }); const T = teach?.flags;
   switch (e.e) {
     case 'say': ui.say(String(e.d)); break; case 'found': { const l = JSON.parse(String(e.d)) as string[]; if (e.v !== undefined && l.length === 0) searched.add(e.v); const names = new Map<string, number>(); for (const i of l) { const n = LOOT[i as LootId]?.name ?? GEAR[i as GearId]?.name ?? (i === 'food' ? 'Canned food' : i === 'fuel' ? 'Fuel can' : i); names.set(n, (names.get(n) ?? 0) + 1); } ui.say(l.length ? [...names].map(([n, k]) => k > 1 ? `${n} x${k}` : n).join(', ') : 'Nothing in here'); if (T) T.searched++; break; }
     case 'note': { const id = String(e.d); if (!save.notes.includes(id)) { save.notes.push(id); persist(); } noteOpen = true; void sound.play('paper', undefined, 'fx', 0.8); openPaper(() => ui.note(id)); break; }
@@ -177,7 +183,7 @@ function runFrame(c: Client, dt: number, look: { yaw: number; pitch: number }) {
   if (view.playing) { filmT += dt; const g = { x: 0, y: groundY(0, 147) + 1.2, z: 147, l: 0 as const }; while (cues.length && filmT >= cues[0][0]) { const [, n, v] = cues.shift()!; void sound.play(n, { ...g, v }); } } const free = input.active && !settled && !view.playing; c.move({ mx: free ? input.mx : 0, mz: free ? -input.mz : 0, yaw, pitch, sprint: input.sprint, crouch, dt }); const T = teach?.flags; if (T) { T.moved += c.self.speed * dt; T.looked += Math.abs(look.yaw); if (crouch && c.self.speed > 0.4) T.crouched += dt; }
   const evs = c.events; c.events = []; for (const e of evs) onEvent(e); if (f.night !== night) { night = f.night; searched.clear(); }
   // Using things.
-  target = free && !ui.overKind ? findTarget(c, yaw, pitch, searched) : null; let fill = 0; if (useDown && target) { if (target.key !== useKey) { useKey = target.key; useT = 0; } const was = useT; useT += dt; if (target.hold === 0) { if (was === 0) { useDown = false; if (target.kind === 'bench' || target.kind === 'need') { openMake(); target = null; } else c.cmd(target.cmd); } } else { fill = Math.min(1, useT / target.hold); if (useT >= target.hold) { c.cmd(target.cmd); const again = ['pile', 'work', 'farm', 'berries'].includes(target.kind); useT = again ? 0.0001 : 0; if (!again) useDown = false; } } } else if (useDown) useT = 0;
+  target = free && !ui.overKind ? findTarget(c, yaw, pitch, searched) : null; rummage(useDown && target?.cmd?.c === 'search' ? target.cmd.id : -1); let fill = 0; if (useDown && target) { if (target.key !== useKey) { useKey = target.key; useT = 0; } const was = useT; useT += dt; if (target.hold === 0) { if (was === 0) { useDown = false; if (target.kind === 'bench' || target.kind === 'need') { openMake(); target = null; } else c.cmd(target.cmd); } } else { fill = Math.min(1, useT / target.hold); if (useT >= target.hold) { c.cmd(target.cmd); const again = ['pile', 'work', 'farm', 'berries'].includes(target.kind); useT = again ? 0.0001 : 0; if (!again) useDown = false; } } } else if (useDown) useT = 0;
   // The tool swings while you hold, and lands exactly when the stroke counts.
   if (useDown && target?.kind === 'work' && target.cmd.c === 'work') { fr.work = WORK[target.cmd.k].n; fr.stroke = useT / target.hold; } else fr.work = 0;
   // Building.
