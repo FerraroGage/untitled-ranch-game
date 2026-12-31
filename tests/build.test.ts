@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLASSES, CLASS_IDS, OUTFITS, PARTS, WEAR, cleanClass, cleanLook } from '../src/data/looks';
-import { NO_GEAR, NO_UPGRADES, PIECES, REFUND, TIERS, UNDO, BUILD_GROUPS, type PieceKind, type Tier, backpackSlots } from '../src/data/balance';
+import { NO_GEAR, NO_MATS, NO_UPGRADES, PIECES, REFUND, TIERS, UNDO, BUILD_GROUPS, type PieceKind, type Tier, backpackSlots } from '../src/data/balance';
 import { Build, maxHp } from '../src/sim/building';
 import { Sim } from '../src/sim/run';
 import { validCmd } from '../src/net/protocol';
@@ -11,7 +11,7 @@ import fs from 'node:fs';
 const put = (b: Build, k: PieceKind, gx: number, gz: number, gy = 0, r = 0, t: Tier = 1) => { const c = b.check(k, gx, gz, gy, r); if (!c.ok) throw new Error(`${k}: ${c.why}`); return b.add(c.piece, t); };
 /** Open, flat ground with room for a floor. */
 const spot = () => { for (let x = -30; x < 30; x++) for (let z = 20; z < 60; z++) { const b = new Build(); if ([0, 1].every((i) => { const c = b.check('foundation', x + i, z, 0, 0); if (!c.ok) return false; b.add(c.piece, 1); return true; })) return [x, z]; } throw new Error('no room'); };
-const [X, Z] = spot(), make = () => { const s = new Sim(5), p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES } }); p.pouch = { scrap: 9, wood: 9, metal: 9 } as typeof p.pouch; p.x = X * 2 + 1; p.z = Z * 2 + 3; p.y = s.world.floorAt(p.x, p.z, 80, 0); return { s, p }; };
+const [X, Z] = spot(), make = () => { const s = new Sim(5), p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES } }); p.pouch = { ...NO_MATS, scrap: 9, wood: 9, metal: 9 }; p.x = X * 2 + 1; p.z = Z * 2 + 3; p.y = s.world.floorAt(p.x, p.z, 80, 0); return { s, p }; };
 describe('building', () => {
   it('holds a roof on a full wall but not on a half wall', () => { const b = new Build(); put(b, 'foundation', X, Z); const w = put(b, 'half', X, Z); expect(b.check('roof', X, Z, 0, 0).ok).toBe(false); expect(b.swap(w.id, 'wall', 1)).toBe(''); w.k = 'wall'; expect(b.check('roof', X, Z, 0, 0).ok).toBe(true); });
   it('will not turn a wall into a half wall while a roof rests on it', () => { const b = new Build(); put(b, 'foundation', X, Z); const w = put(b, 'wall', X, Z); put(b, 'roof', X, Z); expect(b.swap(w.id, 'half', 1)).toContain('rests'); expect(b.swap(w.id, 'window', 1)).toBe(''); expect(w.k).toBe('wall'); });

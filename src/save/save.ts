@@ -23,7 +23,7 @@ export function buyTokens(s: SaveData, n = 1): boolean { if (n < 1 || s.cash < n
 export function buyUpgrade(s: SaveData, u: UpgradeId): boolean { const l = s.upgrades[u], c = UPGRADE_COST[l]; if (c === undefined || s.tokens < c) return false; s.tokens -= c; s.upgrades[u]++; return true; }
 /** Moves gear from the shelf to the ranch, and back home again. */
 export function packOut(s: SaveData, take: Gear): Gear { const g = { ...NO_GEAR }; for (const k of Object.keys(GEAR) as GearId[]) { g[k] = Math.max(0, Math.min(s.stash[k], Math.floor(take[k] ?? 0))); s.stash[k] -= g[k]; } s.out = { ...g }; return g; }
-export function bringHome(s: SaveData, g: Gear) { for (const k of Object.keys(GEAR) as GearId[]) s.stash[k] = Math.min(GEAR[k].max, s.stash[k] + Math.max(0, g[k] ?? 0)); s.out = null; }
+export function bringHome(s: SaveData, g: Gear) { for (const k of Object.keys(GEAR) as GearId[]) if (!GEAR[k].stays) s.stash[k] = Math.min(GEAR[k].max, s.stash[k] + Math.max(0, g[k] ?? 0)); s.out = null; }
 const DB = 'ranch', STORE = 'save', COPY = 'ranch-save';
 /** One stored copy: the save, when it was written, and whether it was started only because the real one could not be read. */
 type Stored = SaveData & { at?: number; blank?: boolean };

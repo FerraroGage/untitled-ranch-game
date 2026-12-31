@@ -1,10 +1,11 @@
 /** Messages between devices. Everything that arrives is checked here before the game sees it. */
-import { GEAR, PIECES, RECIPES, UPGRADES, WORK, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
+import { BOOSTS, GEAR, JUNK, LOOT, MATS, PIECES, RECIPES, UPGRADES, WORK, type BoostId, type GunId, type JunkId, type LootId, type MatId, type Mats, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
 import { CLASS_IDS, PARTS, WEAR, cleanClass, cleanLook, type ClassId, type Look } from '../data/looks';
 import type { Cmd, SimEvent, Joiner, Fire, DoorState, Felled } from '../sim/run';
 import { boulders, bushes, digs, plots, trees } from '../sim/layout';
 import type { Input } from '../sim/move';
 import type { Piece } from '../sim/building';
+import type { Drop, Junk } from '../sim/goods';
 import type { Dead } from '../sim/wildlife';
 export type { Dead };
 
@@ -16,14 +17,14 @@ export const cleanCode = (s: string) => { const c = s.toUpperCase().replace(/[^A
 export type Num = number;
 export interface PlayerView { id: number; name: string; color: number; x: Num; y: Num; z: Num; lvl: 0 | 1; yaw: Num; pitch: Num; speed: Num; st: 'alive' | 'down' | 'dead' | 'left'; crouch: boolean; light: boolean; good: boolean; held: number; hide: boolean; downT: Num; gone: boolean; bat: Num }
 /** What somebody carries. */
-export interface Bag { items: string[]; pouch: { scrap: Num; wood: Num; metal: Num }; gear: Gear; fuel: Num; cans: Num }
+export interface Bag { items: string[]; pouch: Mats; gear: Gear; fuel: Num; /** Shots left in rough work, by gun. */ life: Num[]; /** Stored close enough to work with. */ near: { mats: Mats; items: LootId[] } | null; /** What they are looking into: a container and its contents, or a chest. */ open: { k: 'box' | 'chest'; id: Num; items: string[]; mats?: Mats; gear?: Partial<Gear> } | null }
 export type Self = Me & Bag;
-export interface Me { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; held: 0 | 1 | 2 | 3; mag: Num; make: { k: RecipeId; t: Num } | null; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num }
+export interface Me { hp: Num; warm: Num; food: Num; stam: Num; tired: boolean; bat: Num; light: boolean; held: 0 | GunId; mag: Num; /** Whole seconds left of everything that is working. */ boost: Partial<Record<BoostId, Num>>; carry: JunkId | ''; make: { k: RecipeId; t: Num } | null; hide: Num; payout: Num; ack: Num; x: Num; y: Num; z: Num; vy: Num; lvl: 0 | 1; st: PlayerView['st']; downT: Num; sheltered: boolean; ground: boolean; reload: Num }
 export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num; speed: Num; crouch: boolean; claw: boolean }
 /** kind: 0 deer, 1 hare. s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away. */
 export interface BeastView { id: Num; kind: 0 | 1; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; /** Animals near this player. */ beasts: BeastView[]; me: Me; over: boolean }
-export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; n?: Num; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[] }
+export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: Drop[]; junk: Junk[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; /** Containers somebody has looked into, and how many things are still in there. */ searched: [Num, Num][]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[] }
 export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cls: ClassId; score: Num; phone: boolean; ready: boolean; /** Reached through a relay, not directly. */ relay: boolean }
 export type ToHost = { t: 'hello'; v: Num; name: string; look: Look; cls: ClassId; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'wear'; look: Look; cls: ClassId } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
 /** Only the parts that changed. The first one has them all. */
@@ -40,14 +41,18 @@ export const cleanName = (s: unknown) => (typeof s === 'string' ? s.replace(/[^\
 export function cleanGear(v: unknown): Gear { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(GEAR) as GearId[]).map((k) => [k, int(o[k], 0, GEAR[k].max) ? o[k] : 0])) as Gear; }
 export function cleanUp(v: unknown): Upgrades { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(UPGRADES) as UpgradeId[]).map((k) => [k, int(o[k], 0, 5) ? o[k] : 0])) as Upgrades; }
 const input = (v: unknown): v is Input => obj(v) && int(v.s) && n(v.mx, -1.01, 1.01) && n(v.mz, -1.01, 1.01) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) && b(v.sprint) && b(v.crouch) && n(v.dt, 0, 0.11);
-const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook'], plain = ['unhide', 'sell', 'leave', 'med', 'eat', 'battery', 'flare', 'bandage', 'reload', 'stop'];
+const has = (o: object, k: unknown): k is string => typeof k === 'string' && Object.hasOwn(o, k);
+const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook', 'chest', 'stow', 'scrap', 'lift', 'rack'], plain = ['unhide', 'sell', 'leave', 'reload', 'stop', 'close'];
 export function validCmd(v: unknown): Cmd | null {
   if (!obj(v) || typeof v.c !== 'string') return null; const c = v.c;
   if (withId.includes(c)) return int(v.id) ? { c, id: v.id } as Cmd : null; if (plain.includes(c)) return { c } as Cmd;
-  if (c === 'light') return b(v.on) ? { c, on: v.on } : null; if (c === 'take') return int(v.id) && int(v.i, 0, 40) ? { c, id: v.id, i: v.i } : null; if (c === 'drop') return int(v.i, 0, 40) ? { c, i: v.i } : null; if (c === 'dropmat') return (v.m === 'scrap' || v.m === 'wood' || v.m === 'metal') && int(v.n, 1, 999) ? { c, m: v.m, n: v.n } : null;
-  if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null; if (c === 'lure') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null;
+  if (c === 'light') return b(v.on) ? { c, on: v.on } : null; if (c === 'take') return int(v.id) && int(v.i, -1, 40) ? { c, id: v.id, i: v.i } : null; if (c === 'drop') return int(v.i, 0, 40) ? { c, i: v.i } : null; if (c === 'dropmat') return has(MATS, v.m) && int(v.n, 1, 999) ? { c, m: v.m as MatId, n: v.n } : null;
+  if (c === 'dropgear') return has(GEAR, v.k) ? { c, k: v.k as GearId } : null; if (c === 'put') return n(v.x, -300, 300) && n(v.z, -300, 300) && int(v.r, 0, 3) ? { c, x: v.x, z: v.z, r: v.r } : null;
+  if (c === 'use') return has(GEAR, v.k) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, k: v.k as GearId, yaw: v.yaw, pitch: v.pitch } : null;
+  if (c === 'stash') return int(v.id) && (v.w === 'mat' ? has(MATS, v.k) : v.w === 'loot' ? has(LOOT, v.k) : v.w === 'gear' && has(GEAR, v.k)) && int(v.n, -999, 999) && v.n !== 0 ? { c, id: v.id, w: v.w, k: v.k, n: v.n } : null;
+  if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null;
   if (c === 'work') return typeof v.k === 'string' && Object.hasOwn(WORK, v.k) && int(v.id, 0, 1e5) ? { c, k: v.k as WorkId, id: v.id } : null;
-  if (c === 'hold') return int(v.h, 0, 3) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
+  if (c === 'hold') return int(v.h, 0, 8) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
   if (c === 'swap') return int(v.id) && typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) ? { c, id: v.id, k: v.k as 'wall', t: v.t as 0 } : null;
   if (c === 'build') return typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) && int(v.gx, -130, 130) && int(v.gz, -130, 130) && int(v.gy, 0, 3) && int(v.r, 0, 3) ? { c, k: v.k as 'wall', t: v.t as 0, gx: v.gx, gz: v.gz, gy: v.gy, r: v.r } : null;
   return null;
@@ -67,9 +72,11 @@ export function fromClient(v: unknown): ToHost | null {
 }
 const pos = (v: unknown) => obj(v) && n(v.x, -500, 500) && n(v.y, -100, 200) && n(v.z, -500, 500) && int(v.lvl, 0, 1);
 const MOST = WEAR.coat.list.length - 1, worn = (v: unknown) => obj(v) && PARTS.every((k) => int(v[k], 0, WEAR[k].list.length - 1));
-const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, MOST) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 6);
-const bag = (v: unknown) => obj(v) && n(v.fuel) && n(v.cans) && Array.isArray(v.items) && v.items.length < 64 && v.items.every((i: unknown) => str(i, 12)) && obj(v.pouch) && Object.values(v.pouch).every((q) => n(q, 0, 1e5)) && obj(v.gear) && Object.keys(GEAR).every((k) => int(v.gear[k], 0, 999));
-const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload].every((q) => n(q, -1e6, 1e9)) && int(v.held, 0, 3) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
+const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, MOST) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 20);
+const mats = (v: unknown) => obj(v) && Object.keys(MATS).every((k) => n(v[k], 0, 1e5)), names = (v: unknown, max: number) => Array.isArray(v) && v.length < max && v.every((i: unknown) => str(i, 12));
+const opened = (v: unknown) => v === null || (obj(v) && (v.k === 'box' || v.k === 'chest') && int(v.id) && names(v.items, 200) && (v.mats === undefined || mats(v.mats)) && (v.gear === undefined || (obj(v.gear) && Object.entries(v.gear).every(([k, q]) => has(GEAR, k) && int(q, 0, 999)))));
+const bag = (v: unknown) => obj(v) && n(v.fuel) && names(v.items, 64) && mats(v.pouch) && list(v.life, 12, (q) => n(q, 0, 999)) && (v.near === null || (obj(v.near) && mats(v.near.mats) && names(v.near.items, 400))) && opened(v.open) && obj(v.gear) && Object.keys(GEAR).every((k) => int(v.gear[k], 0, 999));
+const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload].every((q) => n(q, -1e6, 1e9)) && int(v.held, 0, 8) && obj(v.boost) && Object.entries(v.boost).every(([k, q]) => has(BOOSTS, k) && int(q, 0, 999)) && (v.carry === '' || has(JUNK, v.carry)) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
 const animal = (v: unknown) => obj(v) && int(v.id) && int(v.kind, 0, 1) && n(v.x, -500, 500) && n(v.z, -500, 500) && n(v.yaw, -10, 10);
 const list = (v: unknown, max: number, f: (q: any) => boolean) => Array.isArray(v) && v.length <= max && v.every(f);
 /** Every part of the slow state, and what a good one looks like. */
@@ -79,10 +86,11 @@ const PARTS_OF: Record<string, (q: unknown) => boolean> = {
   piles: (q) => list(q, 200, (v) => n(v)),
   gens: (q) => list(q, 20, (v) => n(v)),
   fires: (q) => list(q, 200, (f) => pos(f) && n(f.t) && str(f.kind, 8)),
-  drops: (q) => list(q, 400, (d) => pos(d) && int(d.id) && str(d.item, 12) && (d.n === undefined || int(d.n, 0, 1e5))),
+  drops: (q) => list(q, 400, (d) => pos(d) && int(d.id) && str(d.item, 12) && (d.n === undefined || int(d.n, 0, 1e5)) && (d.g === undefined ? has(LOOT, d.item) || has(MATS, d.item) : has(GEAR, d.item))),
+  junk: (q) => list(q, 200, (j) => obj(j) && int(j.id) && has(JUNK, j.k) && n(j.x, -500, 500) && n(j.y, -100, 200) && n(j.z, -500, 500) && int(j.r, 0, 3) && n(j.hp)),
   notes: (q) => list(q, 40, (d) => pos(d) && str(d.note, 6)),
   carcass: (q) => q === null || (obj(q) && n(q.x) && n(q.z)),
-  searched: (q) => list(q, 400, (v) => int(v)),
+  searched: (q) => list(q, 400, (v) => Array.isArray(v) && v.length === 2 && int(v[0]) && int(v[1], 0, 99)),
   felled: (q) => list(q, 5000, (f) => obj(f) && int(f.i, 0, trees.length - 1) && n(f.a, -20, 20) && n(f.left, 0, 99)),
   rocks: (q) => list(q, boulders.length, (v) => int(v, 0, 99)),
   soil: (q) => list(q, digs.length, (v) => int(v, 0, 99)),

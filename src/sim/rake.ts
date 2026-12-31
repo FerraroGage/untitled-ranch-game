@@ -1,6 +1,6 @@
 /** The Rake. An animal that listens, looks and remembers. It never knows where anyone is unless it heard or saw them, and every choice it makes weighs the night against a roll of the dice.
  *  By day it keeps its distance: it shadows people from cover, copies the calls of animals, and is gone the moment it is seen. By night it hunts. */
-import { BEASTS, RAKE, TIME, boldness } from '../data/balance';
+import { BEASTS, RAKE, SCARE, TIME, boldness } from '../data/balance';
 import { Rng, angDiff, clamp } from '../core/rng';
 import { type Level, BUILDINGS, CLEARINGS, buildingAt, generators, hatches, hides, openings, trees, TUNNEL_Y, HALF, TUNNELS } from './layout';
 import type { Body } from './world';
@@ -46,7 +46,7 @@ export class Rake implements Body {
   /** Whether it has any idea where somebody is. */
   get aware() { return !!this.known && this.knownAge < 45; }
   /** What has to survive a break. A swing halfway through becomes a chase again, everything else goes on as it was. */
-  keep() { return { x: this.x, y: this.y, z: this.z, lvl: this.lvl, yaw: this.yaw, state: this.state === 'attack' ? 'hunt' as RakeState : this.state, t: this.t, target: this.target, known: this.known, knownAge: this.knownAge, tension: this.tension, calm: this.calm, driven: this.driven, hunts: this.hunts, mood: this.mood, ear: Math.min(1e6, this.ear), sure: this.sure, cal: this.cal, limp: this.limp, anger: this.anger, out: this.out, restT: this.restT, caught: this.caught, prey: this.prey, body: this.body, hides: [...this.hideMemory], weak: [...this.weak], r: this.r.at }; }
+  keep() { return { x: this.x, y: this.y, z: this.z, lvl: this.lvl, yaw: this.yaw, state: this.state === 'attack' ? 'hunt' as RakeState : this.state, t: this.t, target: this.target, known: this.known, knownAge: this.knownAge, tension: this.tension, calm: this.calm, driven: this.driven, hunts: this.hunts, mood: this.mood, ear: Math.min(1e6, this.ear), sure: this.sure, cal: this.cal, limp: this.limp, anger: this.anger, jaded: this.jaded, out: this.out, restT: this.restT, caught: this.caught, prey: this.prey, body: this.body, hides: [...this.hideMemory], weak: [...this.weak], r: this.r.at }; }
   wakeFrom(k: ReturnType<Rake['keep']>) { const { hides: h, weak, r, state, ...rest } = k; Object.assign(this, rest); this.hideMemory = new Map(h); this.weak = new Map(weak); this.r.at = r; this.state = RAKE_STATES.includes(state) ? state : 'distant'; this.lx = this.x; this.lz = this.z; }
 
   set(s: RakeState, dur = 0) { if (s === this.state) { this.t = dur; return; } this.state = s; this.t = dur; this.path = null; this.pathT = 0; this.goal = null; this.clawing = -1; this.nerve = 0; this.stare = 0; this.freeze = 0; this.eyed = 0; this.loom = null; if (s !== 'hunt') this.rush = 0; if (s !== 'pounce' && s !== 'stalk') this.prey = -1; if (s !== 'drag') this.body = -1; }
@@ -57,7 +57,7 @@ export class Rake implements Body {
     const spots: Goal[] = [...hatches.map((h) => ({ x: h.ax + 1.4, z: h.az + 1.2, lvl: 0 as Level })), { x: -92, z: -94, lvl: 0 }, { x: 96, z: -84, lvl: 0 }, { x: -118, z: 30, lvl: 0 }, { x: 104, z: 92, lvl: 0 }];
     for (const s of this.r.shuffle(spots)) { const f = sim.world.nearestFree(s.x, s.z, 0); if (!f) continue; const d = Math.min(...ps.map((p) => p.lvl === 0 ? Math.hypot(p.x - f[0], p.z - f[1]) : 90)); const seen = ps.some((p) => p.lvl === 0 && sim.world.sees(p.x, p.y + 1.6, p.z, f[0], sim.world.floorAt(f[0], f[1], 50, 0) + 1.5, f[1], 0)); const v = (d >= RAKE.minSpawn ? 100 : d) - (seen ? 60 : 0) + this.r.next() * 20; if (v > score) { score = v; best = { x: f[0], z: f[1], lvl: 0 }; } }
     if (best) { this.x = best.x; this.z = best.z; this.lvl = 0; this.y = sim.world.floorAt(best.x, best.z, 50, 0); }
-    this.hunts = 0; this.tension = 0; this.driven = 0; this.cal = 0; this.anger = 0; this.glare = 0; this.known = null; this.knownAge = this.ear = 1e6; this.sure = 0; this.mood = this.r.range(-0.12, 0.16); this.moodT = this.r.range(50, 80); this.callT = this.r.range(6, 26); this.hitOnce = false; this.set('distant', this.r.range(9, 20) * (1.4 - boldness(sim.night)));
+    this.hunts = 0; this.tension = 0; this.driven = 0; this.cal = 0; this.anger = 0; this.jaded = Math.max(0, this.jaded - SCARE.forget); this.glare = 0; this.known = null; this.knownAge = this.ear = 1e6; this.sure = 0; this.mood = this.r.range(-0.12, 0.16); this.moodT = this.r.range(50, 80); this.callT = this.r.range(6, 26); this.hitOnce = false; this.set('distant', this.r.range(9, 20) * (1.4 - boldness(sim.night)));
   }
   sleep() { this.x = 46; this.z = -41; this.y = TUNNEL_Y; this.lvl = 1; this.known = null; this.knownAge = this.ear = 1e6; this.sure = this.anger = this.driven = this.cal = this.limp = 0; this.restT = this.r.range(70, 150); this.caught = 0; this.set('asleep'); }
   /** By day it comes up now and then, far from everyone and out of sight, and goes looking for somebody to follow. */
@@ -91,8 +91,16 @@ export class Rake implements Body {
     if (this.state === 'asleep') return; const y = this.y + 1.6; if (this.driven > 0 && cal <= this.cal) { if (cal) sim.sound('rake_hurt', this.x, y, this.z, 0.7, this.lvl); return; }
     this.cal = cal; this.driven = seconds * (1.15 - boldness(sim.night) * 0.45); this.calm = Math.max(this.calm, this.driven); this.known = null; this.knownAge = 1e6; this.sure = 0; this.anger = 0; sim.sound('rake_hurt', this.x, y, this.z, 1, this.lvl); if (cal) sim.bleed(this.x, this.z, 1); this.set('reel', this.driven); this.reelT = cal ? 0.42 + cal * 0.09 : 0.25;
   }
-  /** Teeth in the leg. It is held, and it limps for a good while after. */
-  trap(sim: Sim) { sim.sound('rake_hurt', this.x, this.y + 1.2, this.z, 1, this.lvl); sim.bleed(this.x, this.z, 1.3); this.limp = 75; this.set('trapped', RAKE.trapHold); }
+  /** Teeth in the leg, or stakes at the bottom of a hole. It is held, and it limps for a good while after. `after`: how long it stays away once it is out. */
+  trap(sim: Sim, hold: number = RAKE.trapHold, limp = 75, after = 0) { sim.sound('rake_hurt', this.x, this.y + 1.2, this.z, 1, this.lvl); sim.bleed(this.x, this.z, 1.3); this.limp = Math.max(this.limp, limp); this.set('trapped', hold); this.calm = Math.max(this.calm, hold + after); }
+  /** How used it has got to being frightened. Goes up with every try, and a night takes a little of it away again. */
+  jaded = 0;
+  /** Noise, fire and flashes. It may run, but it learns that they do not hurt, so each try works less well than the last. */
+  scare(sim: Sim, chance: number, seconds: number): boolean { if (this.state === 'asleep' || this.state === 'trapped' || this.state === 'reel' || this.driven > 0) return false; const p = chance * SCARE.learn ** this.jaded * (1.1 - this.bold(sim) * 0.45); this.jaded = Math.min(6, this.jaded + 1); if (!this.r.chance(p)) { this.freeze = Math.max(this.freeze, 0.7); return false; } this.drive(sim, seconds); return true; }
+  /** Caught by the feet. It goes down, and gets up slower. */
+  stumble(sim: Sim, stop: number, limp: number) { if (this.state === 'reel' || this.state === 'trapped') return; this.freeze = Math.max(this.freeze, stop); this.limp = Math.max(this.limp, limp); sim.sound('rake_breath', this.x, this.y + 0.6, this.z, 1, this.lvl); }
+  /** It thinks somebody is standing there. */
+  drawn(x: number, z: number) { this.known = { x, z, lvl: this.lvl }; this.knownAge = 0; this.decoy = 14; if (this.state !== 'stalk') this.set('stalk', 22); else this.t = Math.max(this.t, 22); this.goal = null; }
 
   /** Tins going off under its feet. It stops dead, and thinks again about being here. */
   startle(sim: Sim) { if (this.state === 'reel' || this.state === 'trapped' || this.driven > 0) return; if (this.state === 'hunt') { this.freeze = 1.1; return; } if (this.r.chance(0.6 - this.bold(sim) * 0.4)) { this.calm = Math.max(this.calm, this.r.range(10, 18)); this.set('retreat', 8); } else this.freeze = 1.6; }

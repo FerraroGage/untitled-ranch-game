@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GEAR, LOOT, NO_GEAR, NO_UPGRADES, UPGRADE_COST, backpackSlots, nightPay } from '../src/data/balance';
+import { GEAR, LOOT, NO_GEAR, NO_MATS, NO_UPGRADES, UPGRADE_COST, backpackSlots, nightPay } from '../src/data/balance';
 import { addLoot, addMaterial, canCarry, lootValue, pouchWeight, slotsUsed } from '../src/sim/backpack';
 import { fillContainer, lootOdds } from '../src/sim/loot';
 import { Pot } from '../src/sim/pot';
@@ -18,7 +18,7 @@ describe('economy', () => {
 describe('backpack', () => {
   it('starts at 12 slots and grows at levels 1, 3 and 5', () => expect([0, 1, 2, 3, 4, 5].map(backpackSlots)).toEqual([12, 13, 13, 14, 14, 15]));
   it('refuses what does not fit', () => { const b: any[] = []; for (let i = 0; i < 4; i++) expect(addLoot(b, 'gold', 12)).toBe(true); expect(canCarry(b, 'copper', 12)).toBe(false); expect(addLoot(b, 'copper', 12)).toBe(false); expect(slotsUsed(b)).toBe(12); expect(lootValue(b)).toBe(1600); });
-  it('limits materials by weight', () => { const p = { scrap: 0, wood: 0, metal: 0 }; expect(addMaterial(p, 'metal', 100)).toBe(36); expect(addMaterial(p, 'wood', 1)).toBe(0); expect(pouchWeight(p)).toBe(90); });
+  it('limits materials by weight', () => { const p = { ...NO_MATS }; expect(addMaterial(p, 'metal', 100)).toBe(36); expect(addMaterial(p, 'wood', 1)).toBe(0); expect(pouchWeight(p)).toBe(90); });
 });
 describe('seeded runs', () => {
   it('gives the same loot, doors, notes, weather and events for the same seed', () => { const a = new Sim(4242), b = new Sim(4242), c = new Sim(4243); const all = (s: Sim) => JSON.stringify([containers.map((q) => fillContainer(s.seed, q.id, 0)), s.doors, s.notes, s.genOk, s.pilesLeft, weatherAt(s.seed, 2, 'night', 90), strangeEvents(s.seed, 3)]); expect(all(a)).toBe(all(b)); expect(all(a)).not.toBe(all(c)); });

@@ -1,9 +1,11 @@
 /** Snap-together building on a 2 m grid, with real support: take away what holds a piece up and it falls. */
-import { GRID, PIECES, TIERS, WALL_H, type PieceKind, type Tier } from '../data/balance';
+import { GRID, PIECES, TIERS, WALL_H, type Mats, type PieceKind, type Tier } from '../data/balance';
 import { type Box, buildingAt, groundY, HALF, pondEdge } from './layout';
 
 /** r: 0 = the cell's north edge, 3 = its west edge, and the facing of stairs (0-3). gy: storey. */
-export interface Piece { id: number; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number; y: number; hp: number; open?: boolean; on?: number }
+export interface Piece { id: number; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number; y: number; hp: number; open?: boolean; on?: number; /** What it cost whoever built it. */ paid?: Partial<Mats> }
+/** Pieces you can turn before they go down. */
+export const TURNS: readonly PieceKind[] = ['stairs', 'cans', 'spikes', 'workbench', 'chest', 'palisade', 'log', 'tripline', 'bell', 'flash', 'snare', 'scarecrow', 'rack', 'cot'];
 export const EDGE: readonly PieceKind[] = ['wall', 'half', 'doorway', 'window', 'door', 'barricade'];
 export const isEdge = (k: PieceKind) => EDGE.includes(k);
 export const wallLike = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'doorway' || k === 'window';
@@ -25,7 +27,7 @@ export class Build {
   load(list: Piece[]) { this.pieces.clear(); this.index.clear(); for (const p of list) { this.pieces.set(p.id, p); this.index.set(keyOf(p), p); this.next = Math.max(this.next, p.id + 1); } }
   /** Where a new piece would sit, or the reason it cannot go there. */
   check(k: PieceKind, gx: number, gz: number, gy: number, r: number): { ok: true; piece: Omit<Piece, 'id' | 't' | 'hp'> } | { ok: false; why: string } {
-    if (isEdge(k)) [gx, gz, r] = canon(gx, gz, r); else if (k !== 'stairs' && k !== 'cans' && k !== 'spikes' && k !== 'workbench') r = 0;
+    if (isEdge(k)) [gx, gz, r] = canon(gx, gz, r); else if (!TURNS.includes(k)) r = 0;
     const no = (why: string) => ({ ok: false as const, why });
     const [cx, cz] = cellCenter(gx, gz);
     if (Math.abs(cx) > HALF - 5 || Math.abs(cz) > HALF - 5 || gy < 0 || gy > 3) return no('Out of bounds');
@@ -35,7 +37,8 @@ export class Build {
     if (!isTrap(k) && buildingAt(cx, cz, 0.6)) return no('Too close to a building');
     if (gy === 0 && pondEdge(cx, cz) < 1.6) return no('Too wet here');
     if (k === 'foundation') { if (gy) return no('Floors go on the ground'); if (y - lo > 1.6 || y < hi) { if (near && y < hi) return no('Ground is too high here'); return no('Ground is too steep'); } }
-    if (isTrap(k)) { if (gy) return no('Traps go on the ground'); y = this.at('foundation', gx, gz, 0)?.y ?? (buildingAt(cx, cz)?.y ?? groundY(cx, cz)); }
+    if (k === 'pit' && (this.at('foundation', gx, gz, 0) || buildingAt(cx, cz))) return no('Needs bare ground to dig');
+    if (isTrap(k)) { if (gy) return no('That goes on the ground'); y = this.at('foundation', gx, gz, 0)?.y ?? (buildingAt(cx, cz)?.y ?? groundY(cx, cz)); }
     const piece = { k, gx, gz, gy, r, y };
     if (!isTrap(k) && this.reach({ ...piece, id: -1, t: 0, hp: 1 }) < 0) return no(k === 'door' ? 'Put a doorway here first' : k === 'barricade' ? 'Needs a doorway or window' : k === 'roof' ? 'Put a wall under it first' : 'Put a floor here first');
     return { ok: true, piece };
@@ -94,8 +97,16 @@ export function pieceBoxes(p: Piece): Box[] {
     case 'floodlight': box(x + 0.75, y, z + 0.75, x + 1.25, y + 1.8, z + 1.25, true); break;
     case 'spikes': if (p.r % 2 === 0) box(x + 0.1, y, z + 0.55, x + 1.9, y + 1.05, z + 1.45, true); else box(x + 0.55, y, z + 0.1, x + 1.45, y + 1.05, z + 1.9, true); break;
     case 'workbench': if (p.r % 2 === 0) box(x + 0.15, y, z + 0.6, x + 1.85, y + 0.92, z + 1.4, true); else box(x + 0.6, y, z + 0.15, x + 1.4, y + 0.92, z + 1.85, true); break;
+    case 'palisade': if (p.r % 2 === 0) box(x, y - 0.3, z + 0.84, x + GRID, y + 2.15, z + 1.16); else box(x + 0.84, y - 0.3, z, x + 1.16, y + 2.15, z + GRID); break;
+    case 'chest': if (p.r % 2 === 0) box(x + 0.45, y, z + 0.65, x + 1.55, y + 0.66, z + 1.35, true); else box(x + 0.65, y, z + 0.45, x + 1.35, y + 0.66, z + 1.55, true); break;
+    case 'barrel': box(x + 0.7, y, z + 0.7, x + 1.3, y + 0.9, z + 1.3, true); break;
+    case 'scarecrow': box(x + 0.86, y, z + 0.86, x + 1.14, y + 1.8, z + 1.14, true); break;
+    case 'rack': if (p.r % 2 === 0) box(x + 0.2, y, z + 0.8, x + 1.8, y + 1.5, z + 1.2, true); else box(x + 0.8, y, z + 0.2, x + 1.2, y + 1.5, z + 1.8, true); break;
+    case 'cot': if (p.r % 2 === 0) box(x + 0.05, y, z + 0.6, x + 1.95, y + 0.4, z + 1.4, true); else box(x + 0.6, y, z + 0.05, x + 1.4, y + 0.4, z + 1.95, true); break;
+    // Two posts. What hangs between them swings free.
+    case 'log': for (const s of [0.12, 1.88]) if (p.r % 2 === 0) box(x + s - 0.09, y, z + 0.9, x + s + 0.09, y + 2.6, z + 1.1, true); else box(x + 0.9, y, z + s - 0.09, x + 1.1, y + 2.6, z + s + 0.09, true); break;
     case 'campfire': box(x + 0.7, y, z + 0.7, x + 1.3, y + 0.3, z + 1.3, true); break;
   }
   return out;
 }
-export const blocksPath = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'spikes' || k === 'doorway' || k === 'window' || k === 'door' || k === 'barricade' || k === 'floodlight' || k === 'workbench';
+export const blocksPath = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'spikes' || k === 'doorway' || k === 'window' || k === 'door' || k === 'barricade' || k === 'floodlight' || k === 'workbench' || k === 'chest' || k === 'palisade' || k === 'barrel' || k === 'scarecrow' || k === 'rack' || k === 'cot';

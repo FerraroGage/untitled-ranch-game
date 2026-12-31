@@ -77,6 +77,8 @@ export class World {
     for (const b of this.hash.near(x, z, r, lvl, tmp)) if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1 && b.y1 <= y + 0.45 && b.y1 > best) best = b.y1;
     return best;
   }
+  /** Whether anything solid is in a space. */
+  blocked(x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, lvl: Level): boolean { for (const b of this.hash.near((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 0.1, lvl, tmp)) if (b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0 && b.y0 < y1 && b.y1 > y0) return true; return false; }
   /** Moves a standing body, sliding along walls and stepping up small ledges. */
   move(p: Body, dx: number, dz: number, dt: number, radius: number, height: number, step = 0.42) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * 0.6)));
