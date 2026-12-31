@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { clamp } from '../core/rng';
 import { less, patch, type Kit } from './kit';
+import { Spring } from './gait';
+import { feel, type Feel } from './feel';
 import { Hand, type Pose, mixPose } from './hand';
 import { POSES, seat, keep } from './grip';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -26,10 +28,10 @@ export interface GunHooks { cue(name: string, v: number): void; eject(at: THREE.
 export abstract class Gun {
   /** What the body does: this moves with recoil and reloading. The hands ride on it. */
   group = new THREE.Group(); body = new THREE.Group(); muzzle = V(0, 0.01, -0.2); protected R!: Rest; protected L!: Rest; shot = 99; load = 99; dur = 0; n = 0; empty = false; private s = [0, 0, 0, 0, 0]; private v = [0, 0, 0, 0, 0]; private pt = 0; private ps = 0; hooks: GunHooks = { cue() {}, eject() {} }; protected E = new THREE.Euler(); protected Q = new THREE.Quaternion();
-  /** How hard it comes back: along the barrel, muzzle up, sideways, twist, and down into the hands. */
-  protected abstract force: [number, number, number, number, number]; protected stiff = 190; protected damp = 15; offset = V(); turn = V();
+  /** How it kicks and comes up to the eye, from the table in feel.ts. */
+  feel!: Feel; private climb = new Spring(38, 11); private push = new Spring(60, 13); offset = V(); turn = V();
   protected rest(h: Hand, pose: Pose): Rest { return { h, p: h.group.position.clone(), q: h.group.quaternion.clone(), pose, was: '' }; }
-  fire() { this.shot = 0; this.ps = -1; const f = this.force, r = () => 0.85 + Math.random() * 0.3, side = Math.random() - 0.38; this.v[0] += f[0] * r(); this.v[1] += f[1] * r(); this.v[2] += f[2] * side; this.v[3] += f[3] * side; this.v[4] += f[4]; }
+  fire() { this.shot = 0; this.ps = -1; const f = this.feel.force, r = () => 0.85 + Math.random() * 0.3, side = Math.random() - 0.38; this.v[0] += f[0] * r(); this.v[1] += f[1] * r(); this.v[2] += f[2] * side; this.v[3] += f[3] * side; this.v[4] += f[4]; this.climb.push(this.feel.climb); this.push.push(this.feel.push); }
   begin(dur: number, n: number, empty: boolean) { this.load = 0; this.pt = -1; this.dur = dur; this.n = n; this.empty = empty; }
   stop() { this.load = 99; this.dur = 0; }
   get busy() { return this.load < this.dur; }
@@ -42,7 +44,7 @@ export abstract class Gun {
   }
   step(dt: number, motion: number, squeeze: (p: Pose, pull: number) => Pose) {
     this.pt = this.load; this.ps = this.shot; if (this.load < 90) this.load += dt; this.shot = Math.min(99, this.shot + dt); if (this.pt === 0) this.pt = -1; if (this.ps === 0) this.ps = -1;
-    for (let q = 0; q < 4; q++) for (let i = 0; i < 5; i++) { const h = dt / 4; this.v[i] += (-this.stiff * this.s[i] - this.damp * this.v[i]) * h; this.s[i] += this.v[i] * h; } const s = this.s, m = 0.35 + 0.65 * motion; this.offset.set(s[2] * 0.12 * m, -s[4] * m, s[0] * m); this.turn.set(s[1] * m, s[2] * m, s[3] * m); const pull = clamp(1 - this.shot * 7, 0, 1); this.move(this.busy ? this.load : -1, squeeze, pull);
+    for (let q = 0; q < 4; q++) for (let i = 0; i < 5; i++) { const h = dt / 4; this.v[i] += (-this.feel.stiff * this.s[i] - this.feel.damp * this.v[i]) * h; this.s[i] += this.v[i] * h; } const s = this.s, m = 0.35 + 0.65 * motion; const up = this.climb.step(dt), back = this.push.step(dt); this.offset.set(s[2] * 0.12 * m, -s[4] * m - up * 0.05 * m, (s[0] + back) * m); this.turn.set((s[1] + up) * m, s[2] * m, s[3] * m); const pull = clamp(1 - this.shot * 7, 0, 1); this.move(this.busy ? this.load : -1, squeeze, pull);
   }
   protected abstract move(t: number, squeeze: (p: Pose, pull: number) => Pose, pull: number): void;
 }
@@ -51,9 +53,9 @@ const scan = (kit: Kit, model: string) => { const out: Record<string, THREE.Obje
 
 /** Nine-millimetre service pistol. The slide runs back on every shot and stays back on the last one. */
 export class Pistol extends Gun {
-  protected force: [number, number, number, number, number] = [0.85, 6.2, 1.6, 2.4, -0.12]; private slide: THREE.Object3D; private hammer: THREE.Object3D; private trigger: THREE.Object3D; private mag: THREE.Object3D; private back = 0; dry = false;
+  feel = feel(1); private slide: THREE.Object3D; private hammer: THREE.Object3D; private trigger: THREE.Object3D; private mag: THREE.Object3D; private back = 0; dry = false;
   constructor(kit: Kit) {
-    super(); this.stiff = 260; this.damp = 19; const m = scan(kit, 'service_pistol'), b = this.body, pivot = (q: THREE.Object3D, x: number, y: number) => { const g = new THREE.Group(); g.position.set(x, y, 0); q.position.set(-x, -y, 0); g.add(q); return g; }; b.rotation.y = Math.PI / 2; b.position.set(0, -0.02, 0); this.slide = m.slide; this.hammer = pivot(m.hammer, -0.026, 0.05); this.trigger = pivot(m.trigger, 0.05, 0.042); this.mag = new THREE.Group(); m.mag.position.set(0.1007, -0.003, 0); this.mag.add(m.mag); b.add(m.frame, this.slide, this.hammer, this.trigger, this.mag); this.muzzle.set(0, 0.041, -0.18);
+    super(); const m = scan(kit, 'service_pistol'), b = this.body, pivot = (q: THREE.Object3D, x: number, y: number) => { const g = new THREE.Group(); g.position.set(x, y, 0); q.position.set(-x, -y, 0); g.add(q); return g; }; b.rotation.y = Math.PI / 2; b.position.set(0, -0.02, 0); this.slide = m.slide; this.hammer = pivot(m.hammer, -0.026, 0.05); this.trigger = pivot(m.trigger, 0.05, 0.042); this.mag = new THREE.Group(); m.mag.position.set(0.1007, -0.003, 0); this.mag.add(m.mag); b.add(m.frame, this.slide, this.hammer, this.trigger, this.mag); this.muzzle.set(0, 0.041, -0.18);
     const h = new Hand(kit, false); h.pose(POSES.pistol); seat(h, V(-0.92, 0, -0.39), V(0, 0.97, -0.26), V(-1, 0, 0), V(0.002, -0.05, 0.036), V(0, -0.031, -0.07)); const l = new Hand(kit, true); l.pose(POSES.support); seat(l, V(-0.88, 0, -0.47), V(0, 0.93, -0.36), V(1, 0, -0.3), V(-0.004, -0.066, 0.022), V(0, -0.048, -0.074)); this.R = this.rest(h, POSES.pistol); this.L = this.rest(l, POSES.support); this.group.add(b, h.group, l.group);
   }
   protected move(t: number, squeeze: (p: Pose, pull: number) => Pose, pull: number) {
@@ -71,9 +73,9 @@ export class Pistol extends Gun {
 
 /** Old side-by-side twelve-gauge. It breaks open at the hinge, throws the empties and takes two by hand. */
 export class Shotgun extends Gun {
-  protected force: [number, number, number, number, number] = [1.95, 6.6, 2.2, 3.1, -0.42]; private barrels = new THREE.Group(); private shells: THREE.Group[] = []; private lever: THREE.Object3D; private hammers: THREE.Object3D[] = []; private triggers: THREE.Object3D; used = 0; static H = V(0, -0.024, -0.07);
+  feel = feel(2); private barrels = new THREE.Group(); private shells: THREE.Group[] = []; private lever: THREE.Object3D; private hammers: THREE.Object3D[] = []; private triggers: THREE.Object3D; used = 0; static H = V(0, -0.024, -0.07);
   constructor(kit: Kit) {
-    super(); this.stiff = 150; this.damp = 12.5; this.muzzle.set(0, 0.014, -0.68); const seg = kit.q.level === 'low' ? 10 : 18, steel = kit.mat('rust'), wood = kit.mat('darkwood'), H = Shotgun.H, mk = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(0, y, z); to.add(q); return q; }, B = 0.4;
+    super(); this.muzzle.set(0, 0.014, -0.68); const seg = kit.q.level === 'low' ? 10 : 18, steel = kit.mat('rust'), wood = kit.mat('darkwood'), H = Shotgun.H, mk = (g: THREE.BufferGeometry, m: THREE.Material, to: THREE.Object3D, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(0, y, z); to.add(q); return q; }, B = 0.4;
     const bar = this.barrels, stock = new THREE.Group(); bar.position.copy(H); const inB = (g: THREE.BufferGeometry, m: THREE.Material) => mk(g, m, bar, -H.y, -H.z);
     for (const x of [-0.0122, 0.0122]) inB(loft([[x, 0.012, -0.075, 0.0186, 0.0186, 2, 0.02], [x, 0.012, 0.001, 0.0192, 0.0192, 2, 0.03], [x, 0.012, 0.0015, 0.0205, 0.0205, 2, B], [x, 0.012, 0.0015, 0.0262, 0.0262, 2, B], [x, 0.012, -0.05, 0.0258, 0.0258, 2, B], [x * 0.95, 0.012, -0.16, 0.0232, 0.0232, 2, B], [x * 0.88, 0.012, -0.4, 0.0212, 0.0212, 2, B], [x * 0.85, 0.012, -0.68, 0.0206, 0.0206, 2, B * 1.2], [x * 0.85, 0.012, -0.681, 0.0178, 0.0178, 2, 0.05], [x * 0.85, 0.012, -0.6, 0.0172, 0.0172, 2, 0.01]], seg, 0.6, false), steel);
     inB(loft([[0, 0.0235, 0, 0.0085, 0.0045, 3, B * 0.8], [0, 0.0225, -0.3, 0.007, 0.004, 3, B * 0.8], [0, 0.0215, -0.679, 0.006, 0.004, 3, B * 0.8]], 6, 0.5), steel); inB(loft([[0, 0.003, -0.05, 0.008, 0.006, 3, B * 0.6], [0, 0.004, -0.678, 0.006, 0.005, 3, B * 0.6]], 6, 0.5), steel); { const b = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 10, 8), plain(0xc9a25a, 0.3, 0.9)); b.position.set(0, 0.0255 - H.y, -0.672 - H.z); bar.add(b); }
@@ -102,9 +104,9 @@ export class Shotgun extends Gun {
 
 /** The antique rifle once it works again. The right hand leaves the grip to run the bolt after every shot. */
 export class Rifle extends Gun {
-  protected force: [number, number, number, number, number] = [2.3, 5.8, 1.7, 2.2, -0.5]; private bolt = new THREE.Group(); private cock: THREE.Object3D; private trigger: THREE.Object3D; private round: THREE.Object3D; left = 1;
+  feel = feel(3); private bolt = new THREE.Group(); private cock: THREE.Object3D; private trigger: THREE.Object3D; private round: THREE.Object3D; left = 1;
   constructor(kit: Kit) {
-    super(); this.stiff = 135; this.damp = 12; const m = scan(kit, 'bolt_action_rifle_7_62'), b = this.body; for (const o of Object.values(m)) o.traverse((q) => { const mt = (q as THREE.Mesh).material as THREE.MeshStandardMaterial; if (mt) { mt.color.setRGB(0.72, 0.64, 0.58); } }); b.rotation.y = Math.PI / 2; b.position.set(0, -0.04, -0.19); this.muzzle.set(0, 0.012, -0.8); this.bolt.position.set(0, 0.05, 0); m.bolt.position.set(0, -0.05, 0); this.bolt.add(m.bolt); this.cock = m.cocking; const tr = new THREE.Group(); tr.position.set(-0.288, 0.006, 0); m.trigger.position.set(0.288, -0.006, 0); tr.add(m.trigger); this.trigger = tr; this.round = new THREE.Group(); m.round.position.set(0.2, 0.0547, 0); this.round.add(m.round); this.round.visible = false; b.add(m.frame, this.bolt, this.cock, tr, this.round);
+    super(); const m = scan(kit, 'bolt_action_rifle_7_62'), b = this.body; for (const o of Object.values(m)) o.traverse((q) => { const mt = (q as THREE.Mesh).material as THREE.MeshStandardMaterial; if (mt) { mt.color.setRGB(0.72, 0.64, 0.58); } }); b.rotation.y = Math.PI / 2; b.position.set(0, -0.04, -0.19); this.muzzle.set(0, 0.012, -0.8); this.bolt.position.set(0, 0.05, 0); m.bolt.position.set(0, -0.05, 0); this.bolt.add(m.bolt); this.cock = m.cocking; const tr = new THREE.Group(); tr.position.set(-0.288, 0.006, 0); m.trigger.position.set(0.288, -0.006, 0); tr.add(m.trigger); this.trigger = tr; this.round = new THREE.Group(); m.round.position.set(0.2, 0.0547, 0); this.round.add(m.round); this.round.visible = false; b.add(m.frame, this.bolt, this.cock, tr, this.round);
     const h = new Hand(kit, false); h.pose(POSES.pistol); seat(h, V(-0.9, 0, -0.43), V(0, 0.75, -0.66), V(-0.9, 0.35, 0), V(0, -0.045, 0.19), V(0, -0.033, -0.07)); const l = new Hand(kit, true); l.pose(POSES.fore); seat(l, V(-0.8, 0, -0.6), V(0, 0, -1), V(0.25, 1, 0), V(0, -0.02, -0.24), V(0, -0.034, -0.075)); this.R = this.rest(h, POSES.pistol); this.L = this.rest(l, POSES.fore); this.group.add(b, h.group, l.group);
   }
   protected move(t: number, squeeze: (p: Pose, pull: number) => Pose, pull: number) {

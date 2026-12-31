@@ -1,5 +1,6 @@
 /** Weapons put together on the ranch: pipes, wire, string and firewood. They look and handle worse than the real thing, because they are. */
 import * as THREE from 'three';
+import { feel } from './feel';
 import { clamp, lerp } from '../core/rng';
 import type { GunId } from '../data/balance';
 import type { Kit } from './kit';
@@ -29,9 +30,9 @@ function hold(kit: Kit, grip: THREE.Vector3, fore: THREE.Vector3) { const h = ne
 
 /** Two pipes that fit into each other, and a nail at the end of the bigger one. */
 export class PipeGun extends Gun {
-  protected force: [number, number, number, number, number] = [2.3, 7.4, 3.0, 3.6, -0.5]; private barrel = new THREE.Group(); private hull = shell();
+  feel = feel(4); private barrel = new THREE.Group(); private hull = shell();
   constructor(kit: Kit) {
-    super(); this.stiff = 140; this.damp = 11.5; this.muzzle.set(0, 0.012, -0.6); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.level === 'low' ? 9 : 14, b = this.body;
+    super(); this.muzzle.set(0, 0.012, -0.6); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.level === 'low' ? 9 : 14, b = this.body;
     add(this.barrel, loft([[0, 0.012, 0.02, 0.0215, 0.0215, 2, 0.05], [0, 0.012, 0.02, 0.026, 0.026, 2, 0.75], [0, 0.012, -0.3, 0.026, 0.026, 2, 0.62], [0, 0.012, -0.6, 0.0262, 0.0262, 2, 0.8], [0, 0.012, -0.602, 0.021, 0.021, 2, 0.08], [0, 0.012, -0.5, 0.0205, 0.0205, 2, 0.02]], n, 0.5, false), s); add(this.barrel, loft([[0, -0.012, -0.12, 0.034, 0.024, 3, 0.95], [0, -0.014, -0.18, 0.04, 0.03, 2.6, 1.15], [0, -0.013, -0.32, 0.038, 0.028, 2.6, 1.05], [0, -0.01, -0.36, 0.03, 0.02, 3, 0.9]], n, 0.7), w); add(this.barrel, wrap(-0.165, -0.135, 0, 0.044, 0.056, 1.1), kit.mat('cloth')); add(this.barrel, wrap(-0.34, -0.315, 0, 0.042, 0.053, 1.1), kit.mat('cloth')); add(this.barrel, loft([[0, 0.027, -0.585, 0.003, 0.004, 3, 1.4], [0, 0.031, -0.58, 0.003, 0.009, 3, 1.4], [0, 0.027, -0.57, 0.003, 0.004, 3, 1.4]], 5, 0.3), s);
     add(b, loft([[0, 0.012, -0.09, 0.029, 0.029, 2, 0.06], [0, 0.012, -0.09, 0.036, 0.036, 2, 0.95], [0, 0.012, 0.06, 0.036, 0.036, 2, 0.85], [0, 0.012, 0.062, 0.044, 0.044, 6, 0.7], [0, 0.012, 0.1, 0.044, 0.044, 6, 0.8], [0, 0.012, 0.102, 0.03, 0.03, 2, 0.6]], n, 0.5), s); for (const z of [-0.055, 0.03]) { add(b, loft([[0, 0.0, z, 0.047, 0.062, 5, 1.1], [0, 0.0, z + 0.013, 0.047, 0.062, 5, 1.1]], 12, 0.4), s); add(b, loft([[0.027, -0.01, z + 0.002, 0.012, 0.012, 6, 1.4], [0.027, -0.01, z + 0.011, 0.012, 0.012, 6, 1.4]], 6, 0.4), s); }
     // One plank, sawn roughly to shape.
@@ -52,9 +53,9 @@ export class PipeGun extends Gun {
 
 /** A water pipe, a door bolt and a piece of beam. One round at a time. */
 export class BoltGun extends Gun {
-  protected force: [number, number, number, number, number] = [2.5, 6.6, 2.2, 2.6, -0.5]; private bolt = new THREE.Group(); private round = new THREE.Group();
+  feel = feel(5); private bolt = new THREE.Group(); private round = new THREE.Group();
   constructor(kit: Kit) {
-    super(); this.stiff = 130; this.damp = 11.5; this.muzzle.set(0, 0.014, -0.76); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.level === 'low' ? 8 : 12, b = this.body;
+    super(); this.muzzle.set(0, 0.014, -0.76); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.level === 'low' ? 8 : 12, b = this.body;
     add(b, loft([[0, 0.014, -0.06, 0.026, 0.026, 2, 0.6], [0, 0.014, -0.2, 0.024, 0.024, 2, 0.6], [0, 0.014, -0.21, 0.0185, 0.0185, 2, 0.75], [0, 0.014, -0.76, 0.0175, 0.0175, 2, 0.8], [0, 0.014, -0.761, 0.009, 0.009, 2, 0.05], [0, 0.014, -0.7, 0.0085, 0.0085, 2, 0.02]], n, 0.5, false), s);
     // The receiver is a square tube, cut open on top.
     add(b, loft([[0, 0.006, -0.065, 0.034, 0.026, 7, 0.7], [0, 0.006, 0.13, 0.034, 0.026, 7, 0.8]], 12, 0.5), s); for (const x of [-0.0145, 0.0145]) add(b, loft([[x, 0.02, -0.06, 0.005, 0.02, 7, 0.95], [x, 0.02, 0.13, 0.005, 0.02, 7, 0.95]], 6, 0.5), s); add(b, loft([[0, 0.034, -0.06, 0.034, 0.005, 7, 0.9], [0, 0.034, -0.02, 0.034, 0.005, 7, 0.9]], 8, 0.5), s); add(b, loft([[0, 0.034, 0.095, 0.034, 0.005, 7, 0.9], [0, 0.034, 0.13, 0.034, 0.005, 7, 0.9]], 8, 0.5), s);
@@ -78,9 +79,9 @@ export class BoltGun extends Gun {
 
 /** A bent stick and a string. Aiming pulls it back, and it takes a breath to steady. */
 export class Bow extends Gun {
-  protected force: [number, number, number, number, number] = [-0.35, 0.9, 0.5, 0.8, 0.03]; private arrow: THREE.Group; private string: THREE.BufferGeometry; private limbs = new THREE.Group(); draw = 0; pulled = 0; left = 1; private nock = V();
+  feel = feel(6); private arrow: THREE.Group; private string: THREE.BufferGeometry; private limbs = new THREE.Group(); draw = 0; pulled = 0; left = 1; private nock = V();
   constructor(kit: Kit) {
-    super(); this.stiff = 150; this.damp = 13; this.muzzle.set(0, 0, -0.6); const w = kit.mat('wood'), b = this.body;
+    super(); this.muzzle.set(0, 0, -0.6); const w = kit.mat('wood'), b = this.body;
     for (const s of [1, -1]) add(this.limbs, rod([[0, 0, 0], [0, s * 0.2, 0.012], [0, s * 0.42, 0.075], [0, s * 0.6, 0.18]], 0.0125, 0.9, 1, 14, 8).translate(0, 0, 0), w); for (const s of [1, -1]) add(this.limbs, wrapY(s * 0.585, 0.17), kit.mat('cloth')); add(this.limbs, gripWrap(), kit.mat('leather')); b.add(this.limbs);
     this.string = new THREE.BufferGeometry(); this.string.setAttribute('position', new THREE.BufferAttribute(new Float32Array(4 * 4 * 3 * 3), 3)); this.string.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(144), 3)); this.string.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(96), 2)); this.string.setAttribute('color', new THREE.BufferAttribute(new Float32Array(144).fill(1.5), 3)); add(b, this.string, kit.mat('cloth')); this.arrow = arrow(kit); b.add(this.arrow);
     const l = new Hand(kit, true); l.pose(POSES.fore); seat(l, V(-0.85, 0, -0.5), V(0, 1, -0.1), V(0.2, 0, -1), V(0, -0.045, 0.004), V(0, -0.034, -0.072)); const h = new Hand(kit, false); h.pose(HOOK); seat(h, V(-0.95, 0, -0.3), V(0, 1, 0.05), V(-0.25, 0, -1), V(0, 0, 0), V(0, -0.075, -0.098)); this.L = this.rest(l, POSES.fore); this.R = this.rest(h, HOOK); this.group.add(b, h.group, l.group); this.cord(0.17);
@@ -101,9 +102,9 @@ const gripWrap = () => rod([[0, -0.085, 0.002], [0, 0, -0.001], [0, 0.03, 0]], 0
 
 /** A plank with a bow across it. Slow, but it holds the string for you. */
 export class Crossbow extends Gun {
-  protected force: [number, number, number, number, number] = [0.5, 2.2, 0.8, 1.2, -0.08]; private arrow: THREE.Group; private string: THREE.Mesh[] = []; private prod = new THREE.Group(); left = 1; private back = 1;
+  feel = feel(7); private arrow: THREE.Group; private string: THREE.Mesh[] = []; private prod = new THREE.Group(); left = 1; private back = 1;
   constructor(kit: Kit) {
-    super(); this.stiff = 170; this.damp = 14; this.muzzle.set(0, 0.03, -0.5); const w = kit.mat('wood'), s = kit.mat('rust'), b = this.body;
+    super(); this.muzzle.set(0, 0.03, -0.5); const w = kit.mat('wood'), s = kit.mat('rust'), b = this.body;
     add(b, loft([[0, 0.002, -0.46, 0.036, 0.036, 7, 0.95], [0, 0, -0.1, 0.04, 0.042, 7, 1.05], [0, -0.004, 0.08, 0.04, 0.046, 6, 0.95], [0, -0.026, 0.15, 0.034, 0.042, 3, 1], [0, -0.046, 0.22, 0.034, 0.05, 3, 1.1], [0, -0.068, 0.3, 0.036, 0.085, 6, 0.95], [0, -0.084, 0.43, 0.038, 0.11, 7, 1.05]], 12, 0.7), w); add(b, loft([[0, 0.0205, -0.455, 0.009, 0.004, 5, 0.35], [0, 0.0225, 0.03, 0.009, 0.004, 5, 0.35]], 6, 0.5), s);
     for (const q of [1, -1]) add(this.prod, rod([[0, 0.004, -0.43], [q * 0.1, 0.004, -0.42], [q * 0.22, 0.004, -0.38], [q * 0.31, 0.004, -0.315]], 0.0105, 1.1, 0.75, 12, 8), s); add(this.prod, wrap(-0.45, -0.4, 0.002, 0.056, 0.054, 1), kit.mat('cloth')); b.add(this.prod); for (let i = 0; i < 2; i++) this.string.push(add(b, rod([[0, 0, 0], [0, 0, -0.5], [0, 0, -1]], 0.0018, 1.5, 1, 2, 4), kit.mat('cloth')));
     add(b, loft([[0, 0.028, 0.02, 0.022, 0.014, 5, 1.1], [0, 0.03, 0.05, 0.024, 0.018, 5, 1.1]], 8, 0.4), s); add(b, rod([[0, -0.028, 0.05], [0, -0.052, 0.055], [0, -0.058, 0.085], [0, -0.04, 0.115]], 0.0028, 0.8), s); add(b, rod([[0, -0.028, 0.08], [0, -0.044, 0.078], [0, -0.05, 0.07]], 0.0025, 1.2, 1, 5, 5), s); add(b, rod([[-0.045, -0.005, -0.5], [-0.045, -0.02, -0.53], [0, -0.03, -0.54], [0.045, -0.02, -0.53], [0.045, -0.005, -0.5]], 0.004, 0.8, 1, 12, 6), s);
@@ -122,7 +123,7 @@ export class Crossbow extends Gun {
 
 /** A straight branch with a split stone. Keeps things at arm's length. */
 export class Spear extends Gun {
-  protected force: [number, number, number, number, number] = [0, 0.3, 0.2, 0.3, 0];
+  feel = feel(8);
   constructor(kit: Kit) {
     super(); this.muzzle.set(0, 0, -1.2); const b = this.body; add(b, spearShape(), kit.mat('bark')); add(b, loft([[0, 0.01, -1.02, 0.02, 0.014, 2, 0.9], [0, 0.012, -1.06, 0.056, 0.014, 2, 1.1], [0, 0.012, -1.12, 0.046, 0.012, 2, 1.3], [0, 0.012, -1.22, 0.003, 0.003, 2, 1.7]], 8, 0.4), kit.mat('rock')); add(b, wrap(-1.05, -0.96, 0.008, 0.036, 0.034, 1.1), kit.mat('cloth')); add(b, wrap(-0.32, -0.2, 0.002, 0.033, 0.033, 0.8), kit.mat('cloth')); b.rotation.set(0.05, 0.12, 0);
     const h = new Hand(kit, false); h.pose(POSES.fore); seat(h, V(-0.8, 0, -0.6), V(0, 0, -1), V(-0.9, 0.4, 0), V(0.02, 0, 0.12), V(0, -0.034, -0.075)); const l = new Hand(kit, true); l.pose(POSES.fore); seat(l, V(-0.8, 0, -0.6), V(0, 0, -1), V(0.35, 1, 0), V(-0.03, -0.012, -0.28), V(0, -0.034, -0.075)); this.R = this.rest(h, POSES.fore); this.L = this.rest(l, POSES.fore); this.group.add(b, h.group, l.group);

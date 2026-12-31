@@ -4,7 +4,7 @@ export interface Feel { x: number; y: number; z: number; yaw: number; pitch: num
 export interface Body { dt: number; speed: number; side: number; ground: boolean; vy: number; stam: number; hp: number; sprint: boolean; crouch: boolean; /** Meters to the Rake if it is hunting, or a large number. */ hunter: number; /** 0 to 1: how much of all this the player wants. */ motion: number }
 export class CameraFeel {
   out: Feel = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 0, fear: 0, split: 0 };
-  private trauma = 0; private t = 0; private dip = 0; private dipV = 0; private lean = 0; private fall = 0; private air = false; private puff = 0; private breath = 0; private run = 0; private fear = 0; private split = 0; private heart = 0;
+  private trauma = 0; private t = 0; private dip = 0; private dipV = 0; private lean = 0; private fall = 0; private air = false; private puff = 0; private spent = 0; /** How hard they are breathing, 0 to 1. */ get winded() { return this.puff; } private breath = 0; private run = 0; private fear = 0; private split = 0; private heart = 0;
   /** Something heavy happened. n: 0 to 1 right beside you. d: how far off, r: how far it can be felt. */
   jolt(n: number, d = 0, r = 1) { const k = n * (d <= 0 ? 1 : Math.pow(clamp(1 - d / r, 0, 1), 1.5)); this.trauma = Math.min(1, Math.max(this.trauma, k) + Math.min(this.trauma, k) * 0.35); }
   /** A blow to the body. */
@@ -18,7 +18,7 @@ export class CameraFeel {
     for (let i = 0; i < 2; i++) { const h = dt / 2; this.dipV += (-150 * this.dip - 17 * this.dipV) * h; this.dip += this.dipV * h; } this.dip = clamp(this.dip, -0.3, 0.12);
     this.lean = ease(this.lean, clamp(b.side / 4.7, -1, 1), 7); this.run = ease(this.run, b.sprint && b.speed > 3.4 ? 1 : 0, 4);
     // Out of breath, or hurt.
-    const tired = smooth(0.45, 0.05, b.stam), weak = smooth(45, 12, b.hp); this.puff = ease(this.puff, Math.max(tired, weak * 0.55), tired > this.puff ? 1.4 : 0.35); this.breath += dt * (1.7 + this.puff * 4.4);
+    this.spent = clamp(this.spent + dt * (b.sprint && b.speed > 3.4 ? 0.16 : -0.11), 0, 1); const tired = Math.max(smooth(0.45, 0.05, b.stam), smooth(0.25, 1, this.spent) * 0.55), weak = smooth(45, 12, b.hp); this.puff = ease(this.puff, Math.max(tired, weak * 0.55), tired > this.puff ? 1.4 : 0.35); this.breath += dt * (1.7 + this.puff * 4.4);
     this.fear = ease(this.fear, smooth(24, 5, b.hunter), b.hunter < 24 ? 2.2 : 0.55); this.heart += dt * (6 + this.fear * 6); const beat = Math.pow(Math.max(0, Math.sin(this.heart)), 6);
     this.trauma = Math.max(0, this.trauma - dt * (0.75 + this.trauma * 0.9)); this.split = Math.max(0, this.split - dt * 1.3);
     const M = b.motion; if (M <= 0) { Object.assign(o, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 0, fear: this.fear * 0.5, split: 0 }); return o; }
