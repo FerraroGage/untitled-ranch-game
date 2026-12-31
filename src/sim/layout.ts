@@ -269,7 +269,7 @@ hide('Under the front pew', -2.4, 2, -2.4, 0.4); for (const [px, pz, w] of [[-2.
 for (const g of GRAVES) block(g.x - 0.3, g.z - 0.09, g.x + 0.3, g.z + 0.09, g.h);
 // Hunting cabin: someone waited here for it, and it came.
 at(6);
-put('GothicBed_01', -2.6, 1.5, 0); put('wooden_table_02', 2.6, 2.3); put('painted_wooden_stool', 1.7, 1.6); put('barrel_stove', 3.1, -2.3); put('drawer_cabinet', -2.9, -2.5, 0, { loot: true }); put('wooden_crate_02', -0.9, 2.4, 0, { loot: true }); put('Shelf_01', 3.4, 0.2, 3, { loot: true }); put('vintage_oil_lamp', 2.8, 2.3, 0, { dy: 0.8, solid: false });
+put('GothicBed_01', -2.6, 1.5, 0); put('wooden_table_02', 2.6, 2.3); put('painted_wooden_stool', 1.7, 1.6); put('barrel_stove', 3.1, -2.3); put('drawer_cabinet', -2.9, -2.5, 0, { loot: true }); put('wooden_crate_02', -0.9, 2.4, 0, { loot: true }); put('Shelf_01', 0.55, 2.62, 2, { loot: true }); put('vintage_oil_lamp', 2.8, 2.3, 0, { dy: 0.8, solid: false });
 hide('Under the bed', -2.6, 1.5, -1.3, 0.2); outside(0.6); pile('wood', -102, -146, 20); block(-103.1, -147.6, -102.5, -144.4, 1.1);
 // Sawmill: a log is still on the saw.
 at(7);
@@ -339,7 +339,7 @@ export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 
   // The deep woods outside. Old trees stand among thin young ones, close enough that you cannot see far.
   for (let i = 0; i < 60000; i++) {
     const x = r.range(-LAND + 12, LAND - 12), z = r.range(-LAND + 12, LAND - 12), far = reach(x, z); if (far < F + 1.6) continue; const w = far > EDGE ? 0.55 : woods(x, z);
-    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || taken(x, z, 1.5) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
+    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || taken(x, z, 4.2) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
     const old = r.chance(0.16), young = trait(x, z, 'young'); add(x, z, far > EDGE ? 5.2 : 4.9 - 2 * w, (old ? r.range(1.3, 1.62) : r.range(0.55, 1.2)) * (1 - 0.38 * young), r.chance(trait(x, z, 'dead')) ? 2 : r.int(0, 1));
   }
 }

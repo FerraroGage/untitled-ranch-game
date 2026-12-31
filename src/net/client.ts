@@ -13,7 +13,7 @@ import { fromHost, type BeastView, type Fast, type LobbyPlayer, type PlayerView,
 export interface Uplink { send(m: ToHost, fast?: boolean): void; close(): void }
 interface Snap { at: number; f: Fast }
 export class Client {
-  id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; moved: { code: string; host: number } | null = null; closed = false;
+  id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; /** The person running the game put it away for now. */ resting = false; /** Came back into a run that was already going. */ back = false; moved: { code: string; host: number } | null = null; closed = false;
   world = new World(); build = new Build(); fast: Fast | null = null; slow: Slow | null = null; me: Self | null = null; self: Mover; events: SimEvent[] = []; ping = 0; slowRev = 0; bad = 0;
   private snaps: Snap[] = []; private pending: Input[] = []; private seq = 1; private outT = 0; private out: Input[] = []; private offset: number | null = null; private pingT = 0; private solid = new Map<number, string>(); errX = 0; errY = 0; errZ = 0; private delay = 0.1; private jitter = 0.02;
   constructor(private up: Uplink, private now: () => number, staminaLevel = 0, private single = false) { this.self = { x: 0, y: 0, z: 0, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel }; }
@@ -30,7 +30,7 @@ export class Client {
   receive(raw: unknown) {
     const m = fromHost(raw); if (!m) { this.bad++; return; }
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) this.started = true; break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break;
+      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) this.back = true; } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break;
       case 'ev': this.events.push(...m.list); break; case 'pong': this.ping = lerp(this.ping || this.now() - m.n, this.now() - m.n, 0.3); break;
       case 'slow': if (m.rev >= this.slowRev) { this.slow = m; this.slowRev = m.rev; this.applySlow(m); } break;
       case 'fast': {

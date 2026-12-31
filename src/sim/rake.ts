@@ -20,6 +20,9 @@ export class Rake implements Body {
   private path: { x: number; z: number; ref?: number }[] | null = null; private pathT = 0; private goal: Goal | null = null; private plan: number[] = []; private next = 0; private nerve = 0; private lit = 0; private stuck = 0; private lx = 0; private lz = 0; private callT = 20; private stare = 0; private checks: number[] = []; private hitOnce = false;
   constructor(private r: Rng) {}
   get active() { return this.state !== 'asleep'; }
+  /** What has to survive a break. A swing halfway through becomes a chase again, everything else goes on as it was. */
+  keep() { return { x: this.x, y: this.y, z: this.z, lvl: this.lvl, yaw: this.yaw, state: this.state === 'attack' ? 'hunt' as RakeState : this.state, t: this.t, target: this.target, known: this.known, knownAge: this.knownAge, tension: this.tension, calm: this.calm, driven: this.driven, hunts: this.hunts, hides: [...this.hideMemory], weak: [...this.weak], r: this.r.at }; }
+  wakeFrom(k: ReturnType<Rake['keep']>) { const { hides: h, weak, r, state, ...rest } = k; Object.assign(this, rest); this.hideMemory = new Map(h); this.weak = new Map(weak); this.r.at = r; this.state = RAKE_STATES.includes(state) ? state : 'distant'; this.lx = this.x; this.lz = this.z; }
 
   set(s: RakeState, dur = 0) { if (s === this.state) { this.t = dur; return; } this.state = s; this.t = dur; this.path = null; this.pathT = 0; this.goal = null; this.clawing = -1; this.nerve = 0; this.stare = 0; this.freeze = 0; this.loom = null; if (s !== 'hunt') this.rush = 0; }
 

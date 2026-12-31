@@ -2,21 +2,30 @@
 import { WEAR } from '../data/looks';
 import { PROTOCOL } from '../config';
 import { NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
-import { Sim, type Player } from '../sim/run';
+import { GONE, MAP_KEY, Sim, type KeptSim, type Player } from '../sim/run';
 import { RAKE_STATES } from '../sim/rake';
 import { fromClient, type LobbyPlayer, type Self, type Slow, type ToClient } from './protocol';
 import { Pot } from '../sim/pot';
 
 /** One connected device. `fast` messages may be lost; everything else must arrive in order. */
-export interface Link { send(m: ToClient, fast?: boolean): void; close(): void }
+export interface Link { send(m: ToClient, fast?: boolean): void; close(): void; /** Called once it is known that this device is reached through a relay. */ onRelay?: () => void }
 interface Guest { id: number; link: Link | null; token: string; lobby: LobbyPlayer; rev: number; gear: typeof NO_GEAR; up: typeof NO_UPGRADES; strikes: number }
 const r2 = (v: number) => Math.round(v * 100) / 100, r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const SNAP = 1 / 15;
+/** A whole run, written down. */
+export interface Kept { v: number; map: string; at: number; code: string; single: boolean; host: number; next: number; guests: { id: number; token: string; lobby: LobbyPlayer; gear: typeof NO_GEAR; up: typeof NO_UPGRADES }[]; sim: KeptSim }
+/** Whether something read back from storage is a run that this version can go on with. */
+export function goodRun(k: unknown): k is Kept { const q = k as Kept; return !!q && typeof q === 'object' && q.v === PROTOCOL && q.map === MAP_KEY && Array.isArray(q.guests) && q.guests.length > 0 && !!q.sim && Array.isArray(q.sim.players) && q.sim.players.length > 0; }
 
 export class Host {
   sim: Sim | null = null; guests: Guest[] = []; private nextId = 1; private acc = 0; private n = 0; private snapT = 0; private revT = 0; hostId = 1;
   constructor(public seed: number, private single = false) {}
   get running() { return !!this.sim; }
+  keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, next: this.nextId, guests: this.guests.map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
+  /** Opens a kept run again. Everyone is away until their device says hello, and they get longer than usual to do it. */
+  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, link: null, rev: -1, strikes: 0 })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
+  /** The group stops here for now. Nobody is paid, because everyone can come back to it. */
+  rest() { for (const g of this.guests) if (g.id !== this.hostId) { g.link?.send({ t: 'rest' }); g.link?.close(); } }
   /** Returns the handler for messages coming from this device. */
   connect(link: Link): { receive(raw: unknown): void; dropped(): void } {
     let g: Guest | null = null;
@@ -28,8 +37,8 @@ export class Host {
           const back = this.guests.find((q) => q.token === m.token && !q.link && m.token.length > 8);
           if (back) { g = back; g.link = link; g.rev = -1; const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
           else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= 4) { link.send({ t: 'no', why: 'That group already has four people.' }); return; }
-            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false } }; this.guests.push(g); }
-          link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
+            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false, relay: false } }; this.guests.push(g); }
+          g.lobby = { ...g.lobby, relay: false }; link.onRelay = () => { if (g && g.link === link && !g.lobby.relay) { g.lobby = { ...g.lobby, relay: true }; this.lobby(); } }; link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
         }
         if (!g) return; const p = this.sim?.players.get(g.id);
         if (m.t === 'wear' && !this.running) { const color = this.freeCoat(m.look.coat, g); g.lobby = { ...g.lobby, color, look: { ...m.look, coat: color }, cls: m.cls }; this.lobby(); } else if (m.t === 'gear' && !this.running) { g.gear = m.gear; g.up = m.up; g.lobby.ready = true; this.lobby(); } else if (m.t === 'in' && p) for (const i of m.list) this.sim!.input(g.id, i); else if (m.t === 'cmd' && p) this.sim!.command(g.id, m.c); else if (m.t === 'ping') link.send({ t: 'pong', n: m.n }, true); else if (m.t === 'bye') this.leave(g, true);
@@ -39,7 +48,7 @@ export class Host {
   }
   /** Everyone gets a coat of their own color, so nobody is mixed up in the dark. */
   private freeCoat(want: number, me?: Guest) { const n = WEAR.coat.list.length; while (this.guests.some((q) => q !== me && q.lobby.color === want)) want = (want + 1) % n; return want; }
-  private leave(g: Guest, forGood: boolean) { g.link = null; const p = this.sim?.players.get(g.id); if (!this.running) { this.guests = this.guests.filter((q) => q !== g); this.lobby(); } else if (p) { p.gone = true; p.goneT = forGood ? 80 : 0; } }
+  private leave(g: Guest, forGood: boolean) { g.link = null; const p = this.sim?.players.get(g.id); if (!this.running) { this.guests = this.guests.filter((q) => q !== g); this.lobby(); } else if (p) { p.gone = true; p.goneT = forGood ? GONE - 10 : Math.min(0, p.goneT); } }
   lobby() { this.all({ t: 'lobby', players: this.guests.map((g) => g.lobby), host: this.hostId }); }
   private all(m: ToClient, fast = false) { for (const g of this.guests) g.link?.send(m, fast); }
   start() { if (this.running) return; this.sim = new Sim(this.seed); for (const g of this.guests) this.sim.addPlayer(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up, cls: g.lobby.cls }); this.all({ t: 'start', seed: this.seed }); this.flush(true); }

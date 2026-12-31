@@ -6,8 +6,21 @@ import type { Host, Link } from './host';
 import type { Client, Uplink } from './client';
 
 const OPTIONS = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] as RTCIceServer[] } };
-/** Relays, for networks that will not let two devices talk directly. Read from the website, so one can be added without a new version of the game. */
-const relays = async () => { if (OPTIONS.config.iceServers.length > 2) return; try { const j = await (await fetch(SITE_URL + 'relay.json', { cache: 'no-cache', signal: AbortSignal.timeout(2500) })).json(); for (const s of Array.isArray(j?.iceServers) ? j.iceServers.slice(0, 6) : []) if (typeof s?.urls === 'string' && /^(turns?|stun):[\w.:?=-]+$/.test(s.urls)) OPTIONS.config.iceServers.push({ urls: s.urls, ...(typeof s.username === 'string' ? { username: s.username, credential: String(s.credential) } : {}) }); } catch { /* it works without on most networks */ } };
+interface Ice { urls: string; username?: string; credential?: string }
+const usable = (j: unknown): Ice[] => { const l = (j as { iceServers?: unknown })?.iceServers; return (Array.isArray(l) ? l.slice(0, 6) : []).filter((s) => typeof s?.urls === 'string' && /^(turns?|stun):[\w.:?=-]+$/.test(s.urls)).map((s) => ({ urls: s.urls, ...(typeof s.username === 'string' ? { username: s.username, credential: String(s.credential) } : {}) })); };
+const list = async (url: string, wait: number) => usable(await (await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(wait) })).json());
+let asked: Promise<void> | null = null;
+/** Relays, for networks that will not let two devices talk directly. The website's list comes first, so one can be added without a new version of the game. If the website is slow or out of reach, the list that came with the game steps in. Asked for as soon as the game opens, so nobody waits for it later. */
+export function relays(): Promise<void> {
+  return asked ??= (async () => {
+    const site = list(SITE_URL + 'relay.json', 12000).catch(() => null), own = list('./relay.json', 12000).catch(() => null), late = new Promise<null>((r) => setTimeout(() => r(null), 5000));
+    const got = await Promise.race([site, late]) ?? await own ?? await site; if (!got) { asked = null; return; } const ice = OPTIONS.config.iceServers; ice.push(...got.filter((s) => !ice.some((q) => q.urls === s.urls)));
+  })();
+}
+/** Whether two devices ended up talking through a relay. Asked a few times, because the route is settled a moment after the line opens, and can change. */
+function route(c: DataConnection, on: () => void) {
+  let n = 0; const look = async () => { const pc = c.peerConnection; if (!pc || !c.open || n++ > 5) return; try { const all = await pc.getStats(); let pair: { localCandidateId?: string; remoteCandidateId?: string } | undefined; all.forEach((s) => { if (s.type === 'transport' && s.selectedCandidatePairId) pair = all.get(s.selectedCandidatePairId); }); if (!pair) all.forEach((s) => { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; }); if (pair && [pair.localCandidateId, pair.remoteCandidateId].some((id) => id && all.get(id)?.candidateType === 'relay')) { on(); return; } } catch { /* some browsers will not say */ } setTimeout(look, 4000); }; setTimeout(look, 1200);
+}
 /** Browsers hide a device's address on the Wi-Fi behind a made-up name that only some devices can look up, and Android cannot. Two people in the same room then never find each other. The Android app knows its own address, so it puts the real one in. */
 export const plain = (line: string, ip: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? line.replace(/[0-9a-f-]{8,}\.local/gi, ip) : line;
 { const n = (globalThis as unknown as { RanchNative?: { address?(): string } }).RanchNative, C = globalThis.RTCIceCandidate; if (n?.address && C) { const usual = C.prototype.toJSON; C.prototype.toJSON = function () { const j = usual.call(this); return { ...j, candidate: plain(j.candidate ?? '', n.address!()) }; }; } }
@@ -17,16 +30,16 @@ const NO_SERVER = 'Could not reach the meeting server. Check your internet conne
 export function patience(seconds: number, giveUp: () => void) { let left = Math.ceil(seconds * 4), t: ReturnType<typeof setTimeout>; const step = () => { if (--left < 0) giveUp(); else t = setTimeout(step, 250); }; t = setTimeout(step, 250); return () => clearTimeout(t); }
 const reached = (peer: Peer) => new Promise<'open' | 'taken' | 'fail'>((done) => { const stop = patience(15, () => done('fail')); peer.once('open', () => { stop(); done('open'); }); peer.once('error', (e) => { stop(); done(e.type === 'unavailable-id' ? 'taken' : 'fail'); }); });
 /** Two channels: one that must arrive in order, one where only the newest matters. */
-export async function openRoom(getHost: () => Host, onState: (s: string) => void, wanted?: string): Promise<{ code: string; close(): void }> {
-  await relays(); let fails = 0; for (let tries = 0; tries < 6; tries++) {
-    const code = wanted && tries === 0 ? wanted : makeCode(); const peer = new Peer(PEER_PREFIX + code, OPTIONS);
+export async function openRoom(getHost: () => Host, onState: (s: string) => void, wanted?: string, stubborn = 0): Promise<{ code: string; close(): void }> {
+  await relays(); let fails = 0; for (let tries = 0; tries < 6 + stubborn; tries++) {
+    const code = wanted && tries <= stubborn ? wanted : makeCode(); const peer = new Peer(PEER_PREFIX + code, OPTIONS);
     const ok = await reached(peer);
-    if (ok === 'taken') { peer.destroy(); continue; } if (ok === 'fail') { peer.destroy(); if (++fails > 2) throw new Error(NO_SERVER); if (wanted) tries = -1; await new Promise((r) => setTimeout(r, 900 * fails)); continue; }
+    if (ok === 'taken') { peer.destroy(); if (wanted && tries < stubborn) { onState('waiting'); await new Promise((r) => setTimeout(r, 5000)); } continue; } if (ok === 'fail') { peer.destroy(); if (++fails > 2) throw new Error(NO_SERVER); if (wanted) tries = -1; await new Promise((r) => setTimeout(r, 900 * fails)); continue; }
     const pair = new Map<string, { main: DataConnection; quick?: DataConnection; end?: ReturnType<Host['connect']> }>();
     peer.on('connection', (c) => {
       const key = String((c.metadata as { k?: unknown } | undefined)?.k ?? '').slice(0, 40); if (!key) { c.close(); return; }
       if (c.label === 'quick') { c.on('open', () => { const p = pair.get(key); if (p) p.quick = c; }); c.on('data', (d) => pair.get(key)?.end?.receive(d)); return; }
-      c.on('open', () => { const p: { main: DataConnection; quick?: DataConnection; end?: ReturnType<Host['connect']> } = { main: c }; pair.set(key, p); const link: Link = { send: (m, fast) => { const q = fast && p.quick?.open ? p.quick : c; if (q.open) { if (fast && (q.dataChannel?.bufferedAmount ?? 0) > 60000) return; q.send(m); } }, close: () => setTimeout(() => c.close(), 300) }; p.end = getHost().connect(link); });
+      c.on('open', () => { const p: { main: DataConnection; quick?: DataConnection; end?: ReturnType<Host['connect']> } = { main: c }; pair.set(key, p); const link: Link = { send: (m, fast) => { const q = fast && p.quick?.open ? p.quick : c; if (q.open) { if (fast && (q.dataChannel?.bufferedAmount ?? 0) > 60000) return; q.send(m); } }, close: () => setTimeout(() => c.close(), 300) }; p.end = getHost().connect(link); route(c, () => link.onRelay?.()); });
       c.on('data', (d) => pair.get(key)?.end?.receive(d)); const gone = () => { const p = pair.get(key); if (p?.main === c) { p.end?.dropped(); pair.delete(key); } }; c.on('close', gone); c.on('error', gone); c.on('iceStateChanged', (s) => { if (s === 'failed' || s === 'closed') gone(); });
     });
     peer.on('disconnected', () => { onState('reconnecting'); if (!peer.destroyed) setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1500); }); peer.on('open', () => onState('open'));

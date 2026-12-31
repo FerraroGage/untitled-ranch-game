@@ -42,7 +42,14 @@ jobs:
           mkdir -p shots/m
           node tools/serve.mjs > serve.log 2>&1 &
           npx vite > vite.log 2>&1 &
-          sleep 6; set -- ${JOB#old }; node "tools/$1.mjs" "${@:2}" 2>&1 | tee shots/log.txt; exit "${PIPESTATUS[0]}"
+          sleep 6; set -- ${JOB#old }
+          # "both" measures this version and the released one, one after the other on the same computer, since two computers are never equally fast.
+          if [ "$1" = both ]; then
+            node tools/measure.mjs "${@:2}" 2>&1 | tee shots/log.txt
+            git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src public && git clean -fdq src public; sleep 4
+            echo "--- 1.8.1"; node tools/measure.mjs "$2" "${3:-}" shots/old 2>&1 | tee -a shots/log.txt; exit "${PIPESTATUS[0]}"
+          fi
+          node "tools/$1.mjs" "${@:2}" 2>&1 | tee shots/log.txt; exit "${PIPESTATUS[0]}"
       # Small pictures also go into the log, so they can be looked at where files cannot be downloaded.
       - if: always()
         run: for f in shots/see/*.jpg; do [ -f "$f" ] && echo "@@IMG $(basename "$f")" && base64 -w 6000 "$f" && echo && echo "@@END"; done; true

@@ -46,3 +46,13 @@ export async function writeSave(s: SaveData): Promise<boolean> {
   const d = { ...JSON.parse(JSON.stringify(s)), at: Date.now(), ...(blank ? { blank: true } : {}) }; let ok = false; try { localStorage.setItem(COPY, JSON.stringify(d)); ok = true; } catch { /* full or not allowed */ }
   if (!blank) try { ok = await put(await open(), 'main', d) || ok; } catch { /* the other copy is there */ } return ok;
 }
+
+// ---- the run going on right now
+const RUN = 'ranch-run';
+/** A run in someone else's game. All there is to keep is how to get back in. */
+export interface Away { guest: true; at: number; code: string; night: number; /** What is owed if the person running the game stopped and never comes back. */ share?: number }
+/** Puts the run away. `now` is for the moment the page closes, when only the quick kind of storage is sure to finish. */
+export async function writeRun(k: unknown, now = false): Promise<void> { const t = JSON.stringify(k); if (now) try { localStorage.setItem(RUN, t); return; } catch { /* too big or not allowed, so the slower one has to do */ } try { await put(await open(), 'run', t); } catch { /* tried again in a few seconds */ } }
+/** The newest copy of the run, if there is one. */
+export async function readRun(): Promise<unknown> { const all: { at?: number }[] = [], add = (t: unknown) => { if (typeof t === 'string') try { const j = JSON.parse(t); if (j && typeof j === 'object') all.push(j); } catch { /* cut off halfway */ } }; try { add(localStorage.getItem(RUN)); } catch { /* not allowed */ } try { add(await get(await open(), 'run')); } catch { /* the other copy is there */ } return all.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0] ?? null; }
+export async function dropRun(): Promise<void> { try { localStorage.removeItem(RUN); } catch { /* nothing to remove */ } try { await put(await open(), 'run', null); } catch { /* read as nothing later */ } }

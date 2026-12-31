@@ -2,6 +2,8 @@
 export class Rng {
   private s: number;
   constructor(seed: number) { this.s = seed >>> 0; }
+  /** Where the sequence stands, so a run can be put away and picked up again. */
+  get at() { return this.s; } set at(v: number) { this.s = v >>> 0; }
   next(): number {
     this.s = (this.s + 0x6d2b79f5) >>> 0;
     let t = this.s;

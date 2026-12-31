@@ -21,6 +21,9 @@ export class Wild {
   list: Beast[] = []; private r: Rng; private nextId = 1;
   constructor(private seed: number) { this.r = new Rng(hash('wild', seed)); }
 
+  keep() { return { list: this.list, next: this.nextId, r: this.r.at }; }
+  wakeFrom(k: ReturnType<Wild['keep']>) { this.list = k.list; this.nextId = k.next; this.r.at = k.r; }
+
   // ---- coming and going
   /** Brings the numbers up to a full day's worth. Nothing appears close to a player. */
   morning(sim: Sim) {
