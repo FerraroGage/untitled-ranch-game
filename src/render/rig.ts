@@ -5,7 +5,7 @@ import { groundY, buildingAt, TUNNEL_Y } from '../sim/layout';
 import { angDiff, clamp, lerp, noise2, smooth } from '../core/rng';
 import { type Kit, U, patch } from './kit';
 import { WEAR, type Look } from '../data/looks';
-import { hat } from './hats';
+import { brim, hat } from './hats';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 interface Foot { p: THREE.Vector3; from: THREE.Vector3; to: THREE.Vector3; t: number; yaw: number }
 class Rig {
@@ -108,18 +108,18 @@ export class Person {
     const src = (await kit.model('player')) as unknown as THREE.Group; src.updateMatrixWorld(true); src.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh || m.geometry.attributes.body) return; const D = m.skeleton.bones[0].matrixWorld.clone().multiply(m.skeleton.boneInverses[0]).multiply(m.bindMatrix), p = m.geometry.attributes.position, out = new Float32Array(p.count * 3), v = V(); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(D).toArray(out, i * 3); m.geometry.setAttribute('body', new THREE.BufferAttribute(out, 3)); });
   }
   private hatMesh: THREE.Mesh | null = null; look!: Look; private kit!: Kit;
-  private wear = { legs: { value: new THREE.Color() }, maskC: { value: new THREE.Color() }, pack: { value: new THREE.Color() }, print: { value: 0 } };
+  private wear = { legs: { value: new THREE.Color() }, maskC: { value: new THREE.Color() }, pack: { value: new THREE.Color() }, print: { value: 0 }, brim: { value: 9 } };
   static async make(kit: Kit, look: Look) {
     const p = new Person(), src = await kit.model('player'), nt = await kit.tex('denmin_fabric_02_normal'); p.kit = kit;
     // The model knows which parts are coat. Everything else is told apart by where it is on the body.
-    p.mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), { key: 'person', uniforms: { dN: { value: nt }, coat: p.coat, ...p.wear }, vertPars: 'attribute vec3 body; varying vec3 vBP; varying vec3 vBN;', vert: 'vBP=body; vBN=normal;', fragPars: TRI + 'uniform vec3 coat; uniform vec3 legs; uniform vec3 maskC; uniform vec3 pack; uniform float print; ' + PRINT, normalFrag: `float isC=step(.5,vColor.a), bright_=0.; vec3 cc_=printed(coat,vBP,bright_); float kn=.75+.5*texture2D(dN,vBP.xy*1.7).x; diffuseColor.rgb=mix(diffuseColor.rgb,cc_*kn,isC);
+    p.mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), { key: 'person', uniforms: { dN: { value: nt }, coat: p.coat, ...p.wear }, vertPars: 'attribute vec3 body; varying vec3 vBP; varying vec3 vBN;', vert: 'vBP=body; vBN=normal;', fragPars: TRI + 'uniform vec3 coat; uniform vec3 legs; uniform vec3 maskC; uniform vec3 pack; uniform float print; uniform float brim; ' + PRINT, normalFrag: `if(vBP.y>brim+.1*(vBP.z-.022)) discard; float isC=step(.5,vColor.a), bright_=0.; vec3 cc_=printed(coat,vBP,bright_); float kn=.75+.5*texture2D(dN,vBP.xy*1.7).x; diffuseColor.rgb=mix(diffuseColor.rgb,cc_*kn,isC);
       if(isC<.5){ float ax=abs(vBP.x); float lum=dot(vColor.rgb,vec3(.33)); if(vBP.y>.3&&vBP.y<.825&&ax<.3&&vBP.z<.17&&!(vBP.z<-.1&&vBP.y>.62)) diffuseColor.rgb=legs*(.8+.4*texture2D(dN,vBP.zy*2.3).x)*(1.-.25*smoothstep(.45,.3,vBP.y)); else if(vBP.y>.97&&vBP.y<1.54&&vBP.z>.14&&ax<.21) diffuseColor.rgb=pack*kn; else if(vBP.y>1.5&&vBP.z<-.07&&lum>.03&&lum<.06) diffuseColor.rgb=maskC; }
       bool lens=vColor.r<.02&&vBP.y>1.6&&vBP.z<-.1; if(lens) roughnessFactor=.08; else normal=normalize(normal+(viewMatrix*vec4(triN(5.,1.3),0.)).xyz); if(isC>.5) roughnessFactor=mix(roughnessFactor,.35,bright_);` });
     p.rig = new Rig(src, p.mat); p.group.add(p.rig.root, p.torch); for (const q of kit.parts('vintage_flashlight')) { const m = new THREE.Mesh(q.geo, q.mat); m.castShadow = false; p.torch.add(m); } p.dress(look); return p;
   }
   /** Changes clothes on the spot. */
   dress(l: Look) {
-    const old = this.look; this.look = { ...l }; const set = (c: THREE.Color, css: string | undefined, k: number) => c.set(css ?? '#444').multiplyScalar(k); this.coat.value.copy(COATS[l.coat] ?? COATS[0]); set(this.wear.legs.value, WEAR.legs.list[l.legs].css, 0.75); set(this.wear.maskC.value, WEAR.mask.list[l.mask].css, 0.8); set(this.wear.pack.value, WEAR.pack.list[l.pack].css, 0.62); this.wear.print.value = l.print;
+    const old = this.look; this.look = { ...l }; const set = (c: THREE.Color, css: string | undefined, k: number) => c.set(css ?? '#444').multiplyScalar(k); this.coat.value.copy(COATS[l.coat] ?? COATS[0]); set(this.wear.legs.value, WEAR.legs.list[l.legs].css, 0.75); set(this.wear.maskC.value, WEAR.mask.list[l.mask].css, 0.8); set(this.wear.pack.value, WEAR.pack.list[l.pack].css, 0.62); this.wear.print.value = l.print; this.wear.brim.value = brim(l.hat);
     if (old?.hat === l.hat) return; if (this.hatMesh) { this.group.remove(this.hatMesh); this.hatMesh.geometry.dispose(); this.hatMesh = null; } const g = hat(l.hat); if (!g) return; const h = this.rig.rest.head; g.translate(-h.x, -h.y, -h.z); const m = this.hatMesh = new THREE.Mesh(g, hatMat ??= patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }), { key: 'hat' })); m.castShadow = m.receiveShadow = true; this.group.add(m); void this.kit;
   }
   update(r: PersonLook, cam: THREE.Vector3, dt: number, time: number) {

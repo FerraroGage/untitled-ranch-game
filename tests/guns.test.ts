@@ -30,6 +30,8 @@ describe('automatic resolution', () => {
   it('stays sharp when there is room', () => { const a = new AutoScale(30); run(a, 30, (s) => 12 * s * s); expect(a.scale).toBe(1); });
   it('drops fast on a slow device and then holds still', () => { const a = new AutoScale(30); run(a, 4, (s) => 55 * s * s); expect(a.scale).toBeLessThan(0.8); expect(55 * a.scale ** 2).toBeLessThan(37); expect(run(a, 60, (s) => 55 * s * s)).toBeLessThan(5); });
   it('comes back when the heavy moment is over', () => { const a = new AutoScale(30); run(a, 6, (s) => 60 * s * s); run(a, 90, (s) => 9 * s * s); expect(a.scale).toBe(1); });
+  it('takes sharpness back when giving it up bought nothing', () => { const a = new AutoScale(120); a.eager = true; let t = 0; while (t < 20) { t += 0.0155; a.frame(15.5, 4); } expect(a.scale).toBe(1); expect(a.lean).toBeGreaterThan(1); });
+  it('starts where it ended and stays in range', () => { const a = new AutoScale(60); a.begin(99, -3); expect(a.step).toBe(5); expect(a.cutStep).toBe(0); a.eager = true; a.begin(99, 99); expect([a.step, a.cutStep, a.lean]).toEqual([6, 6, 3]); });
   it('does not blur the picture when the processor is the slow part', () => { const a = new AutoScale(30); run(a, 10, () => 5, 50); expect(a.scale).toBe(1); });
 });
 describe('cutting detail', () => {
