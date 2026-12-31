@@ -5,7 +5,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'ranch', privileges: { standard:
 app.setPath('userData', path.join(app.getPath('appData'), 'Untitled Ranch Game'));
 app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // VSync has to be chosen before the window exists, so the game leaves a note here for next time.
-const VSYNC = path.join(app.getPath('userData'), 'vsync-off'); if (fs.existsSync(VSYNC)) { app.commandLine.appendSwitch('disable-gpu-vsync'); app.commandLine.appendSwitch('disable-frame-rate-limit'); }
+const VSYNC = path.join(app.getPath('userData'), 'vsync-off'), FREE = fs.existsSync(VSYNC); ipcMain.on('free-running', (e) => { e.returnValue = FREE; }); if (FREE) { app.commandLine.appendSwitch('disable-gpu-vsync'); app.commandLine.appendSwitch('disable-frame-rate-limit'); }
 ipcMain.on('vsync', (_, on) => { try { if (on) fs.rmSync(VSYNC, { force: true }); else fs.writeFileSync(VSYNC, ''); } catch { /* it stays as it was */ } });
 if (!app.requestSingleInstanceLock() && !process.env.RANCH_TEST) app.quit();
 const ROOT = path.join(__dirname, 'app'); let win = null;

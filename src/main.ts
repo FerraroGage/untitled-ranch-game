@@ -116,9 +116,9 @@ function setBuild(on: boolean) { firing = false; if (on && client?.me?.lvl) { ui
 function closeOver() { const was = ui.overKind; ui.closeOver(); ui.pickedItem = -1; noteOpen = false; if (mode === 'run' && !settled) { input.active = true; input.clear(); if (was) input.lock(); } }
 function openPaper(k: () => void) { input.active = false; input.clear(); useDown = false; watch = false; aiming = false; input.unlock(); k(); }
 /** Waits for the next frame in tiny steps: timers are never closer than 4 ms. */
-const beat = new MessageChannel(); let due = 0; const tick = () => { const n = performance.now(); if (n >= due) loop(n); else beat.port2.postMessage(0); }; beat.port1.onmessage = tick;
+
 /** The Windows app can stop waiting for the screen. */
-const desk = (window as unknown as { RanchApp?: { vsync?: (on: boolean) => void } }).RanchApp;
+const desk = (window as unknown as { RanchApp?: { vsync?: (on: boolean) => void; free?: boolean } }).RanchApp;
 function applySettings() { const s = save.settings; view?.setCap(s.cap); desk?.vsync?.(s.vsync); input.sens = s.sens; input.invert = s.invert; input.lefty = s.lefty; document.body.classList.toggle('lefty', s.lefty); document.documentElement.style.setProperty('--b', String(s.buttons)); sound.vol = { master: s.master, effects: s.effects, ambience: s.ambience, music: s.music }; sound.ringing = s.ringing; sound.volumes(); }
 function onAct(a: Act, down: boolean) {
   if (!down && a === 'fire') firing = false; if (view?.playing) { if (down && filmT > 0.6) view.skip(); return; }
@@ -155,11 +155,11 @@ function onEvent(e: SimEvent) {
 let last = performance.now(), drawn = 0, ms = 16, scaleT = 0; const fr: Frame = { yaw: 0, pitch: 0, crouch: false, sprint: false, watch: false, build: null, building: false, motion: true, gamma: 1, grain: true, fade: 1, color: 0, menu: true, spectate: 0, aim2: null };
 function stepGame(dt: number) { if (host?.running && !(single && (view.playing || ui.overKind === 'pause' || ui.overKind === 'map' || noteOpen || document.hidden))) host.update(dt); }
 function loop(now: number) {
-  const want = save.settings.cap || (phone ? view.q.fps : 1000), step = 1000 / want, own = !save.settings.vsync && !!desk && want < 1000;
-  if (!own) requestAnimationFrame(loop);
+  const want = save.settings.cap || (phone ? view.q.fps : 1000), step = 1000 / want, own = !!desk?.free && want < 1000;
+  requestAnimationFrame(loop);
+  // With VSync off, Chromium slows its callbacks right down after a skipped frame. So no frame is skipped: the game waits here until the next one is due.
+  if (own) while ((now = performance.now()) < drawn + step);
   const t0 = performance.now(); if (!own && want < 1000 && now < drawn + step - 3) return; drawn = Math.max(drawn + step, now - step * 0.5);
-  // With VSync off, the browser calls back late after a skipped frame, so the game keeps its own time.
-  if (own) { due = drawn + step; if (due - t0 > 12) setTimeout(tick, due - t0 - 8); else beat.port2.postMessage(0); }
   if (want >= 1000) drawn = now; const gap = now - last, dt = Math.max(0, Math.min(0.1, gap / 1000)); ms += (Math.min(120, now - last) - ms) * 0.05; last = now; if (document.hidden) return; frame++;
   const look = input.poll(dt), s = save.settings; fade += (fadeTo - fade) * Math.min(1, dt * 1.6); lobbyTick(dt); if (client?.started && client.fast && client.slow && mode === 'menu') begin();
   if (mode === 'run' && client) runFrame(client, dt, look); else { fr.menu = true; fr.build = null; fr.aim2 = null; if (mode === 'menu') { const L = ui.lobby, l = L?.mode === 'host' && client ? client.lobbyList.map((p) => ({ id: p.id, look: { ...p.look, coat: p.color } })).sort((a, b) => +(b.id === client!.id) - +(a.id === client!.id)) : [{ id: 0, look: save.settings.look }]; view.stage.cast(l); view.stage.close = ui.tab === 'me'; view.stage.cover = ui.page ? 1 : 0; ui.tags(view.stage.heads(view.cam)); } view.update(null, { ...fr, fade, gamma: s.gamma, grain: s.grain, motion: s.motion }, dt); if (mode === 'menu') sound.menu(1); }
