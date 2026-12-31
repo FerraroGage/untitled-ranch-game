@@ -7,8 +7,8 @@ android {
         applicationId "io.github.ferrarogage.ranch"
         minSdk 26
         targetSdk 36
-        versionName "1.6.0"
-        versionCode 10600
+        versionName "1.7.0"
+        versionCode 10700
         buildConfigField "String", "UPDATES", "\"https://github.com/FerraroGage/untitled-ranch-game/releases/download/\""
     }
     buildFeatures { buildConfig true }

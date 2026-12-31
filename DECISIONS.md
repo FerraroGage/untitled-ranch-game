@@ -52,3 +52,6 @@ Choices made while building, so they can be changed later.
 - **Food can be hunted and grown.** Deer and hares feed in the clearings and run from noise, light and the Rake. Potatoes take most of a day. Cooking needs a fire, and a fire can be seen.
 - **Light has weight.** On every level but Lowest, mist is worked out along each line of sight, so sun, moon, lamps and flashlights cut real beams through it and trees throw shadows in it.
 - **The camera is a head.** It leans, breathes, lands and flinches. Heavy steps, falling trees, thunder and gunshots shake it. Motion in Settings turns that off.
+- **The sun moves and breaks through.** It rises in the east and sets in the west. Clouds open and close at the same times for everyone in a game, so some mornings are bright and some hours turn gray. Bright light with real shadows makes the gray and the night feel worse, which is the point.
+- **Better light instead of more things.** Haze takes its color from the sun, leaves let light through, cloud shadows drift over the land, and bright spots glow a little. Shadows past 33 m are read from the picture of the land from above instead of being drawn again.
+- **The far mountains are shaped by an erosion formula** and carry a finer picture of their own slopes, so ribs and gullies cost almost nothing to draw.
