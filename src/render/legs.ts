@@ -14,16 +14,16 @@ export class Legs {
   update(x: number, y: number, z: number, yaw: number, lvl: number, low: number, dt: number) {
     const gone = Math.hypot(x - this.lx, y - this.ly, z - this.lz) > 3; if (gone) { this.fresh = true; this.vx = this.vz = 0; } else if (dt > 0) { const k = 1 - Math.exp(-dt * 13); this.vx += ((x - this.lx) / dt - this.vx) * k; this.vz += ((z - this.lz) / dt - this.vz) * k; } this.lx = x; this.ly = y; this.lz = z;
     const v = this.speed = Math.min(8, Math.hypot(this.vx, this.vz)), g = this.pace(v, low), c = Math.cos(yaw), s = Math.sin(yaw), dx = v > 0.05 ? this.vx / v : 0, dz = v > 0.05 ? this.vz / v : 0, moving = v > 0.28, cycle = 2 * g.step / Math.max(v, 0.1);
-    const rel = (i: number) => { const f = this.feet[i], q = i ? -1 : 1; return (f.x - x - q * g.wide * c) * dx + (f.z - z + q * g.wide * s) * dz; };
+    const back0 = this.behind(0, x, z, c, s, dx, dz), back1 = this.behind(1, x, z, c, s, dx, dz);
     // Setting off: the foot that is further back goes first.
-    if (moving && !this.going) this.cyc = (g.duty + (rel(1) < rel(0) ? 0.5 : 0)) % 1; this.going = moving; if (moving) this.cyc = (this.cyc + dt / cycle) % 1;
+    if (moving && !this.going) this.cyc = (g.duty + (back1 < back0 ? 0.5 : 0)) % 1; this.going = moving; if (moving) this.cyc = (this.cyc + dt / cycle) % 1;
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], side = i ? -1 : 1, st = (i ? -1 : 1) * this.stagger, hx = x + side * g.wide * c + st * s, hz = z - side * g.wide * s + st * c;
       if (this.fresh) { f.x = hx; f.z = hz; f.y = this.floor(hx, hz, lvl, y); f.yaw = yaw - side * 0.1; f.u = 1; f.s = 0.5; }
       const ph = (this.cyc + (i ? 0.5 : 0)) % 1, far = Math.hypot(f.x - hx, f.z - hz), other = this.feet[1 - i];
       if (f.u >= 1) {
         // On the ground. Time to go when the body has passed, when the leg would have to stretch too far, or to tidy up after stopping.
-        const back = rel(i); f.s = moving ? clamp((g.front - back) / (2 * g.step * g.duty), 0, 1) : f.s + (0.5 - f.s) * Math.min(1, dt * 8); const over = ph >= g.duty && back < 0, away = far > 0.62 + g.front && other.u >= 0.5, tidy = !moving && other.u >= 1 && (far > 0.085 || Math.abs(angDiff(f.yaw, yaw - side * 0.1)) > 0.45);
+        const back = i ? back1 : back0; f.s = moving ? clamp((g.front - back) / (2 * g.step * g.duty), 0, 1) : f.s + (0.5 - f.s) * Math.min(1, dt * 8); const over = ph >= g.duty && back < 0, away = far > 0.62 + g.front && other.u >= 0.5, tidy = !moving && other.u >= 1 && (far > 0.085 || Math.abs(angDiff(f.yaw, yaw - side * 0.1)) > 0.45);
         if ((moving && over) || away || tidy) { f.from.copy(f.at); f.tip0 = f.tip; f.yaw0 = f.yaw; f.u = 0; f.time = tidy ? 0.3 : 0.4; }
       }
       const fx = -Math.sin(f.yaw), fz = -Math.cos(f.yaw);
@@ -38,6 +38,8 @@ export class Legs {
     this.fresh = false; return v;
   }
   private pace(v: number, low: number) { const g = gaitAt(v, low, this.gait), b = this.back; if (b > 0.01) { g.heel = lerp(g.heel, -0.3, b); g.off = lerp(g.off, 0.06, b); g.step *= 1 - 0.22 * b; g.front *= 1 + 0.15 * b; } return g; }
+  /** How far ahead of its hip a foot is, along the way they go. */
+  private behind(i: number, x: number, z: number, c: number, s: number, dx: number, dz: number) { const f = this.feet[i], q = i ? -1 : 1, w = this.gait.wide; return (f.x - x - q * w * c) * dx + (f.z - z + q * w * s) * dz; }
   private slope(f: Foot, lvl: number, y: number) { const fx = -Math.sin(f.yaw), fz = -Math.cos(f.yaw); return clamp(Math.atan2(this.floor(f.x + fx * 0.12, f.z + fz * 0.12, lvl, y) - this.floor(f.x - fx * 0.09, f.z - fz * 0.09, lvl, y), 0.21), -0.5, 0.5); }
   private stand(f: Foot, fx: number, fz: number, lvl: number, y: number) { if (this.fresh) f.slope = this.slope(f, lvl, y); ankle(f.tip, O); const c = Math.cos(f.slope), s = Math.sin(f.slope), ax = O.x * c - O.y * s, ay = O.x * s + O.y * c; f.at.set(f.x + fx * ax, f.y + ay + Math.abs(f.slope) * 0.03, f.z + fz * ax); f.toe = Math.max(0, -f.tip); }
 }
