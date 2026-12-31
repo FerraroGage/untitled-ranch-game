@@ -119,3 +119,7 @@ Choices made while building, so they can be changed later.
 - **Trees and ground are skipped square by square, then one by one, against the view itself.** Before, trees up to 80 degrees to each side were drawn. On Medium and High a tree or house just outside the view still throws its shadow into it.
 - **Buildings and the gate are drawn as far as the weather lets you see.** Past about 55 meters they are only walls, roof and big boards. Trees are drawn about a quarter further out than before.
 - **The version after 1.9.0 is 1.9.2.** Installed games only update to a higher number.
+
+## Loading never waits without end
+
+The game opens by itself now, so a single file that never answered would leave the loading page up forever. If nothing arrives for 20 seconds, missing files are asked for again, three times in all, and then the page says what is wrong. Fonts get 6 seconds and the credits none.

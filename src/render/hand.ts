@@ -1,3 +1,4 @@
+import { picture } from './picture';
 /** One gloved hand with real finger joints, and the coat sleeve it comes out of. */
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -11,7 +12,7 @@ export class Hand {
   group = new THREE.Group(); private bones: Record<string, THREE.Bone> = {}; private axis: Record<string, THREE.Vector3> = {}; sleeve: THREE.Group = new THREE.Group(); private q = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ');
   static glove: THREE.Material; static cloth: THREE.Material; private static cuff: THREE.BufferGeometry;
   static async load(kit: Kit, coat: { value: THREE.Color }) {
-    const L = new THREE.TextureLoader(), [src, gc, gn, sl, leather, denim] = await Promise.all([kit.model('hand'), L.loadAsync('tex/glove_color.webp'), L.loadAsync('tex/glove_normal.webp'), L.loadAsync('tex/sleeve.webp'), kit.tex('brown_leather_normal'), kit.tex('denmin_fabric_02_normal')]);
+    const [src, gc, gn, sl, leather, denim] = await Promise.all([kit.model('hand'), picture('tex/glove_color.webp'), picture('tex/glove_normal.webp'), picture('tex/sleeve.webp'), kit.tex('brown_leather_normal'), kit.tex('denmin_fabric_02_normal')]);
     for (const t of [gc, gn, sl]) { t.flipY = false; t.anisotropy = kit.q.aniso; t.wrapS = THREE.RepeatWrapping; } gc.colorSpace = THREE.SRGBColorSpace;
     // Fine leather grain on top of the baked creases and seams. It is projected from the resting hand so it moves with the skin.
     const TRI = 'varying vec3 vBP; varying vec3 vBN; uniform sampler2D dN; vec3 triN(float s,float k){ vec3 w=pow(abs(vBN),vec3(4.)); w/=dot(w,vec3(1.)); vec2 a=texture2D(dN,vBP.zy*s).xy-.5,b=texture2D(dN,vBP.xz*s).xy-.5,c=texture2D(dN,vBP.xy*s).xy-.5; return (vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z)*k; }';

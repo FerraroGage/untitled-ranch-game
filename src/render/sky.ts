@@ -1,3 +1,4 @@
+import { picture } from './picture';
 /** Real photographed skies: overcast day and moonlit night, blended by the hour, and the light they give. */
 import * as THREE from 'three';
 import { clamp, lerp, noise2, smooth } from '../core/rng';
@@ -26,7 +27,7 @@ export class Sky {
   }
   /** What SKY needs. */
   get shared() { const u = this.mat.uniforms; return { day: u.day, night: u.night, k: u.k, lum: u.lum, tint: u.tint, fog: u.fog, flash: u.flash, thick: u.thick }; }
-  async load() { const l = new THREE.TextureLoader(), [a, b] = await Promise.all([l.loadAsync('tex/sky_day.webp'), l.loadAsync('tex/sky_night.webp')]); for (const t of [a, b]) { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; } this.mat.uniforms.day.value = a; this.mat.uniforms.night.value = b; }
+  async load() { const [a, b] = await Promise.all([picture('tex/sky_day.webp'), picture('tex/sky_night.webp')]); for (const t of [a, b]) { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2; } this.mat.uniforms.day.value = a; this.mat.uniforms.night.value = b; }
   /** dark: 0 day to 1 night. */
   update(scene: THREE.Scene, r: THREE.WebGLRenderer, dark: number, w: Weather, cam: THREE.Vector3, dt: number, morning: boolean, f0 = 0.5, open = 0, white = 0) { const wetter = w.rain + w.snow * 0.55; this.soil.setRGB(lerp(0.2, 0.62, white), lerp(0.16, 0.64, white), lerp(0.1, 0.68, white));
     const u = this.mat.uniforms, k = smooth(0.35, 0.95, dark), dusk = clamp(1 - Math.abs(dark - 0.45) / 0.42, 0, 1); this.flash = Math.max(0, this.flash - dt * 3.2);
