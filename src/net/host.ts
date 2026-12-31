@@ -1,7 +1,7 @@
 /** Runs the world for everyone. In single player it has exactly one guest: the same device. */
 import { WEAR } from '../data/looks';
 import { PROTOCOL } from '../config';
-import { NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
+import { JUNK_IDS, NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
 import { GONE, MAP_KEY, Sim, type KeptSim, type Player } from '../sim/run';
 import { RAKE_STATES } from '../sim/rake';
 import { fromClient, type Bag, type LobbyPlayer, type Me, type Slow, type ToClient } from './protocol';
@@ -63,7 +63,7 @@ export class Host {
   }
   private flush(force: boolean) {
     const s = this.sim!; this.n++; this.revT -= SNAP;
-    const players = [...s.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, x: r3(p.x), y: r3(p.y), z: r3(p.z), lvl: p.lvl, yaw: r3(p.yaw), pitch: r3(p.pitch), speed: r2(Math.min(9, p.speed)), st: p.state, crouch: p.stance === 1, light: p.light, good: p.gear.flashlight > 0, held: p.carry ? 12 : p.tool ? 3 + p.tool : p.held > 3 ? p.held + 3 : p.held, hide: p.hide >= 0, downT: r2(p.downT), gone: p.gone, bat: r2(p.bat) }));
+    const players = [...s.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, x: r3(p.x), y: r3(p.y), z: r3(p.z), lvl: p.lvl, yaw: r3(p.yaw), pitch: r3(p.pitch), speed: r2(Math.min(9, p.speed)), st: p.state, crouch: p.stance === 1, light: p.light, good: p.gear.flashlight > 0, held: p.carry ? 12 + JUNK_IDS.indexOf(p.carry) : p.tool ? 3 + p.tool : p.held > 3 ? p.held + 3 : p.held, hide: p.hide >= 0, downT: r2(p.downT), gone: p.gone, bat: r2(p.bat) }));
     const k = s.rake, rake = { x: r3(k.x), y: r3(k.y), z: r3(k.z), yaw: r3(k.yaw), lvl: k.lvl, s: RAKE_STATES.indexOf(k.state), speed: r2(k.speed), crouch: k.crouch, claw: k.clawing >= 0 };
     const herd = s.wild.list.map((b) => ({ id: b.id, kind: b.kind, x: r2(b.x), z: r2(b.z), yaw: r2(b.yaw), s: b.s })), alive = s.living(), near = (p: Player) => { const eyes = p.state === 'alive' ? [p] : alive; return herd.filter((b) => eyes.some((q) => !q.lvl && Math.hypot(q.x - b.x, q.z - b.z) < 130)); };
     let slow: [string, unknown, string][] | null = null;

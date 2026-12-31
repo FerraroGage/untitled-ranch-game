@@ -72,7 +72,7 @@ export function fromClient(v: unknown): ToHost | null {
 }
 const pos = (v: unknown) => obj(v) && n(v.x, -500, 500) && n(v.y, -100, 200) && n(v.z, -500, 500) && int(v.lvl, 0, 1);
 const MOST = WEAR.coat.list.length - 1, worn = (v: unknown) => obj(v) && PARTS.every((k) => int(v[k], 0, WEAR[k].list.length - 1));
-const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, MOST) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 20);
+const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, MOST) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 40);
 const mats = (v: unknown) => obj(v) && Object.keys(MATS).every((k) => n(v[k], 0, 1e5)), names = (v: unknown, max: number) => Array.isArray(v) && v.length < max && v.every((i: unknown) => str(i, 12));
 const opened = (v: unknown) => v === null || (obj(v) && (v.k === 'box' || v.k === 'chest') && int(v.id) && names(v.items, 200) && (v.mats === undefined || mats(v.mats)) && (v.gear === undefined || (obj(v.gear) && Object.entries(v.gear).every(([k, q]) => has(GEAR, k) && int(q, 0, 999)))));
 const bag = (v: unknown) => obj(v) && n(v.fuel) && names(v.items, 64) && mats(v.pouch) && list(v.life, 12, (q) => n(q, 0, 999)) && (v.near === null || (obj(v.near) && mats(v.near.mats) && names(v.near.items, 400))) && opened(v.open) && obj(v.gear) && Object.keys(GEAR).every((k) => int(v.gear[k], 0, 999));
