@@ -1,5 +1,5 @@
 /** Every number worth tuning lives here. */
-export const TIME = { day: 480, night: 360 };
+export const TIME = { day: 480, night: 270 };
 
 export const NIGHT_PAY = [100, 200, 350, 550, 800];
 export const NIGHT_PAY_STEP = 250;
