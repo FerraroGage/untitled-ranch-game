@@ -153,3 +153,4 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 .enter .code{max-width:none}
 /* Blurring the whole picture behind a page is heavy work on a phone */
 .touch .over.dim{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,8,10,.86)}
+.binds{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 26px}.binds>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}.binds button{min-width:84px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.08);color:var(--text);font:inherit}.binds button:hover,.binds button:focus-visible{border-color:var(--hot)}.binds .wait{border-color:var(--hot);color:var(--hot)}.bigdot .dot{width:9px;height:9px;margin:-4.5px;background:rgba(236,230,210,.8);display:block!important}

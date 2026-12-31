@@ -265,6 +265,7 @@ export class Sim {
 
   // ---- time ----------------------------------------------------------------------------------------------------
   update(dt: number) {
+    this.world.gate(this.gateOpen());
     if (this.over) return; this.time += dt; this.phaseT += dt; const w = weatherAt(this.seed, this.night, this.phase, this.phaseT); this.fog = w.fog; this.rain = w.rain;
     if (this.phase === 'day' && this.phaseT >= TIME.day) this.dusk(); else if (this.phase === 'night' && this.phaseT >= TIME.night) this.dawn();
     if (this.falling.length) this.tickTrees(dt); for (const p of this.players.values()) { if (p.tool && (p.toolT -= dt) <= 0) p.tool = 0; this.tickPlayer(p, dt); }

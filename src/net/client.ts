@@ -34,7 +34,7 @@ export class Client {
       case 'ev': this.events.push(...m.list); break; case 'pong': this.ping = lerp(this.ping || this.now() - m.n, this.now() - m.n, 0.3); break;
       case 'slow': if (m.rev >= this.slowRev) { this.slow = m; this.slowRev = m.rev; this.applySlow(m); } break;
       case 'fast': {
-        if (this.fast && m.n <= this.fast.n) return; const first = !this.fast; this.fast = m; this.me = m.me; const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
+        if (this.fast && m.n <= this.fast.n) return; const first = !this.fast; this.fast = m; this.me = m.me; this.world.gate(m.phase === 'day' && m.night > 1); const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
       }
     }
   }

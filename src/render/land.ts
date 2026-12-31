@@ -39,7 +39,7 @@ export class Terrain {
   }
   /** cut: how much sooner detail should go. */
   update(c: Culler, cut: number) {
-const k = Math.min(1.5, cut), R = this.near / k, a = this.ends[0] / k, b = this.ends[1] / k; RINGS[0].value.set(-99, a); RINGS[1].value.set(a, b); RINGS[2].value.set(b, 1e5); this.tris = 0;
+const k = Math.max(1, Math.min(1.5, cut)), R = this.near / k, a = this.ends[0] / k, b = this.ends[1] / k; RINGS[0].value.set(-99, a); RINGS[1].value.set(a, b); RINGS[2].value.set(b, 1e5); this.tris = 0;
     // A piece is drawn once for every ring it reaches into. Where two rings meet, each pixel picks one of them.
     for (const p of this.list) { const ex = Math.abs(p.x - c.x), ez = Math.abs(p.z - c.z), d = Math.hypot(Math.max(0, ex - PIECE / 2), Math.max(0, ez - PIECE / 2)), most = Math.hypot(ex + PIECE / 2, ez + PIECE / 2), on = d < R + 14 && c.sees(p.x, p.y, p.z, p.r); p.m.forEach((m, l) => { m.visible = on && d < RINGS[l].value.y + FADE && most > RINGS[l].value.x; if (m.visible) this.tris += p.parts[l][1] / 3; }); }
   }

@@ -1,7 +1,7 @@
 /** Collision, sight lines and pathfinding. Runs the same on host and client, with or without a browser. */
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { boxes, type Box, type Level, groundY, FENCE, HALF, STEEP, slope, TUNNEL_Y, TUNNEL_H, dug, BUILDINGS } from './layout';
+import { boxes, type Box, type Level, groundY, FENCE, GATE, HALF, STEEP, slope, TUNNEL_Y, TUNNEL_H, dug, BUILDINGS } from './layout';
 
 const CELL = 4;
 const key = (cx: number, cz: number, lvl: number) => (cx + 200) * 1000 + (cz + 200) + lvl * 1e6;
@@ -34,10 +34,12 @@ function stamp(nav: Uint8Array, b: Box, v: number, grow = 0.24) {
   const ax = Math.max(0, Math.ceil((b.x0 - grow + HALF) / NAV - 0.5)), bx = Math.min(NW - 1, Math.floor((b.x1 + grow + HALF) / NAV - 0.5)), az = Math.max(0, Math.ceil((b.z0 - grow + HALF) / NAV - 0.5)), bz = Math.min(NW - 1, Math.floor((b.z1 + grow + HALF) / NAV - 0.5));
   for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) nav[z * NW + x] = v;
 }
+const GATE_REF = -77, GATE_BOX: Box = { x0: GATE.x - GATE.w / 2 - 0.4, x1: GATE.x + GATE.w / 2 + 0.4, z0: GATE.z - 0.12, z1: GATE.z + 0.12, y0: -30, y1: 40, lvl: 0, mat: 'fence', see: true };
 function build() {
   const nav: [Uint8Array, Uint8Array] = [new Uint8Array(NW * NW), new Uint8Array(NW * NW)];
   for (let z = 0; z < NW; z++) for (let x = 0; x < NW; x++) { const wx = (x + 0.5) * NAV - HALF, wz = (z + 0.5) * NAV - HALF; if (![[0.26, 0.26], [-0.26, 0.26], [0.26, -0.26], [-0.26, -0.26]].every(([a, c]) => dug(wx + a, wz + c))) nav[1][z * NW + x] = 1; }
   for (const b of boxes) if (b.mat !== 'floor' && b.mat !== 'ceiling' && b.mat !== 'rock') { if (b.b !== undefined && b.b >= 0 && b.y1 <= BUILDINGS[b.b].y + 0.1) continue; if (b.lvl === 0 && b.y0 > groundY((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) + 1.5) continue; stamp(nav[b.lvl], b, 1); }
+  stamp(nav[0], GATE_BOX, 1);
   // Too steep to climb. Worked out on a coarse grid, since hills are smooth.
   { const S = 2, n = HALF * 2 / S, h = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i * S - HALF, z = j * S - HALF; h[j * (n + 1) + i] = Math.max(Math.abs(x), Math.abs(z)) > FENCE - 6 ? groundY(x, z) : 0; }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, x = i * S - HALF, z = j * S - HALF; if (Math.max(Math.abs(x + 1), Math.abs(z + 1)) < FENCE) continue; const a = h[k], b = h[k + 1], c = h[k + n + 1], d = h[k + n + 2]; if (Math.hypot(b + d - a - c, c + d - a - b) / (2 * S) > STEEP * 0.94) stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); } }
@@ -53,7 +55,7 @@ export class World {
   solids = new Map<number, Box[]>();
   /** Cells that can be entered only by opening or breaking something: cell -> reference number. */
   portals = [new Map<number, number>(), new Map<number, number>()];
-  constructor() { shared ??= build(); this.bvh = shared.bvh; this.baseNav = shared.nav; for (const b of boxes) this.hash.add(b); }
+  constructor() { shared ??= build(); this.bvh = shared.bvh; this.baseNav = shared.nav; for (const b of boxes) this.hash.add(b); this.gate(false); }
   setSolid(ref: number, list: Box[] | null, blocksPath = true) {
     for (const b of this.solids.get(ref) ?? []) { this.hash.remove(b); for (const [c, r] of this.portals[b.lvl]) if (r === ref) this.portals[b.lvl].delete(c); }
     this.solids.delete(ref);
@@ -61,6 +63,8 @@ export class World {
     this.solids.set(ref, list);
     for (const b of list) { b.ref = ref; this.hash.add(b); if (blocksPath) this.markPortal(ref, b); }
   }
+  /** The gate stands shut on the first day and every night. Walkers it chases go around by the gaps in the fence, open or not. */
+  gate(open: boolean) { if (open !== !this.solids.has(GATE_REF)) this.setSolid(GATE_REF, open ? null : [{ ...GATE_BOX }], false); }
   /** Takes away something that was always there, like a tree. Paths still go around the spot. */
   clear(b: Box) { this.hash.remove(b); }
   markPortal(ref: number, b: Box) {
