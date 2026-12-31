@@ -1,4 +1,5 @@
 /** Every number worth tuning lives here. */
+import { hash } from '../core/rng';
 export const TIME = { day: 480, night: 270 };
 
 export const NIGHT_PAY = [100, 200, 350, 550, 800];
@@ -123,6 +124,9 @@ export const SURVIVAL = {
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
 /** Deer, then hares. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. */
+export type Kind = 0 | 1 | 2 | 3 | 4;
+/** Whether a deer or an elk carries antlers. Its number decides, so that everybody sees the same one. */
+export const antlered = (id: number) => hash(id, 'buck') % 3 === 0;
 export const BEASTS = [
   { day: 7, night: 3, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3, prey: true },
   { day: 7, night: 3, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1, prey: true },
