@@ -1,7 +1,7 @@
 /** The ground as drawn: square pieces that get simpler with distance, one coarse sheet for everything far off, and mountains nobody can reach. */
 import { AIR, U } from './kit';
 import * as THREE from 'three';
-import { FENCE, LAND, groundY, woods } from '../sim/layout';
+import { FENCE, LAND, buildingAt, groundY, woods } from '../sim/layout';
 import { clamp, fbm, noise2, smooth } from '../core/rng';
 import type { Culler } from './cull';
 export const PIECE = 50; const N = LAND * 2 / PIECE;
@@ -9,7 +9,7 @@ export const PIECE = 50; const N = LAND * 2 / PIECE;
 export class Land {
   private h = new Map<number, Float32Array>();
   /** cells: squares along one piece, inside the ranch and outside it. Both can be halved twice. */
-  constructor(public cells: [number, number]) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = this.at(i, j), m = n + 3, h = new Float32Array(m * m), s = PIECE / n, x = i * PIECE - LAND, z = j * PIECE - LAND; for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) h[b * m + a] = groundY(x + (a - 1) * s, z + (b - 1) * s); this.h.set(j * N + i, h); } }
+  constructor(public cells: [number, number]) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const n = this.at(i, j), m = n + 3, h = new Float32Array(m * m), s = PIECE / n, x = i * PIECE - LAND, z = j * PIECE - LAND; for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { const X = x + (a - 1) * s, Z = z + (b - 1) * s; h[b * m + a] = groundY(X, Z) - (buildingAt(X, Z) ? 0.35 : 0); /* Kept below the floors. */ } this.h.set(j * N + i, h); } }
   at(i: number, j: number) { return this.cells[i > 2 && i < 9 && j > 2 && j < 9 ? 0 : 1]; }
   piece(i: number, j: number) { return this.h.get(j * N + i)!; }
   y(x: number, z: number) { const i = Math.min(N - 1, Math.max(0, Math.floor((x + LAND) / PIECE))), j = Math.min(N - 1, Math.max(0, Math.floor((z + LAND) / PIECE))), n = this.at(i, j), m = n + 3, h = this.piece(i, j), s = PIECE / n, fx = (x + LAND - i * PIECE) / s, fz = (z + LAND - j * PIECE) / s, a = Math.min(n - 1, Math.floor(fx)), b = Math.min(n - 1, Math.floor(fz)), u = fx - a, v = fz - b, k = (b + 1) * m + a + 1, p = h[k], q = h[k + 1], r = h[k + m], t = h[k + m + 1]; return u + v < 1 ? p + (q - p) * u + (r - p) * v : t + (r - t) * (1 - u) + (q - t) * (1 - v); }

@@ -27,6 +27,8 @@ Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood fro
 
 Beyond the fence are woods, clearings and two mountains. Deer and hares feed there, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
+Pick an outfit and one of six classes at the campfire before you go in. Build shelters from walls, roofs, stairs, spikes and lanterns, or strengthen the ones you have.
+
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
 ![A camp somebody left behind](docs/day.jpg)
@@ -46,7 +48,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
 | Make things | K | In the backpack | In the backpack |
 
-To play with friends, one person taps Go with friends, then Start a group. The others enter the four letters or scan the code. The fastest computer runs the game for everyone, and that device has to stay open.
+To play with friends, tap Play with friends. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
 
 ## Build it
 

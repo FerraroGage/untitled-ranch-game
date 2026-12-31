@@ -263,6 +263,8 @@ const inBed = (x: number, z: number, m: number) => [GARDEN, FIELD].some((g) => M
 /** How thick the woods are here outside the fence, 0 to 1. Deepest in the north and west. */
 export function woods(x: number, z: number) { let w = 0.5 + 0.5 * smooth(0.36, 0.6, fbm(x / 52 + 3, z / 52 + 60, 140, 3)) + 0.3 * smooth(60, -120, x + z * 0.6); for (const c of CLEARINGS) w *= smooth(c.r * 0.82, c.r + 7, Math.hypot(x - c.x, z - c.z)); for (const p of PEAKS) { const h = 1 - Math.hypot(x - p.x, z - p.z) / 46; if (h > 0) w *= 1 - smooth(0, 0.5, h) * 0.86; } return clamp(w, 0, 1); }
 
+/** How wide and how tall a tree stands. Every one is different: some shot up thin toward the light, some stayed short and full. Only for looks: the trunk you bump into is the same. */
+export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 1, b = (t.r * 23.37) % 1, c = a * a * (3 - 2 * a); return [t.s * (0.8 + b * 0.42) * (1.1 - c * 0.2), Math.min(2.1, t.s * (0.66 + c * 0.86))]; }
 // Trees: thick at the edges, scattered inside, never on roads or by buildings.
 {
   const r = new Rng(77123), cell = new Map<string, Tree[]>();

@@ -1,4 +1,5 @@
 /** Runs the world for everyone. In single player it has exactly one guest: the same device. */
+import { WEAR } from '../data/looks';
 import { PROTOCOL } from '../config';
 import { NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
 import { Sim, type Player } from '../sim/run';
@@ -27,19 +28,21 @@ export class Host {
           const back = this.guests.find((q) => q.token === m.token && !q.link && m.token.length > 8);
           if (back) { g = back; g.link = link; g.rev = -1; const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
           else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= 4) { link.send({ t: 'no', why: 'That group already has four people.' }); return; }
-            let color = m.color; while (this.guests.some((q) => q.lobby.color === color)) color = (color + 1) % 4; const id = this.nextId++; g = { id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, score: m.score, phone: m.phone, ready: false } }; this.guests.push(g); }
+            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false } }; this.guests.push(g); }
           link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
         }
         if (!g) return; const p = this.sim?.players.get(g.id);
-        if (m.t === 'gear' && !this.running) { g.gear = m.gear; g.up = m.up; g.lobby.ready = true; this.lobby(); } else if (m.t === 'in' && p) for (const i of m.list) this.sim!.input(g.id, i); else if (m.t === 'cmd' && p) this.sim!.command(g.id, m.c); else if (m.t === 'ping') link.send({ t: 'pong', n: m.n }, true); else if (m.t === 'bye') this.leave(g, true);
+        if (m.t === 'wear' && !this.running) { const color = this.freeCoat(m.look.coat, g); g.lobby = { ...g.lobby, color, look: { ...m.look, coat: color }, cls: m.cls }; this.lobby(); } else if (m.t === 'gear' && !this.running) { g.gear = m.gear; g.up = m.up; g.lobby.ready = true; this.lobby(); } else if (m.t === 'in' && p) for (const i of m.list) this.sim!.input(g.id, i); else if (m.t === 'cmd' && p) this.sim!.command(g.id, m.c); else if (m.t === 'ping') link.send({ t: 'pong', n: m.n }, true); else if (m.t === 'bye') this.leave(g, true);
       },
       dropped: () => { if (g && g.link === link) this.leave(g, false); },
     };
   }
+  /** Everyone gets a coat of their own color, so nobody is mixed up in the dark. */
+  private freeCoat(want: number, me?: Guest) { const n = WEAR.coat.list.length; while (this.guests.some((q) => q !== me && q.lobby.color === want)) want = (want + 1) % n; return want; }
   private leave(g: Guest, forGood: boolean) { g.link = null; const p = this.sim?.players.get(g.id); if (!this.running) { this.guests = this.guests.filter((q) => q !== g); this.lobby(); } else if (p) { p.gone = true; p.goneT = forGood ? 80 : 0; } }
   lobby() { this.all({ t: 'lobby', players: this.guests.map((g) => g.lobby), host: this.hostId }); }
   private all(m: ToClient, fast = false) { for (const g of this.guests) g.link?.send(m, fast); }
-  start() { if (this.running) return; this.sim = new Sim(this.seed); for (const g of this.guests) this.sim.addPlayer(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up }); this.all({ t: 'start', seed: this.seed }); this.flush(true); }
+  start() { if (this.running) return; this.sim = new Sim(this.seed); for (const g of this.guests) this.sim.addPlayer(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up, cls: g.lobby.cls }); this.all({ t: 'start', seed: this.seed }); this.flush(true); }
   handOver(code: string, host: number) { this.all({ t: 'move', code, host }); }
   /** Called when the host quits on purpose: everyone still in gets their share as of the last sunrise. */
   end() { const s = this.sim; if (s) { const share = Pot.split(s.pot.atSunrise, s.inRun().length); for (const g of this.guests) if (g.id !== this.hostId) g.link?.send({ t: 'end', share }); } for (const g of this.guests) if (g.id !== this.hostId) g.link?.close(); }

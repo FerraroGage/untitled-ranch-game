@@ -138,24 +138,29 @@ export const TIERS = [
   { name: 'Wood', mat: 'wood' as MatId, hp: 200 },
   { name: 'Metal', mat: 'metal' as MatId, hp: 420 },
 ];
-export type PieceKind = 'foundation' | 'wall' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'cans' | 'beartrap' | 'floodlight' | 'campfire';
+export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire';
+/** The three pages of the building list. */
+export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs'] }, { name: 'Defense', list: ['barricade', 'spikes', 'cans', 'beartrap'] }, { name: 'Light', list: ['campfire', 'lantern', 'floodlight'] }];
 export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number; time: number; trap?: boolean }> = {
   foundation: { name: 'Foundation', cost: 4, hp: 1.6, time: 1.1 },
   wall: { name: 'Wall', cost: 4, hp: 1, time: 1.0 },
+  half: { name: 'Half wall', cost: 2, hp: 0.6, time: 0.6 },
   doorway: { name: 'Doorway', cost: 3, hp: 1, time: 0.9 },
   door: { name: 'Door', cost: 3, hp: 0.7, time: 0.8 },
   window: { name: 'Window', cost: 3, hp: 0.75, time: 0.9 },
   roof: { name: 'Roof', cost: 4, hp: 0.9, time: 1.1 },
   stairs: { name: 'Stairs', cost: 5, hp: 0.9, time: 1.3 },
   barricade: { name: 'Barricade', cost: 2, hp: 0.6, time: 0.8 },
+  spikes: { name: 'Stakes', cost: 4, hp: 0.8, time: 1.1, trap: true },
   cans: { name: 'Noise cans', cost: 2, hp: 0.1, time: 0.6, trap: true },
   beartrap: { name: 'Bear trap', cost: 5, hp: 0.6, time: 0.9, trap: true },
+  lantern: { name: 'Lantern', cost: 3, hp: 0.2, time: 0.6, trap: true },
   floodlight: { name: 'Floodlight', cost: 6, hp: 0.3, time: 1.2, trap: true },
   campfire: { name: 'Campfire', cost: 4, hp: 0.4, time: 0.9, trap: true },
 };
 /** Traps always use the same material, whatever tier is picked. */
-export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood' };
-export const REPAIR_COST = 1, REPAIR_FRACTION = 0.4, REFUND = 0.5;
+export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood' };
+export const REPAIR_COST = 1, REPAIR_FRACTION = 0.4, REFUND = 0.5, /** Changed your mind? Everything comes back for this many seconds. */ UNDO = 20;
 export const GRID = 2, WALL_H = 2.5;
 
 export const RAKE = {

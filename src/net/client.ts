@@ -1,4 +1,5 @@
 /** What this device knows. Predicts its own movement and smooths everyone else's. */
+import { CLASSES, type ClassId, type Look } from '../data/looks';
 import { PROTOCOL } from '../config';
 import type { Upgrades, Gear } from '../data/balance';
 import { angDiff, lerp } from '../core/rng';
@@ -16,8 +17,13 @@ export class Client {
   world = new World(); build = new Build(); fast: Fast | null = null; slow: Slow | null = null; me: Self | null = null; self: Mover; events: SimEvent[] = []; ping = 0; slowRev = 0; bad = 0;
   private snaps: Snap[] = []; private pending: Input[] = []; private seq = 1; private outT = 0; private out: Input[] = []; private offset: number | null = null; private pingT = 0; private solid = new Map<number, string>(); errX = 0; errY = 0; errZ = 0; private delay = 0.1; private jitter = 0.02;
   constructor(private up: Uplink, private now: () => number, staminaLevel = 0, private single = false) { this.self = { x: 0, y: 0, z: 0, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel }; }
-  hello(name: string, color: number, score: number, phone: boolean, token: string) { this.up.send({ t: 'hello', v: PROTOCOL, name, color, score, phone, token }); }
-  gear(gear: Gear, up: Upgrades) { this.up.send({ t: 'gear', gear, up }); this.self.staminaLevel = up.stamina; }
+  hello(name: string, look: Look, cls: ClassId, score: number, phone: boolean, token: string) { this.cls = cls; this.up.send({ t: 'hello', v: PROTOCOL, name, look, cls, score, phone, token }); }
+  private cls: ClassId = 'caretaker'; private trained = 0;
+  /** Changing clothes or jobs while waiting around the fire. */
+  wear(look: Look, cls: ClassId) { this.cls = cls; this.self.staminaLevel = this.trained + CLASSES[cls].mods.stam; this.up.send({ t: 'wear', look, cls }); }
+  /** Mine, as the host has it. */
+  get mods() { return CLASSES[this.lobbyList.find((p) => p.id === this.id)?.cls ?? this.cls].mods; }
+  gear(gear: Gear, up: Upgrades) { this.up.send({ t: 'gear', gear, up }); this.trained = up.stamina; this.self.staminaLevel = up.stamina + CLASSES[this.cls].mods.stam; }
   cmd(c: Cmd) { this.flushInputs(); this.up.send({ t: 'cmd', c }); }
   bye() { this.up.send({ t: 'bye' }); this.up.close(); }
   relink(up: Uplink) { this.up = up; this.closed = false; this.seq = 1; this.pending = []; this.out = []; this.offset = null; this.snaps = []; }

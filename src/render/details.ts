@@ -6,6 +6,9 @@ import { Builder, type Kit, patch } from './kit';
 type V3 = [number, number, number];
 export const PIT = { x: 0.2, z: 1.6 };
 /** Fire spots the soil is burned around: x, z, size, heat. */
+/** The four burnt spots nearest to you. The ground only looks at these. */
+export const NEARBURNS = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
+export function sortBurns(x: number, z: number) { const l = BURNS.value.filter((b) => b.z > 0).sort((a, b) => Math.hypot(a.x - x, a.y - z) - Math.hypot(b.x - x, b.y - z)); NEARBURNS.value.forEach((v, i) => { if (l[i]) v.copy(l[i]); else v.set(0, 0, 0, 0); }); }
 export const BURNS = { value: Array.from({ length: 12 }, (_, i) => { const c = CAMPS[i]; return c ? new THREE.Vector4(c.x + PIT.x, c.z + PIT.z, 1, 0) : new THREE.Vector4(0, 0, 0, 0); }) };
 /** A log that burned at one end. The bark goes from whole to cracked charcoal to gray ash. */
 function charred(B: Builder, r: Rng, a: V3, b: V3, R: number, from: number, to: number) {

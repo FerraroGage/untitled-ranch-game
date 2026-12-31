@@ -59,3 +59,12 @@ Choices made while building, so they can be changed later.
 - **Light bounces.** On High, each surface picks up some color from lit things around it on the screen, and everywhere daylight comes back up off the ground and in through windows. Real ray tracing is not possible in a browser.
 - **Frame rate is the player's choice.** A limit works everywhere. VSync can only be turned off in the Windows app, and takes effect the next time it opens, because it must be chosen before the window exists.
 - **Two dead starts mean Lowest.** A player cannot change the picture quality in a game that closes while loading, so after two in a row the game does it.
+- **Light inside buildings is worked out ahead of time.** `node tools/bake.mjs` traces how daylight and lamp light bounce through every room and saves it as one small file. The game blends it by time of day and by which lamps are on. Run it again after moving a wall, window, lamp or furniture.
+- **Built things share one surface.** All built materials are layers of one picture, so a whole building is drawn in a few calls.
+- **Fog is weather, not a filter.** Clear days are clear. When fog comes in, the view distance follows it, and things only stop being drawn once the fog has fully hidden them.
+- **Grass fades by dots.** It thins out with distance in a fixed pattern of dots, so nothing appears next to you.
+- **No two trees match.** Height, width and lean vary, from saplings to old giants.
+- **The menu is a place.** Your group sits at a fire outside the gate, wearing what they picked.
+- **Outfits are free.** They only change looks. Classes give small bonuses, never a new ability, so any group can work.
+- **Open groups have no server.** A host who opens a group takes one of 14 known names on the free meeting service, and anyone looking asks each name. So at most 14 open groups can be listed at once.
+- **Building forgives.** Anything taken down unharmed within 20 seconds gives everything back. Walls can be changed or strengthened where they stand.

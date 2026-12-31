@@ -36,7 +36,7 @@ export class Wild {
 
   // ---- fright
   /** How far away this player is noticed. Standing still or creeping, not far. Running, very far. */
-  private notice(sim: Sim, p: Player) { const quiet = 1 - UPGRADES.quiet.per * p.up.quiet, v = p.speed; return (p.stance ? 5 + v * 3 : 8 + v * 4 + (v > 3.5 ? 11 : 0)) * quiet * (1 - sim.rain * 0.25) * (sim.phase === 'night' ? p.light ? 1.25 : 0.85 : 1) * (buildingAt(p.x, p.z) ? 0.5 : 1); }
+  private notice(sim: Sim, p: Player) { const quiet = (1 - UPGRADES.quiet.per * p.up.quiet) * p.mods.noise, v = p.speed; return (p.stance ? 5 + v * 3 : 8 + v * 4 + (v > 3.5 ? 11 : 0)) * quiet * (1 - sim.rain * 0.25) * (sim.phase === 'night' ? p.light ? 1.25 : 0.85 : 1) * (buildingAt(p.x, p.z) ? 0.5 : 1); }
   bolt(sim: Sim, b: Beast, x: number, z: number, t: number, lead = true) {
     const was = b.s; b.tx = x; b.tz = z; b.t = was === 3 ? Math.max(b.t, t) : t; b.fear = 1; b.s = 3; if (was === 3) return; b.think = 0; b.hoof = 0; b.head = toward(b, x, z) + Math.PI + this.r.range(-0.4, 0.4);
     if (!lead) return; if (!b.kind) sim.sound('deer_alarm', b.x, b.y + 1.1, b.z, 1, 0); for (const q of this.list) if (q !== b && q.kind === b.kind && q.s !== 3 && flat(q, b) < 18) this.bolt(sim, q, x, z, t * this.r.range(0.8, 1.2), false);
