@@ -72,7 +72,7 @@ export class Client {
   get eyeX() { return this.self.x + this.errX; } get eyeY() { return this.self.y + this.errY; } get eyeZ() { return this.self.z + this.errZ; }
   /** Everyone else, drawn slightly in the past so movement stays smooth. */
   view(): { players: PlayerView[]; rake: RakeView; beasts: BeastView[] } | null {
-    if (!this.fast) return null; const t = this.now() / 1000 - (this.offset ?? 0) - this.delay; let a = this.snaps[0], b = this.snaps[this.snaps.length - 1]; for (let i = this.snaps.length - 1; i > 0; i--) if (this.snaps[i - 1].at <= t) { a = this.snaps[i - 1]; b = this.snaps[i]; break; }
+    /* Right after a lost line is back there is nothing to draw yet. */ if (!this.fast || !this.snaps.length) return null; const t = this.now() / 1000 - (this.offset ?? 0) - this.delay; let a = this.snaps[0], b = this.snaps[this.snaps.length - 1]; for (let i = this.snaps.length - 1; i > 0; i--) if (this.snaps[i - 1].at <= t) { a = this.snaps[i - 1]; b = this.snaps[i]; break; }
     const k = b.at > a.at ? Math.min(1.15, Math.max(0, (t - a.at) / (b.at - a.at))) : 1, mix = <T extends { x: number; y: number; z: number; yaw: number; lvl: number }>(p: T, q: T): T => p.lvl !== q.lvl || Math.hypot(p.x - q.x, p.z - q.z) > 4 ? q : { ...q, x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k), z: lerp(p.z, q.z, k), yaw: p.yaw + angDiff(p.yaw, q.yaw) * k };
     return { players: b.f.players.map((q) => { const p = a.f.players.find((w) => w.id === q.id); return p ? mix(p, q) : q; }), rake: mix(a.f.rake, b.f.rake), beasts: b.f.beasts.map((q) => { const p = a.f.beasts.find((w) => w.id === q.id); return p && Math.hypot(p.x - q.x, p.z - q.z) < 6 ? { ...q, x: lerp(p.x, q.x, k), z: lerp(p.z, q.z, k), yaw: p.yaw + angDiff(p.yaw, q.yaw) * k } : q; }) };
   }

@@ -215,3 +215,5 @@ h4{font:600 16px/1.15 Con,sans-serif;margin:12px 0 6px;color:var(--dim);display:
 @media (max-width:560px){.inv.chestp{grid-template-columns:1fr}.inv.chestp .pock+.pock{border:0;padding-left:0}}
 
 @media (max-width:620px){.warn{top:calc(232px + var(--st))}}
+/* Messages stay clear of the buttons under the right thumb. */
+@media (max-height:520px) and (min-width:700px){.touch .says{width:min(86vw,640px,calc(100vw - 510px*var(--b)))}}
