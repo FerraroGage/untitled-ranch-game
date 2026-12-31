@@ -145,3 +145,4 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 /* Building strip and prompts share the same look */
 .strip{background:#15171a;border:1px solid #2c2f33;border-radius:10px}.strip .bits button,.stp{border-radius:6px;background:#1f2328}.stp.now{background:var(--hot)}.strip .bits button.on{background:var(--text)}
 @media (max-height:520px){.tiles em{font-size:0;width:8px;height:8px;border-radius:50%;background:#77736b;right:7px;top:7px}.tiles em.go{background:#8fd08f}}
+@media (max-width:1000px){body:not(.touch) .compass{left:auto;right:16px;transform:none;width:calc(100vw - 310px)}}

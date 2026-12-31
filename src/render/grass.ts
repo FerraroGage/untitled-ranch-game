@@ -14,7 +14,7 @@ const NEAR = 1.4;
 const MELT = 4;
 /** Tufts along one side of a tile; blades in a tuft near and middle, and bends in each; reach of near blades, all blades, full cards and thinned cards; least width of a blade on screen. */
 const PLAN = {
-  low: { k: 8, b: [21, 11], seg: [3, 2], r: [3.4, 9.5, 17, 38], cards: [2, 2], thick: 1.7, px: 0.0018, atlas: 384 },
+  low: { k: 8, b: [16, 7], seg: [3, 2], r: [3.2, 8, 16, 36], cards: [2, 2], thick: 2.1, px: 0.0018, atlas: 384 },
   medium: { k: 8, b: [18, 8], seg: [4, 2], r: [5, 13.5, 25, 52], cards: [2, 2], thick: 1.12, px: 0.0009, atlas: 384 },
   high: { k: 8, b: [28, 13], seg: [4, 2], r: [6, 16, 30, 66], cards: [2, 2], thick: 1, px: 0.0007, atlas: 512 },
 };

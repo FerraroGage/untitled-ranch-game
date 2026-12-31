@@ -1,18 +1,24 @@
 /** Works out what hills, buildings and thick trunks hide. Around the viewer it keeps, for every direction and distance, how steeply you would have to look up to see over everything nearer. */
 import { BUILDINGS, openings } from '../sim/layout';
-const BINS = 720, STEP = Math.PI * 2 / BINS, BANDS = 30, NEAR = 5, GROW = 1.139;
+const BINS = 720, STEP = Math.PI * 2 / BINS, BANDS = 30, NEAR = 5, GROW = 1.139, PARTS = 5;
 const D = Float32Array.from({ length: BANDS }, (_, i) => NEAR * GROW ** i);
 const band = (d: number) => d < NEAR ? -1 : Math.min(BANDS - 1, Math.floor(Math.log(d / NEAR) / Math.log(GROW)));
 const SIN = Float32Array.from({ length: BINS }, (_, i) => Math.sin(i * STEP)), COS = Float32Array.from({ length: BINS }, (_, i) => Math.cos(i * STEP));
 const holes = BUILDINGS.map((b) => openings.filter((o) => o.b === b.i && !o.inner));
 export class Horizon {
-  private h = new Float32Array(BINS * BANDS); private x = 1e9; private y = 0; private z = 0; on = false; private ay = 0; private az = 0;
+  private h = new Float32Array(BINS * BANDS); /** The hills alone, which change slowly and are only looked at again after a few steps. */ private hills = new Float32Array(BINS * BANDS); private hx = 1e9; private hy = 0; private hz = 0; private x = 1e9; private y = 0; private z = 0; on = false; private ay = 0; private az = 0;
   constructor(private land: { y(x: number, z: number): number }) {}
+  private part = -1; private fresh = false; private next = new Float32Array(BINS * BANDS);
+  /** One slice of the hills. Spread over a few frames, so no single frame takes long. */
+  private scan(part: number) {
+    const h = this.next, x = this.hx, y = this.hy, z = this.hz;
+    if (part < PARTS) { for (let a = part * 2; a < BINS; a += PARTS * 2) { let top = -9; const s = SIN[a], c = COS[a]; for (let k = 0; k < BANDS; k++) { const d = D[k], px = x + s * d, pz = z + c * d; if (Math.abs(px) < 296 && Math.abs(pz) < 296) top = Math.max(top, (this.land.y(px, pz) - 0.95 - y) / d); h[a * BANDS + k] = top; } } return; }
+    for (let a = 1; a < BINS; a += 2) { const p = (a - 1) * BANDS, q = (a + 1) % BINS * BANDS, o = a * BANDS; for (let k = 0; k < BANDS; k++) h[o + k] = Math.min(h[p + k], h[q + k]); } this.hills.set(h); this.part = -1; this.fresh = true;
+  }
   /** Looks around again once the viewer has moved a little. Everything is kept slightly low, so nothing is ever hidden too soon. */
   look(x: number, y: number, z: number, trunks: { x: number; z: number; w: number; y: number }[]) {
-    if (Math.abs(x - this.x) < 0.12 && Math.abs(z - this.z) < 0.12 && Math.abs(y - this.y) < 0.1) return; this.x = x; this.y = y; this.z = z; const h = this.h;
-    for (let a = 0; a < BINS; a += 2) { let top = -9; const s = SIN[a], c = COS[a]; for (let k = 0; k < BANDS; k++) { const d = D[k], px = x + s * d, pz = z + c * d; if (Math.abs(px) < 296 && Math.abs(pz) < 296) top = Math.max(top, (this.land.y(px, pz) - 0.6 - y) / d); h[a * BANDS + k] = top; } }
-    for (let a = 1; a < BINS; a += 2) { const p = (a - 1) * BANDS, q = (a + 1) % BINS * BANDS, o = a * BANDS; for (let k = 0; k < BANDS; k++) h[o + k] = Math.min(h[p + k], h[q + k]); }
+    if (this.part >= 0) { const k = this.part++; this.scan(k); } else if (Math.abs(x - this.hx) > 0.5 || Math.abs(z - this.hz) > 0.5 || Math.abs(y - this.hy) > 0.25) { const jump = Math.abs(x - this.hx) > 4 || Math.abs(z - this.hz) > 4 || Math.abs(y - this.hy) > 1; this.hx = x; this.hy = y; this.hz = z; if (jump) for (let k = 0; k <= PARTS; k++) this.scan(k); else this.part = 0; }
+    if (!this.fresh && Math.abs(x - this.x) < 0.12 && Math.abs(z - this.z) < 0.12 && Math.abs(y - this.y) < 0.1) return; this.fresh = false; this.x = x; this.y = y; this.z = z; const h = this.h; h.set(this.hills);
     for (const b of BUILDINGS) {
       const dx = b.x - x, dz = b.z - z, far = Math.hypot(dx, dz), w = b.w / 2 - 0.1, d = b.d / 2 - 0.1; if (Math.abs(dx) < w + 0.4 && Math.abs(dz) < d + 0.4 || far > 150) continue; const mid = Math.atan2(dx, dz), half = Math.min(Math.PI * 0.6, Math.asin(Math.min(1, Math.hypot(w, d) / far)) + STEP * 2), n = Math.ceil(half / STEP), a0 = Math.round(mid / STEP), hit: number[] = [], out: number[] = [];
       for (let i = -n; i <= n; i++) { const a = ((a0 + i) % BINS + BINS) % BINS, s = SIN[a], c = COS[a]; const tx1 = s ? (dx - w) / s : (Math.abs(dx) < w ? -1e9 : 1e9), tx2 = s ? (dx + w) / s : (Math.abs(dx) < w ? 1e9 : -1e9), tz1 = c ? (dz - d) / c : (Math.abs(dz) < d ? -1e9 : 1e9), tz2 = c ? (dz + d) / c : (Math.abs(dz) < d ? 1e9 : -1e9), t0 = Math.max(Math.min(tx1, tx2), Math.min(tz1, tz2)), t1 = Math.min(Math.max(tx1, tx2), Math.max(tz1, tz2)); let ok = t1 > t0 && t0 > 0;
