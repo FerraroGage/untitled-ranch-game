@@ -154,3 +154,19 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 /* Blurring the whole picture behind a page is heavy work on a phone */
 .touch .over.dim{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(7,8,10,.86)}
 .binds{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 26px}.binds>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}.binds button{min-width:84px;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:3px;background:rgba(255,255,255,.08);color:var(--text);font:inherit}.binds button:hover,.binds button:focus-visible{border-color:var(--hot)}.binds .wait{border-color:var(--hot);color:var(--hot)}.bigdot .dot{width:9px;height:9px;margin:-4.5px;background:rgba(236,230,210,.8);display:block!important}
+/* The bandages follow the edge of the small map. Each one stays upright. */
+.health,.touch .health{left:var(--sl);top:var(--st);width:0;height:0;display:block}.health svg,.touch .health svg{position:absolute;overflow:visible}
+.health svg:nth-child(1){left:151px;top:14px}.health svg:nth-child(2){left:169px;top:40px}.health svg:nth-child(3){left:178px;top:70px}.teach{left:calc(222px + var(--sl));top:calc(24px + var(--st))}
+.touch .health svg:nth-child(1){left:91px;top:3px}.touch .health svg:nth-child(2){left:105px;top:24px}.touch .health svg:nth-child(3){left:110px;top:47px}.touch .teach{left:calc(142px + var(--sl));top:calc(50px + var(--st))}
+.stam{position:absolute;overflow:visible;left:calc(14px + var(--sl));top:calc(12px + var(--st));width:156px;height:156px;transition:opacity .6s}.stam path{fill:none;stroke:rgba(10,10,12,.6);stroke-width:3.4;stroke-linecap:round;vector-effect:none}.stam .fill{stroke:#e8e2d2;stroke-width:2.3;stroke-dasharray:100 200;transition:stroke-dashoffset .12s linear}.stam.tired .fill{stroke:#cf4a35}.stam.full{opacity:.55}
+.touch .stam{left:calc(7px + var(--sl));top:calc(5px + var(--st));width:98px;height:98px}.touch .stam path{stroke-width:4}.touch .stam .fill{stroke-width:2.8}
+/* Touch buttons: actions are round and fan out from the big one under the thumb, pages are small squares at the top. */
+#pad button{width:calc(56px*var(--b));height:calc(56px*var(--b));border:0;background:rgba(13,14,17,.62);color:#efe9dc;box-shadow:0 0 0 1px rgba(255,255,255,.09),0 3px 10px rgba(0,0,0,.4);transition:transform .09s,background .15s,color .15s,opacity .25s}
+#pad button::before{content:"";position:absolute;inset:-5px;border-radius:inherit}
+#pad button svg{width:54%;height:54%}#pad button.on{background:var(--hot);color:#17110b;transform:scale(.92)}#pad [data-p=light].on,#pad [data-p=crouch].on{background:#efe9dc;color:#15130f;transform:none}
+#pad .useb{width:calc(88px*var(--b));height:calc(88px*var(--b));background:rgba(13,14,17,.42);color:#efe9dc}#pad .useb svg{width:50%;height:50%;opacity:.5}#pad .useb.go svg,#pad .useb.on svg{opacity:1}#pad .useb.go{background:#efe9dc;color:#15130f}#pad .useb.on{background:var(--hot);color:#17110b}
+#pad .shoot{width:calc(68px*var(--b));height:calc(68px*var(--b));background:rgba(168,44,32,.86);color:#fff}#pad .shoot.on{background:#e4513c;color:#fff}
+#pad button.top{width:46px;height:46px;border-radius:13px;top:calc(10px + var(--st))}#pad button.top::before{inset:-3px}#pad button.top svg{width:25px;height:25px}
+#pad .base{border:0;background:radial-gradient(circle,rgba(13,14,17,.12) 52%,rgba(13,14,17,.5) 100%);box-shadow:0 0 0 1.5px rgba(239,233,220,.22);opacity:.8}#pad .knob{background:rgba(239,233,220,.78);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+@media (max-width:760px){.touch .strip .tops{gap:0}.touch .strip .tops button{padding-left:8px;padding-right:8px;font-size:14px}.touch .strip .have{display:flex;gap:9px;align-items:center;font-size:11px;padding:0 4px}.have b{display:block;font-size:15px;line-height:1.1}.have i{text-align:center}}
+.have i{font-style:normal}
