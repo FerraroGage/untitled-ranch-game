@@ -1,5 +1,6 @@
 /** Messages between devices. Everything that arrives is checked here before the game sees it. */
 import { GEAR, PIECES, RECIPES, UPGRADES, WORK, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
+import { CLASS_IDS, PARTS, WEAR, cleanClass, cleanLook, type ClassId, type Look } from '../data/looks';
 import type { Cmd, SimEvent, Joiner, Fire, DoorState, Felled } from '../sim/run';
 import { boulders, bushes, digs, plots, trees } from '../sim/layout';
 import type { Input } from '../sim/move';
@@ -20,8 +21,8 @@ export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num
 export interface BeastView { id: Num; kind: 0 | 1; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; /** Animals near this player. */ beasts: BeastView[]; me: Self; over: boolean }
 export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: { id: Num; item: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; searched: Num[]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[] }
-export interface LobbyPlayer { id: Num; name: string; color: Num; score: Num; phone: boolean; ready: boolean }
-export type ToHost = { t: 'hello'; v: Num; name: string; color: Num; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
+export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cls: ClassId; score: Num; phone: boolean; ready: boolean }
+export type ToHost = { t: 'hello'; v: Num; name: string; look: Look; cls: ClassId; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'wear'; look: Look; cls: ClassId } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
 export type ToClient = Fast | Slow | { t: 'ev'; list: SimEvent[] } | { t: 'welcome'; id: Num; seed: Num; running: boolean } | { t: 'lobby'; players: LobbyPlayer[]; host: Num } | { t: 'start'; seed: Num } | { t: 'move'; code: string; host: Num } | { t: 'no'; why: string } | { t: 'pong'; n: Num } | { t: 'end'; share: Num };
 
 type O = Record<string, any>;
@@ -42,6 +43,7 @@ export function validCmd(v: unknown): Cmd | null {
   if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null; if (c === 'lure') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null;
   if (c === 'work') return typeof v.k === 'string' && Object.hasOwn(WORK, v.k) && int(v.id, 0, 1e5) ? { c, k: v.k as WorkId, id: v.id } : null;
   if (c === 'hold') return int(v.h, 0, 3) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
+  if (c === 'swap') return int(v.id) && typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) ? { c, id: v.id, k: v.k as 'wall', t: v.t as 0 } : null;
   if (c === 'build') return typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) && int(v.gx, -130, 130) && int(v.gz, -130, 130) && int(v.gy, 0, 3) && int(v.r, 0, 3) ? { c, k: v.k as 'wall', t: v.t as 0, gx: v.gx, gz: v.gz, gy: v.gy, r: v.r } : null;
   return null;
 }
@@ -49,8 +51,9 @@ export function validCmd(v: unknown): Cmd | null {
 export function fromClient(v: unknown): ToHost | null {
   if (!obj(v)) return null;
   switch (v.t) {
-    case 'hello': return int(v.v) && n(v.score, 0, 1e9) && int(v.color, 0, 3) && b(v.phone) && str(v.token, 40) ? { t: 'hello', v: v.v, name: cleanName(v.name), color: v.color, score: v.score, phone: v.phone, token: v.token } : null;
+    case 'hello': return int(v.v) && n(v.score, 0, 1e9) && b(v.phone) && str(v.token, 40) ? { t: 'hello', v: v.v, name: cleanName(v.name), look: cleanLook(v.look), cls: cleanClass(v.cls), score: v.score, phone: v.phone, token: v.token } : null;
     case 'gear': return { t: 'gear', gear: cleanGear(v.gear), up: cleanUp(v.up) };
+    case 'wear': return { t: 'wear', look: cleanLook(v.look), cls: cleanClass(v.cls) };
     case 'in': return Array.isArray(v.list) && v.list.length <= 40 && v.list.every(input) ? { t: 'in', list: v.list.map((i: Input) => ({ s: i.s, mx: i.mx, mz: i.mz, yaw: i.yaw, pitch: i.pitch, sprint: i.sprint, crouch: i.crouch, dt: i.dt })) } : null;
     case 'cmd': { const c = validCmd(v.c); return c ? { t: 'cmd', c } : null; }
     case 'ping': return n(v.n, 0, 1e15) ? { t: 'ping', n: v.n } : null; case 'bye': return { t: 'bye' };
@@ -58,7 +61,8 @@ export function fromClient(v: unknown): ToHost | null {
   return null;
 }
 const pos = (v: unknown) => obj(v) && n(v.x, -500, 500) && n(v.y, -100, 200) && n(v.z, -500, 500) && int(v.lvl, 0, 1);
-const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, 3) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 6);
+const MOST = WEAR.coat.list.length - 1, worn = (v: unknown) => obj(v) && PARTS.every((k) => int(v[k], 0, WEAR[k].list.length - 1));
+const pv = (v: unknown) => pos(v) && obj(v) && int(v.id) && str(v.name, 14) && int(v.color, 0, MOST) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -2, 2) && n(v.speed, 0, 200) && ['alive', 'down', 'dead', 'left'].includes(v.st) && int(v.held, 0, 6);
 const self = (v: unknown) => pos(v) && obj(v) && [v.hp, v.warm, v.food, v.stam, v.bat, v.fuel, v.cans, v.mag, v.hide, v.payout, v.ack, v.downT, v.vy, v.reload].every((q) => n(q, -1e6, 1e9)) && Array.isArray(v.items) && v.items.length < 64 && v.items.every((i: unknown) => str(i, 12)) && obj(v.pouch) && obj(v.gear) && Object.keys(GEAR).every((k) => int(v.gear[k], 0, 999)) && int(v.held, 0, 3) && (v.make === null || (obj(v.make) && Object.hasOwn(RECIPES, String(v.make.k)) && n(v.make.t, 0, 1.01))) && ['alive', 'down', 'dead', 'left'].includes(v.st);
 const animal = (v: unknown) => obj(v) && int(v.id) && int(v.kind, 0, 1) && n(v.x, -500, 500) && n(v.z, -500, 500) && n(v.yaw, -10, 10);
 const list = (v: unknown, max: number, f: (q: any) => boolean) => Array.isArray(v) && v.length <= max && v.every(f);
@@ -69,7 +73,7 @@ export function fromHost(v: unknown): ToClient | null {
     case 'fast': ok = int(v.n) && int(v.seed, 0, 2 ** 32) && int(v.night, 1, 9999) && (v.phase === 'day' || v.phase === 'night') && n(v.pt, 0, 1e5) && n(v.pot, 0, 1e9) && n(v.sun, 0, 1e9) && n(v.quiet, 0, 1e5) && int(v.rev) && list(v.players, 4, pv) && pos(v.rake) && int(v.rake.s, 0, 20) && n(v.rake.yaw, -1e5, 1e5) && list(v.beasts, 40, (q) => animal(q) && int(q.s, 0, 3)) && self(v.me) && b(v.over); break;
     case 'slow': ok = int(v.rev) && list(v.doors, 200, (d) => obj(d) && b(d.open) && b(d.locked) && n(d.hp) && n(d.barr)) && list(v.pieces, 1500, (p) => obj(p) && int(p.id) && Object.hasOwn(PIECES, String(p.k)) && int(p.t, 0, 2) && int(p.gx, -130, 130) && int(p.gz, -130, 130) && int(p.gy, 0, 3) && int(p.r, 0, 3) && n(p.y, -100, 100) && n(p.hp)) && list(v.piles, 200, (q) => n(q)) && list(v.gens, 20, (q) => n(q)) && list(v.fires, 200, (f) => pos(f) && n(f.t) && str(f.kind, 8)) && list(v.drops, 400, (d) => pos(d) && int(d.id) && str(d.item, 12)) && list(v.notes, 40, (d) => pos(d) && str(d.note, 6)) && (v.carcass === null || (obj(v.carcass) && n(v.carcass.x) && n(v.carcass.z))) && list(v.searched, 400, (q) => int(q)) && list(v.felled, 5000, (f) => obj(f) && int(f.i, 0, trees.length - 1) && n(f.a, -20, 20) && n(f.left, 0, 99)) && list(v.rocks, boulders.length, (q) => int(q, 0, 99)) && list(v.soil, digs.length, (q) => int(q, 0, 99)) && list(v.dead, 60, (q) => animal(q) && int(q.left, 0, 1)) && list(v.plots, plots.length, (q) => n(q, 0, 3)) && v.plots.length === plots.length && list(v.bushes, bushes.length, (q) => int(q, 0, 1)) && v.bushes.length === bushes.length; break;
     case 'ev': ok = list(v.list, 400, (e) => obj(e) && str(e.e, 24) && (e.d === undefined || str(e.d, 900) || n(e.d, -1e9, 1e9)) && [e.x, e.y, e.z, e.v, e.l, e.p, e.to].every((q) => q === undefined || n(q, -1e9, 1e9))); break;
-    case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running); break; case 'lobby': ok = int(v.host) && list(v.players, 4, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, 3) && n(p.score, 0, 1e9) && b(p.phone)); break;
+    case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running); break; case 'lobby': ok = int(v.host) && list(v.players, 4, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, MOST) && worn(p.look) && CLASS_IDS.includes(p.cls) && n(p.score, 0, 1e9) && b(p.phone)); break;
     case 'start': ok = int(v.seed, 0, 2 ** 32); break; case 'move': ok = typeof v.code === 'string' && cleanCode(v.code) === v.code && int(v.host); break; case 'no': ok = str(v.why, 200); break; case 'pong': ok = n(v.n, 0, 1e15); break; case 'end': ok = n(v.share, 0, 1e9); break;
   }
   return ok ? v as ToClient : null;

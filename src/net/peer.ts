@@ -1,11 +1,13 @@
 /** Finds other devices by code through PeerJS, then talks to them directly over WebRTC. */
 import { Peer, type DataConnection } from 'peerjs';
-import { PEER_PREFIX } from '../config';
-import { makeCode } from './protocol';
+import { PEER_PREFIX, PROTOCOL, SITE_URL } from '../config';
+import { cleanCode, cleanName, makeCode } from './protocol';
 import type { Host, Link } from './host';
 import type { Client, Uplink } from './client';
 
-const OPTIONS = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+const OPTIONS = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] as RTCIceServer[] } };
+/** Relays, for networks that will not let two devices talk directly. Read from the website, so one can be added without a new version of the game. */
+const relays = async () => { if (OPTIONS.config.iceServers.length > 2) return; try { const j = await (await fetch(SITE_URL + 'relay.json', { cache: 'no-cache', signal: AbortSignal.timeout(2500) })).json(); for (const s of Array.isArray(j?.iceServers) ? j.iceServers.slice(0, 6) : []) if (typeof s?.urls === 'string' && /^(turns?|stun):[\w.:?=-]+$/.test(s.urls)) OPTIONS.config.iceServers.push({ urls: s.urls, ...(typeof s.username === 'string' ? { username: s.username, credential: String(s.credential) } : {}) }); } catch { /* it works without on most networks */ } };
 export const BLOCKED = 'This network is blocking the connection. School and guest Wi-Fi often do. Try a phone hotspot or home Wi-Fi.';
 const NO_SERVER = 'Could not reach the meeting server. Check your internet connection.';
 /** Gives up after this many seconds, counted in short steps. On a device too slow to keep up, each step takes longer, so an answer that has already arrived still gets its turn. */
@@ -13,7 +15,7 @@ export function patience(seconds: number, giveUp: () => void) { let left = Math.
 const reached = (peer: Peer) => new Promise<'open' | 'taken' | 'fail'>((done) => { const stop = patience(15, () => done('fail')); peer.once('open', () => { stop(); done('open'); }); peer.once('error', (e) => { stop(); done(e.type === 'unavailable-id' ? 'taken' : 'fail'); }); });
 /** Two channels: one that must arrive in order, one where only the newest matters. */
 export async function openRoom(getHost: () => Host, onState: (s: string) => void, wanted?: string): Promise<{ code: string; close(): void }> {
-  let fails = 0; for (let tries = 0; tries < 6; tries++) {
+  await relays(); let fails = 0; for (let tries = 0; tries < 6; tries++) {
     const code = wanted && tries === 0 ? wanted : makeCode(); const peer = new Peer(PEER_PREFIX + code, OPTIONS);
     const ok = await reached(peer);
     if (ok === 'taken') { peer.destroy(); continue; } if (ok === 'fail') { peer.destroy(); if (++fails > 2) throw new Error(NO_SERVER); if (wanted) tries = -1; await new Promise((r) => setTimeout(r, 900 * fails)); continue; }
@@ -32,6 +34,7 @@ export async function openRoom(getHost: () => Host, onState: (s: string) => void
 /** Joins a room. Resolves once messages can flow. */
 export async function joinRoom(code: string, client: () => Client, onLost: () => void): Promise<Uplink> {
   const key = Math.random().toString(36).slice(2) + Date.now().toString(36); let peer!: Peer;
+  await relays();
   // Phones drop a connection now and then, so one failure is not the end.
   for (let go = 0; ; go++) { peer = new Peer(OPTIONS); if (await reached(peer) === 'open') break; peer.destroy(); if (go >= 2) throw new Error(NO_SERVER); await new Promise((r) => setTimeout(r, 900 * (go + 1))); }
   const main = peer.connect(PEER_PREFIX + code, { reliable: true, label: 'main', metadata: { k: key } });
@@ -39,4 +42,21 @@ export async function joinRoom(code: string, client: () => Client, onLost: () =>
   const quick = peer.connect(PEER_PREFIX + code, { reliable: false, label: 'quick', metadata: { k: key } }); main.on('data', (d) => client().receive(d)); quick.on('data', (d) => client().receive(d));
   let lost = false; const gone = () => { if (!lost) { lost = true; peer.destroy(); onLost(); } }; main.on('close', gone); main.on('error', gone); main.on('iceStateChanged', (s) => { if (s === 'failed' || s === 'closed') gone(); });
   return { send: (m, fast) => { const q = fast && quick.open ? quick : main; if (q.open) q.send(m); }, close: () => { lost = true; setTimeout(() => peer.destroy(), 250); } };
+}
+/** Groups anyone may join. There is no list kept anywhere: a host who opens their group also takes the first free name out of a short row of known ones, and anyone looking knocks on each name in the row. */
+export interface OpenRoom { code: string; name: string; n: number }
+const ROW = 14, slotId = (i: number) => `${PEER_PREFIX}open${PROTOCOL}-${i}`;
+/** Puts a group on the list until closed. `info` says what to show, or null once it is full or has started. */
+export function advertise(info: () => OpenRoom | null, onState: (ok: boolean) => void = () => {}): { close(): void } {
+  let peer: Peer | null = null, off = false; void (async () => {
+    for (let i = 0; i < ROW && !off; i++) { const p = new Peer(slotId(i), OPTIONS), got = await reached(p); if (off) { p.destroy(); return; } if (got !== 'open') { p.destroy(); if (got === 'fail') { i--; await new Promise((r) => setTimeout(r, 3000)); } continue; }
+      peer = p; onState(true); p.on('connection', (c) => c.on('open', () => { const m = info(); c.send(m ?? { full: 1 }); setTimeout(() => c.close(), 1500); })); p.on('disconnected', () => { if (!off) setTimeout(() => { if (!off && !p.destroyed) p.reconnect(); }, 1500); }); return; } if (!off) onState(false);
+  })(); return { close() { off = true; peer?.destroy(); peer = null; } };
+}
+/** Asks every name in the row at once. Calls back with each group as it answers. */
+export async function findOpen(on: (r: OpenRoom) => void, done: (ok: boolean) => void): Promise<() => void> {
+  await relays(); const peer = new Peer(OPTIONS); let over = false; const end = (ok: boolean) => { if (over) return; over = true; stop(); peer.destroy(); done(ok); }, stop = patience(9, () => end(true)); if (await reached(peer) !== 'open') { end(false); return () => {}; } if (over) return () => {};
+  let left = ROW; const one = () => { if (--left <= 0) end(true); }; peer.on('error', (e) => { if (e.type === 'peer-unavailable') one(); });
+  for (let i = 0; i < ROW; i++) { const c = peer.connect(slotId(i), { reliable: true }); let had = false; c.on('data', (d) => { if (had) return; had = true; const m = d as Record<string, unknown>, code = typeof m?.code === 'string' ? cleanCode(m.code) : null, n = Number(m?.n); if (code && n >= 1 && n < 4) on({ code, name: cleanName(m.name), n: Math.floor(n) }); one(); }); }
+  return () => end(true);
 }
