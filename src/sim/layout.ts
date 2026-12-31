@@ -7,7 +7,7 @@ export type Side = 'n' | 's' | 'e' | 'w';
 export interface Opening { id: number; b: number; kind: 'door' | 'barn' | 'window'; x: number; z: number; y: number; w: number; h: number; axis: 'x' | 'z'; inner: boolean; out: [number, number] }
 export interface Prop { m: string; x: number; y: number; z: number; ry: number; s: number; lvl: Level; b: number; solid?: [number, number, number] }
 export interface Container { id: number; kind: string; name: string; x: number; y: number; z: number; lvl: Level; b: number; danger: number }
-export interface Hide { id: number; name: string; x: number; y: number; z: number; ex: number; ez: number; lvl: Level; b: number }
+export interface Hide { id: number; name: string; x: number; y: number; z: number; ex: number; ez: number; lvl: Level; b: number; /** How many people fit. */ fits: 1 | 2 }
 export interface Pile { id: number; mat: 'scrap' | 'wood' | 'metal' | 'fuel'; x: number; y: number; z: number; lvl: Level; amount: number }
 export interface Hatch { id: number; name: string; ax: number; az: number; bx: number; bz: number }
 export interface Generator { id: number; name: string; x: number; y: number; z: number; b: number }
@@ -197,7 +197,7 @@ function put(m: string, x: number, z: number, turn = 0, opt: { loot?: boolean; d
   if (opt.loot) containers.push({ id: containers.length, kind: m, name: NAMES[m] ?? 'Box', x: X, y: y + Math.min(1.2, (size?.[2] ?? 0.5) * 0.7), z: Z, lvl: ctxL, b: ctxB, danger: ctxD });
   return p;
 }
-const hide = (name: string, x: number, z: number, ex: number, ez: number) => hides.push({ id: hides.length, name, x: ctxX + x, z: ctxZ + z, y: ctxY ?? 0, ex: ctxX + ex, ez: ctxZ + ez, lvl: ctxL, b: ctxB });
+const hide = (name: string, x: number, z: number, ex: number, ez: number) => hides.push({ id: hides.length, name, x: ctxX + x, z: ctxZ + z, y: ctxY ?? 0, ex: ctxX + ex, ez: ctxZ + ez, lvl: ctxL, b: ctxB, fits: /bed|hay|shelves/i.test(name) ? 2 : 1 });
 const pile = (mat: Pile['mat'], x: number, z: number, amount: number) => piles.push({ id: piles.length, mat, x: ctxX + x, z: ctxZ + z, y: ctxY ?? groundY(ctxX + x, ctxZ + z), lvl: ctxL, amount });
 const gen = (name: string, x: number, z: number) => { put('portable_generator', x, z); generators.push({ id: generators.length, name, x: ctxX + x, y: ctxY ?? groundY(ctxX + x, ctxZ + z), z: ctxZ + z, b: ctxB }); };
 const lamp = (x: number, z: number, h: number, g: number, kind: Lamp['kind'] = 'bulb') => lamps.push({ x: ctxX + x, z: ctxZ + z, y: (ctxY ?? groundY(ctxX + x, ctxZ + z)) + h, b: ctxB, gen: g, kind });

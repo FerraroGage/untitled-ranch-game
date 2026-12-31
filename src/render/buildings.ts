@@ -1,10 +1,12 @@
 /** Everything that was built on the ranch: houses, fence, gate, tower, well, tunnels, doors, furniture and piles. */
 import { U } from './kit';
+import { Openables } from './openables';
 import * as THREE from 'three';
 import { BUILDINGS, CAMPS, DROPBOX, EXITS, FENCE, FENCES, GATE, MODEL_SIZE, TOWER, TUNNELS, TUNNEL_H, TUNNEL_Y, WELL, boxes, dug, groundY, hatches, lamps, openings, piles, props } from '../sim/layout';
 import { Rng, noise2 } from '../core/rng';
 import type { DoorState } from '../sim/run';
-import { Builder, type Kit, dress, makeContactsProxy, patch } from './kit2';
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
+import { Builder, type Kit, dress, less, makeContactsProxy, patch } from './kit2';
 import { PIT, firePit } from './details';
 import type { Culler } from './cull';
 import { TIERS } from '../data/balance'; void TIERS;
@@ -85,10 +87,21 @@ export function makeTunnels(kit: Kit) {
 }
 /** Furniture and tools, one draw per model per building. */
 export async function makeProps(kit: Kit) {
-  const by = new Map<string, typeof props>(); for (const p of props) { const k = `${p.lvl ? 'T' + Math.floor(p.x / 40) : p.b < 0 ? 'Y' + Math.floor(p.x / 60) + Math.floor(p.z / 60) : p.b}|${p.m}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push(p); } await Promise.all([...new Set(props.map((p) => p.m))].map((m) => kit.model(m))); const g = new THREE.Group(), o = new THREE.Object3D(), box = new THREE.Box3();
-  for (const [k, l] of by) for (const part of kit.parts(k.split('|')[1])) { const im = new THREE.InstancedMesh(part.geo, part.mat, l.length); part.geo.computeBoundingBox(); let c = new THREE.Vector3(); l.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; o.scale.setScalar(p.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); c.add(o.position); }); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData.c = c.multiplyScalar(1 / l.length); im.userData.lvl = l[0].lvl; im.userData.R = l[0].b < 0 ? (kit.q.level === 'low' ? 34 : 60) : 26 + (BUILDINGS[l[0].b]?.w ?? 20) / 2; im.userData.b = l[0].b; g.add(im); } void box;
+  const by = new Map<string, typeof props>(); for (const p of props) { const k = `${p.lvl ? 'T' + Math.floor(p.x / 40) : p.b < 0 ? 'Y' + Math.floor(p.x / 60) + Math.floor(p.z / 60) : p.b}|${p.m}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push(p); } await Promise.all([...new Set(props.map((p) => p.m))].map((m) => kit.model(m))); const g = new THREE.Group(), o = new THREE.Object3D(), open = new Openables(kit), cuts = new Map<THREE.BufferGeometry, THREE.BufferGeometry[]>(), small = kit.q.level === 'low'; await MeshoptSimplifier.ready;
+  /** Full, middle and simple shapes of one model. Phones begin with the middle one. */ const lods = (geo: THREE.BufferGeometry) => { let l = cuts.get(geo); if (!l) { const n = (geo.index?.count ?? 0) / 3; cuts.set(geo, l = !geo.index || n < 300 ? [geo, geo, geo] : small ? [less(geo, 0.6), less(geo, 0.3), less(geo, 0.12)] : [geo, less(geo, 0.4), less(geo, 0.14)]); } return l; };
+  for (const [k, l] of by) { const kind = k.split('|')[1], c = l.reduce((a, p) => a.add(new THREE.Vector3(p.x, p.y, p.z)), new THREE.Vector3()).multiplyScalar(1 / l.length);
+    for (const im of open.build(kind, l) ?? kit.parts(kind).map((part) => { const im = new THREE.InstancedMesh(part.geo, part.mat, l.length); im.userData.lods = lods(part.geo); l.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; o.scale.setScalar(p.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); return im; })) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData.c = c; im.userData.l = l; im.userData.all = (im as THREE.InstancedMesh).isInstancedMesh ? ((im as THREE.InstancedMesh).instanceMatrix.array as Float32Array).slice() : null; im.userData.lvl = l[0].lvl; im.userData.R = l[0].b < 0 ? (kit.q.level === 'low' ? 34 : 60) : 26 + (BUILDINGS[l[0].b]?.w ?? 20) / 2; im.userData.b = l[0].b; g.add(im); } }
   g.add(makeContactsProxy(props.filter((p) => p.solid || p.m === 'GothicBed_01').map((p) => { const s = MODEL_SIZE[p.m] ?? [0.5, 0.5, 0.5], f = Math.abs(Math.sin(p.ry)) > 0.5; return { x: p.x, y: p.lvl ? p.y + 0.03 : p.y, z: p.z, w: f ? s[1] : s[0], d: f ? s[0] : s[1] }; })));
-  return { group: g, update(cam: THREE.Vector3, lvl: number, cull: Culler) { const near = kit.q.level === 'low' ? 5 : kit.q.level === 'medium' ? 9 : 11, sh = kit.q.level === 'high' ? 12 : 9; for (const c of g.children) { const d = c.userData.c as THREE.Vector3 | undefined; if (!d) continue; const b = c.userData.b >= 0 ? BUILDINGS[c.userData.b] : null, q = Math.hypot(d.x - cam.x, d.z - cam.z), gap = b ? Math.hypot(Math.max(0, Math.abs(cam.x - b.x) - b.w / 2), Math.max(0, Math.abs(cam.z - b.z) - b.d / 2)) : 0; c.visible = c.userData.lvl === lvl && q < c.userData.R / Math.sqrt(U.uCut.value) && (lvl === 1 || gap < near && (gap === 0 && !!b || cull.through(d.x, d.z, (c as THREE.InstancedMesh).boundingSphere?.radius ?? 3))); c.castShadow = q < sh; } } };
+  // Every thing is looked at on its own: too far, behind you or behind a wall, and it is not drawn. Taking turns keeps that cheap.
+  const sizes = new Map(props.map((p) => { const q = MODEL_SIZE[p.m] ?? [0.5, 0.5, 0.5]; return [p, { w: Math.hypot(q[0], q[1]) / 2 * Math.max(1, p.s) + 0.35, h: q[2] * Math.max(1, p.s) }]; })), seen = new Map<(typeof props)[number], number>(), list = g.children.filter((c) => c.userData.c) as THREE.InstancedMesh[]; const was = new THREE.Vector3(1e9, 0, 0); let turn = 0, cutWas = 0;
+  return { group: g, open, update(cam: THREE.Vector3, lvl: number, cull: Culler) {
+    const cut = Math.sqrt(U.uCut.value), reach = (small ? 15 : 38) / cut, sh = kit.q.level === 'high' ? 12 : 9, step = [(small ? 4 : 8) / cut, (small ? 9 : 18) / cut], all = was.distanceToSquared(cam) > 9 || Math.abs(cutWas - cut) > 0.05; turn++; if (all) cutWas = cut; was.copy(cam);
+    list.forEach((c, i) => {
+      if (!all && (i + turn) % 4) return; const L = c.userData.l as typeof props, b = c.userData.b >= 0 ? BUILDINGS[c.userData.b] : null, far = b ? reach : c.userData.R / cut; if (c.userData.lvl !== lvl) { c.visible = false; return; }
+      let n = 0, near = 1e9; const src = c.userData.all as Float32Array | null, dst = src && c.instanceMatrix.array as Float32Array; let moved = false;
+      L.forEach((p, k) => { const s = sizes.get(p)!, gap = b ? Math.hypot(Math.max(0, Math.abs(cam.x - b.x) - b.w / 2), Math.max(0, Math.abs(cam.z - b.z) - b.d / 2)) : 0, d = Math.hypot(p.x - cam.x, p.z - cam.z); if (d > far + s.w || gap > far) return; if (b && lvl === 0 && d > 1.5) { if (!cull.walled(c.userData.b, p.x, p.y, p.z, s.w, s.h)) seen.set(p, turn); else if (turn - (seen.get(p) ?? -99) > 16) return; } near = Math.min(near, d - s.w); if (dst && src) { const from = k * 16, to = n * 16; if (dst[to + 12] !== src[from + 12] || dst[to + 13] !== src[from + 13] || dst[to + 14] !== src[from + 14]) { dst.set(src.subarray(from, from + 16), to); moved = true; } } n++; });
+      c.visible = n > 0; if (!n) return; c.castShadow = near < sh; if (src) { c.count = n; if (moved) c.instanceMatrix.needsUpdate = true; const l = c.userData.lods as THREE.BufferGeometry[] | undefined; if (l) c.geometry = l[near < step[0] ? 0 : near < step[1] ? 1 : 2]; }
+    }); } };
 }
 /** Doors, glass and boards nailed over them. */
 export class Doors {
@@ -110,6 +123,8 @@ export class Doors {
 }
 /** Piles of scrap, wood, metal and fuel that shrink as they are used. */
 export class Piles {
+  /** A small heap of what somebody put down. */
+  static small: (m: string) => THREE.Group; private static kept = new Map<string, THREE.Group>();
   group = new THREE.Group(); private R = 45; private items: { root: THREE.Group; i: number }[] = [];
   constructor(kit: Kit) {
     if (kit.q.level === 'low') this.R = 26; const r = new Rng(6), make: Record<string, () => Builder> = {
@@ -117,7 +132,7 @@ export class Piles {
       metal: () => { const B = new Builder(); for (let i = 0; i < 9; i++) { const z = -0.45 + (i % 5) * 0.12 + (i > 4 ? 0.06 : 0); B.beam('rust', [-1.1 + r.range(-0.1, 0.1), 0.06 + (i > 4 ? 0.1 : 0), z], [1.1 + r.range(-0.2, 0.2), 0.06 + (i > 4 ? 0.1 : 0), z + r.range(-0.05, 0.05)], 0.11, 0.11, 8); } for (let i = 0; i < 4; i++) { B.m.makeRotationY(r.range(-0.2, 0.2)).setPosition(r.range(-0.1, 0.1), i * 0.022, 0.62); B.box('plate', -0.8, 0, -0.35, 0.8, 0.012, 0.35, { grain: false }); B.m.identity(); } return B; },
       scrap: () => { const B = new Builder(); for (let i = 0; i < 26; i++) { const a = r.range(0, 6.28), q = Math.sqrt(r.next()) * 0.85, m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(r.range(-0.7, 0.7), a, r.range(-0.7, 0.7))); m.setPosition(Math.cos(a) * q, 0.05 + (0.95 - q) * r.range(0.1, 0.5), Math.sin(a) * q); B.m.copy(m); const w = r.range(0.15, 0.45), k = i % 4; if (k === 0) B.box('iron', -w, -0.01, -w * 0.7, w, 0.01, w * 0.7, { grain: false }); else if (k === 1) B.box('rusty', -w, -0.012, -w * 0.5, w, 0.012, w * 0.5, { grain: false }); else if (k === 2) B.beam('rust', [-w * 1.4, 0, 0], [w * 1.4, 0, 0], 0.05, 0.05, 7); else B.box('wood', -w * 1.3, -0.02, -0.06, w * 1.3, 0.02, 0.06); } B.m.identity(); return B; },
     };
-    const can = kit.parts('metal_jerrycan'); piles.forEach((p, i) => { const root = new THREE.Group(); root.position.set(p.x, p.y, p.z); root.rotation.y = (i * 1.3) % 3; if (p.mat === 'fuel') { for (let k = 0; k < 3; k++) { const c = new THREE.Group(); for (const q of can) { const m = new THREE.Mesh(q.geo, q.mat); m.castShadow = m.receiveShadow = true; c.add(m); } c.position.set(k * 0.34 - 0.3, 0, (k % 2) * 0.18); c.rotation.y = k * 0.7; root.add(c); } } else root.add(make[p.mat]().group(kit)); this.group.add(root); this.items.push({ root, i }); });
+    Piles.small = (m) => { let g = Piles.kept.get(m); if (!g) { g = make[m]().group(kit); Piles.kept.set(m, g); } const c = new THREE.Group(); c.add(g.clone()); return c; }; Piles.kept.clear(); const can = kit.parts('metal_jerrycan'); piles.forEach((p, i) => { const root = new THREE.Group(); root.position.set(p.x, p.y, p.z); root.rotation.y = (i * 1.3) % 3; if (p.mat === 'fuel') { for (let k = 0; k < 3; k++) { const c = new THREE.Group(); for (const q of can) { const m = new THREE.Mesh(q.geo, q.mat); m.castShadow = m.receiveShadow = true; c.add(m); } c.position.set(k * 0.34 - 0.3, 0, (k % 2) * 0.18); c.rotation.y = k * 0.7; root.add(c); } } else root.add(make[p.mat]().group(kit)); this.group.add(root); this.items.push({ root, i }); });
   }
   set(left: number[]) { for (const q of this.items) { const p = piles[q.i], n = left[q.i] ?? 0; if (p.mat === 'fuel') q.root.children.forEach((c, k) => { c.visible = k < n; }); else { const f = Math.min(1, n / p.amount); q.root.userData.empty = n <= 0; q.root.scale.set(0.75 + 0.25 * f, 0.3 + 0.7 * f, 0.75 + 0.25 * f); } } }
   update(cam: THREE.Vector3, lvl: number) { for (const q of this.items) { const p = piles[q.i]; q.root.visible = p.lvl === lvl && !q.root.userData.empty && Math.hypot(p.x - cam.x, p.z - cam.z) < this.R; } }

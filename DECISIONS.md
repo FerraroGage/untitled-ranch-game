@@ -51,7 +51,7 @@ Choices made while building, so they can be changed later.
 - **There are two ways out.** The gate is close. The old logging road in the north is far, but the buyer there pays 15% more.
 - **Food can be hunted and grown.** Deer and hares feed in the clearings and run from noise, light and the Rake. Potatoes take most of a day. Cooking needs a fire, and a fire can be seen.
 - **Light has weight.** On every level but Lowest, mist is worked out along each line of sight, so sun, moon, lamps and flashlights cut real beams through it and trees throw shadows in it.
-- **The camera is a head.** It leans, breathes, lands and flinches. Heavy steps, falling trees, thunder and gunshots shake it. Motion in Settings turns that off.
+- **The camera is a head.** It leans, breathes, lands and flinches. Heavy steps, falling trees, thunder and gunshots shake it. Camera movement in Settings turns that down or off.
 - **The sun moves and breaks through.** It rises in the east and sets in the west. Clouds open and close at the same times for everyone in a game, so some mornings are bright and some hours turn gray. Bright light with real shadows makes the gray and the night feel worse, which is the point.
 - **Better light instead of more things.** Haze takes its color from the sun, leaves let light through, cloud shadows drift over the land, and bright spots glow a little. Shadows past 33 m are read from the picture of the land from above instead of being drawn again.
 - **The far mountains are shaped by an erosion formula** and carry a finer picture of their own slopes, so ribs and gullies cost almost nothing to draw.
@@ -68,3 +68,20 @@ Choices made while building, so they can be changed later.
 - **Outfits are free.** They only change looks. Classes give small bonuses, never a new ability, so any group can work.
 - **Open groups have no server.** A host who opens a group takes one of 14 known names on the free meeting service, and anyone looking asks each name. So at most 14 open groups can be listed at once.
 - **Building forgives.** Anything taken down unharmed within 20 seconds gives everything back. Walls can be changed or strengthened where they stand.
+- **Auto holds a frame rate.** You say how smooth, and the game keeps giving up the things you notice least until it gets there: glow, haze, far detail, then sharpness. If a smaller picture does not make it faster, it goes back to the sharp one. It remembers what worked for the next start.
+- **Sound comes first on phones.** Only the echo of the room you are in is worked out, and fewer sounds play at once, because broken sound is worse than plain sound.
+- **Tips are short visits.** A tip stays 4 to 8 seconds, depending on its length, and never comes back.
+- **Three bandages are your health.** The creature takes a whole one with each hit. A long fall, an empty stomach, the cold and a bear trap take half. Hunger never takes the last half, so it cannot kill you by itself.
+- **The creature always knows where you are.** It keeps coming back to look, and hiding buys time, not safety. A rattle can still draws it away for a moment. Its eyes give off their own light, so you can see it coming.
+- **The map is live and there is a compass.** The compass shows the box, the ways out and your friends. The map shows the same and where you are. The creature is on neither.
+- **Nights are shorter**, 4.5 minutes instead of 6, because the creature now leaves fewer quiet stretches.
+- **Containers open.** Drawers slide, lids lift and doors swing while you search, and stay ajar after, so you can see what has been searched.
+- **Building picks the next piece for you.** Easy is on when you open building: look down for a floor, ahead for walls, up for a roof, and hold. It leaves the last side for a door and picks the material you have. The full list of pieces is one tap away.
+- **Nothing unseen is drawn.** Trees and plants first find their front-most pixel cheaply, furniture is skipped when a wall hides it, and lamps that light nothing are left out of the math.
+- **The ground has three rings.** Full detail is close to you, less further out, and the rings trade places in a pattern of dots instead of along a line.
+- **On a computer, Auto protects the far view.** Above about 70 frames a second it only gives up a little sharpness. Trees and furniture never get simpler just to reach a high number.
+- **Phones aim for 120 and settle for less.** Pick for me tries 120, then 60, then 30, going down when the picture would suffer or the phone reports heat. Behind menus and in the background the game nearly stops working.
+- **Nothing repeats.** Every board shows its own stretch of wood and has its own tone and end joints. Mud, plaster and concrete are cut up and blended. Water stains, soot and old burns follow the building, not the picture.
+- **The gate is solid.** It opens in the morning, when the pay is counted. The creature goes around by the gaps in the fence.
+- **Comfort is a setting.** Camera movement is a slider, down to none. The edges can darken while you move, and the middle dot can be bigger.
+- **Touch buttons say what they are by shape.** Actions are round and fan out from the big one under the thumb, shooting is red, and pages are small squares at the top.

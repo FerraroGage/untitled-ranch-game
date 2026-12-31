@@ -24,7 +24,7 @@ export class Host {
       receive: (raw) => {
         const m = fromClient(raw); if (!m) { if (g) g.strikes++; return; }
         if (m.t === 'hello') {
-          if (g) return; if (m.v !== PROTOCOL) { link.send({ t: 'no', why: 'Your game and theirs are different versions. Update both and try again.' }); return; }
+          if (g) return; if (m.v !== PROTOCOL) { link.send({ t: 'no', why: m.v < PROTOCOL ? 'Your game is older than theirs. Update it from the front page, or get the newest app from the website.' : 'Their game is older than yours. Ask them to update, or to reload the website.' }); return; }
           const back = this.guests.find((q) => q.token === m.token && !q.link && m.token.length > 8);
           if (back) { g = back; g.link = link; g.rev = -1; const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
           else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= 4) { link.send({ t: 'no', why: 'That group already has four people.' }); return; }

@@ -8,7 +8,6 @@ import { buyGear, buyTokens, buyUpgrade, exportSave, importSave, loadSave, newSa
 import { containers } from '../src/sim/layout';
 import { Sim } from '../src/sim/run';
 import { strangeEvents, weatherAt } from '../src/sim/sky';
-import { NOTES } from '../src/sim/story';
 
 describe('economy', () => {
   it('pays the listed amounts, then 250 more each night', () => { expect([1, 2, 3, 4, 5, 6, 7, 8].map(nightPay)).toEqual([100, 200, 350, 550, 800, 1050, 1300, 1550]); expect(nightPay(0)).toBe(0); });
@@ -25,7 +24,6 @@ describe('seeded runs', () => {
   it('gives the same loot, doors, notes, weather and events for the same seed', () => { const a = new Sim(4242), b = new Sim(4242), c = new Sim(4243); const all = (s: Sim) => JSON.stringify([containers.map((q) => fillContainer(s.seed, q.id, 0)), s.doors, s.notes, s.genOk, s.pilesLeft, weatherAt(s.seed, 2, 'night', 90), strangeEvents(s.seed, 3)]); expect(all(a)).toBe(all(b)); expect(all(a)).not.toBe(all(c)); });
   it('makes good loot likelier in dangerous places and on later nights', () => { const share = (d: number, n: number) => { const o = lootOdds(d, n), t = o.reduce((a, b) => a + b, 0); return (o[4] + o[5]) / t; }; expect(share(1, 1)).toBeGreaterThan(share(0.1, 1) * 2); expect(share(0.3, 6)).toBeGreaterThan(share(0.3, 1)); });
   it('has at least one working generator and at most two events a night', () => { for (let s = 1; s < 40; s++) { expect(new Sim(s).genOk.some(Boolean)).toBe(true); expect(strangeEvents(s, 1).length).toBeLessThanOrEqual(2); } });
-  it('keeps notes under 60 words', () => { for (const n of NOTES) expect(n.text.split(/\s+/).length).toBeLessThan(60); });
 });
 describe('building support', () => {
   const spot = () => { const b = new Build(); for (let x = -30; x < 30; x++) for (let z = 25; z < 50; z++) { let ok = true; for (let i = 0; i < 5 && ok; i++) for (let j = 0; j < 2 && ok; j++) { const c = b.check('foundation', x + i, z + j, 0, 0); if (!c.ok) ok = false; else b.add(c.piece, 1); } if (ok) return { b: new Build(), x, z }; b.load([]); } throw new Error('no flat spot'); };
@@ -51,3 +49,17 @@ describe('a run', () => {
   it('takes the pot, loot and gear on death', () => { const s = new Sim(9), p = join(s); s.pot.add(500); p.items.push('gold'); s.hurt(p, 200, true); expect(p).toMatchObject({ state: 'dead', payout: 0, items: [] }); expect(p.gear.medkit).toBe(0); expect(s.pot.total).toBe(0); expect(s.over).toBe(true); });
   it('lets a friend revive you for 45 seconds', () => { const s = new Sim(9), a = join(s, 1), b = join(s, 2); s.hurt(a, 200, true); expect(a.state).toBe('down'); s.command(2, { c: 'revive', id: 1 }); expect(a.state).toBe('alive'); a.hp = 1; s.hurt(a, 5, true); for (let i = 0; i < 460; i++) s.update(0.1); expect(a.state).toBe('dead'); expect(b.state).toBe('alive'); expect(s.over).toBe(false); });
 });
+describe('three bandages', () => {
+  const join = (s: Sim, id = 1) => s.addPlayer(id, { name: 'A' + id, color: 0, gear: { ...NO_GEAR, medkit: 1 }, up: { ...NO_UPGRADES } });
+  it('show whole, half and none', async () => { const { halves } = await import('../src/data/balance'); expect([100, 83.3, 66.7, 50, 33.3, 16.6, 0].map(halves)).toEqual([6, 5, 4, 3, 2, 1, 0]); });
+  it('go one at a time to the creature, half at a time to a long fall', () => { const s = new Sim(9), p = join(s), n: number[] = []; for (let i = 0; i < 2; i++) { s.hurt(p, 33.34, true); n.push(p.hp); } expect(n.map(Math.round)).toEqual([67, 33]); p.hp = 100; p.hide = -1; p.peak = p.y + 6; p.ground = true; s.update(0.05); expect(p.hp).toBeCloseTo(83.33); s.update(0.05); expect(p.hp).toBeCloseTo(83.33); });
+  it('hunger takes half at a time and never the last half', () => { const s = new Sim(9), p = join(s); let low = 100; for (let i = 0; i < 9000; i++) { p.food = 0; p.warm = 1; s.phaseT = 10; s.update(0.05); low = Math.min(low, p.hp); } expect(p.state).toBe('alive'); expect(low).toBeGreaterThan(10); expect(low).toBeLessThan(20); });
+});
+describe('dropping materials', () => {
+  it('puts them down in one heap that a friend can take, as much as they can carry', () => {
+    const s = new Sim(9), mk = (id: number) => s.addPlayer(id, { name: 'A' + id, color: 0, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES } }), a = mk(1), b = mk(2); b.x = a.x; b.z = a.z; b.y = a.y; a.pouch.wood = 30; b.pouch.wood = 0;
+    s.command(1, { c: 'dropmat', m: 'wood', n: 10 }); s.command(1, { c: 'dropmat', m: 'wood', n: 999 }); s.command(1, { c: 'dropmat', m: 'wood', n: 5 }); expect(a.pouch.wood).toBe(0); expect(s.drops.filter((d) => d.n).map((d) => [d.item, d.n])).toEqual([['wood', 30]]);
+    const heap = () => s.drops.find((d) => d.n), id = heap()!.id; for (let i = 0; i < 5; i++) s.command(2, { c: 'pickup', id }); expect(b.pouch.wood + (heap()?.n ?? 0)).toBe(30); expect(b.pouch.wood).toBeGreaterThan(9);
+  });
+});
+

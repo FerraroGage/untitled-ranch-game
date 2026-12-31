@@ -14,9 +14,9 @@ const NEAR = 1.4;
 const MELT = 4;
 /** Tufts along one side of a tile; blades in a tuft near and middle, and bends in each; reach of near blades, all blades, full cards and thinned cards; least width of a blade on screen. */
 const PLAN = {
-  low: { k: 8, b: [21, 11], seg: [3, 2], r: [3.4, 9.5, 17, 38], cards: [2, 2], thick: 1.7, px: 0.0018, atlas: 384 },
-  medium: { k: 8, b: [18, 8], seg: [4, 2], r: [5, 13.5, 25, 52], cards: [2, 2], thick: 1.12, px: 0.0009, atlas: 384 },
-  high: { k: 8, b: [28, 13], seg: [4, 2], r: [6, 16, 30, 66], cards: [2, 2], thick: 1, px: 0.0007, atlas: 512 },
+  low: { k: 8, b: [16, 7], seg: [3, 2], r: [3.2, 8, 16, 36], cards: [1, 1], thick: 2.1, px: 0.0018, atlas: 384 },
+  medium: { k: 8, b: [18, 8], seg: [4, 2], r: [5, 13.5, 25, 52], cards: [1, 1], thick: 1.12, px: 0.0009, atlas: 384 },
+  high: { k: 8, b: [28, 13], seg: [4, 2], r: [6, 16, 30, 66], cards: [1, 1], thick: 1, px: 0.0007, atlas: 512 },
 };
 const FAR = 3; // one tuft in this many is left in the furthest ring
 /** Width and height each kind of tuft may fill, for its picture: meadow grass, bunchgrass with seed heads, short turf, reeds. */
@@ -57,7 +57,7 @@ function cardGeo(list: { x: number; z: number }[], n: number, cards: number, ben
 const SPOT = `vec2 lp=tu.xy-${(TILE / 2).toFixed(1)}; lp=tile.z<1.?lp:tile.z<2.?vec2(-lp.y,lp.x):tile.z<3.?-lp:vec2(lp.y,-lp.x); vec2 tp=tile.xy+lp;`;
 export class Grass {
   group = new THREE.Group(); private sets: { mesh: THREE.Mesh; at: THREE.InstancedBufferAttribute; n: number; max: number }[] = []; private plan; private push = { value: [new THREE.Vector4(0, -99, 0, 0), new THREE.Vector4(0, -99, 0, 0)] }; private ys = new Map<number, number>(); tiles = 0; private seen = ''; atlas!: THREE.Texture;
-  constructor(private kit: Kit) { this.plan = PLAN[kit.q.level]; }
+  constructor(private kit: Kit) { const p = PLAN[kit.q.level], n = Math.sqrt(kit.q.plants ?? 1); this.plan = n === 1 ? p : { ...p, r: p.r.map((v) => v * n) as typeof p.r }; }
   /** Photographs two tufts of each kind from the side. Stores tone, shading and dryness instead of color, so a card is colored exactly like the blades it replaces. */
   private shoot(r: THREE.WebGLRenderer) {
     const S = this.plan.atlas, t = new THREE.WebGLRenderTarget(S * 4, S * 2, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 }), sc = new THREE.Scene(); t.texture.anisotropy = this.kit.q.aniso;
@@ -84,22 +84,24 @@ export class Grass {
     const mb = (lod: number) => patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75 }), { key: 'blade' + lod + this.kit.q.level, leaf: 0.8, wet: false, uniforms: uni, vertPars: `attribute vec4 tu; attribute vec4 rn; attribute vec3 tile; uniform vec4 uPush[2]; varying vec3 vGN; varying vec3 vSide; varying vec3 vGC; varying float vGT; ${DECL} ${COLOR}`, vert: blade(lod), fragPars: 'varying vec3 vGN; varying vec3 vSide; varying vec3 vGC; varying float vGT;', frag: 'diffuseColor.rgb=vGC*(1.-.28*uWet);', normalFrag: '{ vec3 n_=normalize(vGN),e_=normalize(cameraPosition-vWP); if(dot(n_,e_)<0.) n_=-n_; n_=normalize(normalize(n_+vSide)*.5+normalize(vec3(e_.x,0.,e_.z))*.3+vec3(0.,.8,0.)); normal=normalize((viewMatrix*vec4(n_,0.)).xyz); } roughnessFactor=mix(.88,mix(.62,.4,uWet),vGT);' });
     const lean = 'float g=gust_(tp); float flex=(K==0.?1.:K==1.?1.15:K==2.?.4:.62)*(.55+Hh*.8);', card = (lod: number) => `${SPOT} ${TUFT} ${swap} int ki=int(K); vec2 bx=ki==0?vec2(${BOX[0]}):ki==1?vec2(${BOX[1]}):ki==2?vec2(${BOX[2]}):vec2(${BOX[3]}); float Hh=bx.y*sz,t=position.y; ${lean}
       float few=smoothstep(${F(r2 * 0.6)},${F(r2 - 1.6)},dc), show=have*smoothstep(at_-.6,at_+${F(MELT * 0.7)},d)*(1.-few*step(${F(1 / FAR)},tu.z)*smoothstep(0.,.35,few-(tu.z-${F(1 / FAR)})*.6)); float gone=smoothstep(${F(r3 * 0.66)},${F(r3)},max(dc,d0/uFar.x*${F(r3)})+ch*2.); show*=1.-gone;
-      float yaw=(position.z+k1)*3.1416+ch*3.; vec2 ax=vec2(cos(yaw),sin(yaw)); vec2 vd=normalize(uCam.xz-tp+.0001); ${lod ? 'ax=normalize(mix(ax,vec2(-vd.y,vd.x)*sign(dot(ax,vec2(-vd.y,vd.x))+.001),.45));' : ''}
+      float yaw=(position.z+k1)*3.1416+ch*3.; vec2 ax=vec2(cos(yaw),sin(yaw)); vec2 vd=normalize(uCam.xz-tp+.0001); ax=normalize(mix(ax,vec2(-vd.y,vd.x)*sign(dot(ax,vec2(-vd.y,vd.x))+.001),.72));
       vec2 w=WD*(g*.56+sin(uTime*(4.+ch*2.)+k1*6.283-dot(tp,WD)*1.3)*(.03+.13*g))*flex; float wl=length(w);
       vec3 q=vec3(ax*position.x*bx.x*sz*mix(1.,${lod ? '1.55' : '1.55'},few),t*Hh*(1.-gone*.35)).xzy; q.xz+=w*t*t*Hh*.62; q.y*=1.-min(.4,wl*wl*.22)*t;
       transformed=show<.02?vec3(tp.x,-60.,tp.y):vec3(tp.x,th_-.015,tp.y)+q; vU=vec2(((position.x+.5)*.96+.02+K)/4.,(t*.97+.005+floor(k1*7.77-2.*floor(k1*3.885)))/2.); vK=vec4(K,dry,(ch-.5)*.3,1.+.3*(g-.4)*t); vS=show; vVd=vec3(vd.x,0.,vd.y);`;
     const mc = (lod: number) => patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.82, alphaTest: 0.36 }), { key: 'tuft' + lod + this.kit.q.level, leaf: 0.8, wet: false, uniforms: { ...uni, atlas: { value: this.atlas } }, vertPars: `attribute vec4 tu; attribute vec3 tile; varying vec2 vU; varying vec4 vK; varying float vS; varying vec3 vVd; ${DECL}`, vert: card(lod), fragPars: `uniform sampler2D atlas; varying vec2 vU; varying vec4 vK; varying float vS; varying vec3 vVd; ${COLOR} ${DITHER}`, frag: 'if(dith_(gl_FragCoord.xy)>=vS) discard; vec4 a_=texture2D(atlas,vU); vec3 c_=a_.rgb/max(a_.a,.05); vec2 tx_=fwidth(vU)*vec2(textureSize(atlas,0)); float mip_=max(0.,log2(max(tx_.x,tx_.y))); diffuseColor.a=a_.a*(1.+mip_*.45); diffuseColor.rgb=gcol_(floor(vK.x+.5),clamp(c_.r+vK.z,0.,1.),clamp(vK.y+(c_.b-.35),0.,1.))*c_.g*.9*vK.w*(1.-.28*uWet);', normalFrag: 'normal=normalize((viewMatrix*vec4(normalize(vVd*.55+vec3(0.,.75,0.)),0.)).xyz);' });
-    const area = (R: number, n: number) => Math.ceil(Math.PI * (R + n) ** 2 / (TILE * TILE)) + 40, few = Math.ceil(T / FAR);
+    const area = (R: number, n: number) => Math.ceil(Math.PI * (R + n) ** 2 / (TILE * TILE) * 2.3) + 40, few = Math.ceil(T / FAR);
     this.add(bladeGeo(list, p.b[0], p.b[0], p.seg[0]), mb(0), area(r0, 2)); this.add(bladeGeo(list, p.b[0], p.b[1], p.seg[1]), mb(1), area(r1, 2)); this.add(cardGeo(list, T, p.cards[0], this.kit.q.level !== 'low'), mc(0), area(r2, 2)); this.add(cardGeo(list, few, p.cards[1], false), mc(1), area(r3, 2));
   }
   private add(g: THREE.InstancedBufferGeometry, m: THREE.Material, max: number) { const at = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute('tile', at); g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; this.group.add(mesh); this.sets.push({ mesh, at, n: 0, max }); }
+  /** Whether nothing at all grows on a tile, because a floor or a road covers it. */
+  private bare(x: number, z: number) { const d = this.kit.map.data, S = this.kit.map.map.image.width, k = S / 480, r = Math.ceil(1.1 * k), a = Math.floor((x + 240) * k), b = Math.floor((z + 240) * k); for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = a + i, Z = b + j; if (X < 0 || Z < 0 || X >= S || Z >= S) return false; const o = (Z * S + X) * 4; if (d[o + 1] < 6 && d[o + 2] < 205) return false; } return true; }
   /** Picks the tiles that can be seen this frame, nearest first so near blades hide far ones cheaply. */
   update(c: Culler, feet: THREE.Vector3 | null, rake: THREE.Vector3 | null) {
     // Nothing moved: the same tiles are still right.
     const P = this.push.value, key = `${c.x.toFixed(2)},${c.y.toFixed(1)},${c.z.toFixed(2)},${c.turn},${U.uCut.value.toFixed(2)},${Math.round(c.far)}`; if (feet) P[0].set(feet.x, feet.y, feet.z, 1); else P[0].w = 0; if (rake) P[1].set(rake.x, rake.y, rake.z, 1); else P[1].w = 0;
     if (key === this.seen) return; this.seen = key; for (const s of this.sets) s.n = 0; const cut = Math.min(MOST, U.uCut.value), cutN = Math.min(NEAR, U.uCut.value), r0 = this.plan.r[0] / cutN, r1 = this.plan.r[1] / cutN, r2 = Math.max(r1, this.plan.r[2] / cut), R = Math.min(c.far, Math.max(r2, this.plan.r[3] / cut)), cx = Math.floor(c.x / TILE), cz = Math.floor(c.z / TILE), N = Math.ceil(R / TILE), [L0, L1, C0, C1] = this.sets; this.tiles = 0;
     for (let ring = 0; ring <= N; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : Math.max(1, ring * 2)) {
-      const ix = cx + i, iz = cz + j, x = (ix + 0.5) * TILE, z = (iz + 0.5) * TILE, d = Math.hypot(x - c.x, z - c.z); if (d > R + 1 || Math.abs(x) > 238 || Math.abs(z) > 238) continue; const key = (ix + 200) * 1000 + iz + 200; let y = this.ys.get(key); if (y === undefined) { y = groundY(x, z); this.ys.set(key, y); } if (y < POND.y - 0.7 || !c.sees(x, y + 0.35, z, 2.1)) continue;
+      const ix = cx + i, iz = cz + j, x = (ix + 0.5) * TILE, z = (iz + 0.5) * TILE, d = Math.hypot(x - c.x, z - c.z); if (d > R + 1 || Math.abs(x) > 238 || Math.abs(z) > 238) continue; const key = (ix + 200) * 1000 + iz + 200; let y = this.ys.get(key); if (y === undefined) { y = this.bare(x, z) ? -999 : groundY(x, z); this.ys.set(key, y); } if (y < -900 || y < POND.y - 0.7 || !c.sees(x, y + 0.35, z, 2.1)) continue;
       const h = Math.hypot(d, c.y - y), near = Math.max(0, h - 1.7), rot = ((ix * 7 + iz * 13) % 4 + 4) % 4, put = (s: typeof L0) => { if (s.n < s.max) s.at.setXYZ(s.n++, x, z, rot + 0.5); }; this.tiles++; if (near < r1) put(near < r0 ? L0 : L1); if (h + 1.7 > r1 - (MELT + 1.8) / cutN) put(h - 1.7 < r2 ? C0 : C1);
     }
     for (const s of this.sets) { (s.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.at.clearUpdateRanges(); s.at.addUpdateRange(0, s.n * 3); s.at.needsUpdate = true; } }

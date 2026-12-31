@@ -90,7 +90,16 @@ public class MainActivity extends Activity {
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl("https://" + HOST + "/index.html");
         hideBars();
+        if (Build.VERSION.SDK_INT >= 29) {
+            warmth = n -> { heat = n; tellHeat(); };
+            ((android.os.PowerManager) getSystemService(POWER_SERVICE)).addThermalStatusListener(getMainExecutor(), warmth);
+        }
     }
+
+    /** Android says how hot the phone is, from 0 to 6. The game draws less when it climbs. */
+    private android.os.PowerManager.OnThermalStatusChangedListener warmth;
+    private int heat;
+    private void tellHeat() { if (web != null) web.evaluateJavascript("window.ranchHeat&&ranchHeat(" + heat + ")", null); }
 
     private WebResourceResponse asset(String path) {
         String p = path == null || path.equals("/") ? "index.html" : path.substring(1), end = p.substring(p.lastIndexOf('.') + 1);
@@ -115,6 +124,36 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name);
                 try { startActivityForResult(i, SAVE); } catch (ActivityNotFoundException e) { saving = null; }
             });
+        }
+        /** Asks for a screen mode fast enough for the chosen frame rate, and no faster. */
+        @JavascriptInterface public void rate(int fps) {
+            runOnUiThread(() -> {
+                android.view.Display d = getWindowManager().getDefaultDisplay();
+                android.view.Display.Mode now = d.getMode(), best = null;
+                for (android.view.Display.Mode m : d.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight()) continue;
+                    boolean enough = m.getRefreshRate() > fps - 2;
+                    if (best == null || (enough ? best.getRefreshRate() <= fps - 2 || m.getRefreshRate() < best.getRefreshRate() : m.getRefreshRate() > best.getRefreshRate() && best.getRefreshRate() <= fps - 2)) best = m;
+                }
+                if (best == null) return;
+                WindowManager.LayoutParams p = getWindow().getAttributes();
+                if (p.preferredDisplayModeId == best.getModeId()) return;
+                p.preferredDisplayModeId = best.getModeId();
+                getWindow().setAttributes(p);
+            });
+        }
+        /** This phone's own address on the Wi-Fi or hotspot, so others in the same place can find it. */
+        @JavascriptInterface public String address() {
+            String found = "";
+            try {
+                for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                    if (!n.isUp() || n.isLoopback()) continue;
+                    boolean near = n.getName().startsWith("wlan") || n.getName().startsWith("ap") || n.getName().startsWith("swlan") || n.getName().startsWith("eth");
+                    for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses()))
+                        if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress() && (near || found.isEmpty())) found = a.getHostAddress();
+                }
+            } catch (java.net.SocketException e) { return ""; }
+            return found;
         }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
         @JavascriptInterface public boolean wifi() { return !getSystemService(ConnectivityManager.class).isActiveNetworkMetered(); }
@@ -206,8 +245,8 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { unregisterReceiver(installed); web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); tellHeat(); }
+    @Override protected void onDestroy() { if (warmth != null) ((android.os.PowerManager) getSystemService(POWER_SERVICE)).removeThermalStatusListener(warmth); unregisterReceiver(installed); web.destroy(); super.onDestroy(); }
 
     /** Back acts like Escape, so it opens the pause note instead of dropping the player out of a night. */
     @SuppressWarnings("deprecation")
