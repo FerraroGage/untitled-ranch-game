@@ -180,6 +180,8 @@ function pace() {
   let most = rateNow() || 1000; if (heat) most = Math.min(most, heat > 2 ? 24 : heat > 1 ? 30 : 60); eased = false; let less = 1e4;
   if (mode === 'menu') less = ui.page && ui.tab !== 'me' ? (phone ? 12 : 30) : phone ? 24 : 60;
   else if (input.device !== 'pad' && !view.playing) { const k = ui.overKind; if (k === 'bag' || k === 'make') less = phone ? 15 : 30; else if (k) less = single && (k === 'pause' || k === 'map') ? 4 : 15; }
+  // Settings show the frame rate and what each choice does to the picture, so nothing is held back there.
+  if (less < most && document.querySelector('[data-set=cap]')) less = phone ? 30 : 1e4;
   if (less < most) { eased = true; return less; } return most;
 }
 let eased = false, work = 0;
