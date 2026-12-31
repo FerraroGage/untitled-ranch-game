@@ -31,6 +31,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: node tools/phone.mjs
+      - if: failure()
+        run: free -m; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -20
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: shots }
