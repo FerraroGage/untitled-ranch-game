@@ -6,7 +6,7 @@ import { type Body, type World, cellOf } from './world';
 import type { Player, Sim } from './run';
 
 /** A dead animal on the ground. `left` is 1 until someone has taken the meat. */
-export interface Dead { id: number; kind: 0 | 1; x: number; z: number; yaw: number; left: 0 | 1 }
+export interface Dead { id: number; kind: 0 | 1; x: number; z: number; yaw: number; left: 0 | 1; /** Killed by something with claws. */ torn?: 1 }
 interface Spot { x: number; z: number; r: number }
 /** s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away. */
 export interface Beast extends Body { id: number; kind: 0 | 1; yaw: number; s: 0 | 1 | 2 | 3; t: number; hp: number; home: Spot; /** Where it is going, or what it runs from or stares at. */ tx: number; tz: number; fear: number; head: number; think: number; lag: number; hoof: number; leaving: boolean; far: number }
@@ -52,7 +52,7 @@ export class Wild {
   private look(b: Beast, x: number, z: number) { b.s = 2; b.t = this.r.range(2.5, 5); b.tx = x; b.tz = z; }
   private sense(sim: Sim, b: Beast, ps: Player[], dt: number) {
     const B = BEASTS[b.kind], k = sim.rake; b.far = 1e3; for (const p of ps) b.far = Math.min(b.far, flat(b, p));
-    if (k.active && !k.lvl) { const d = flat(b, k); if (d < B.rake) { this.bolt(sim, b, k.x, k.z, this.r.range(6, 10)); b.tx = k.x; b.tz = k.z; return; } if (d < B.rake * 1.35 && b.s !== 3) { this.look(b, k.x, k.z); return; } }
+    if (k.active && !k.lvl) { const d = flat(b, k) * (k.prey >= 0 ? 7 : k.crouch ? 2.6 : 1); if (d < B.rake) { this.bolt(sim, b, k.x, k.z, this.r.range(6, 10)); b.tx = k.x; b.tz = k.z; return; } if (d < B.rake * 1.35 && b.s !== 3) { this.look(b, k.x, k.z); return; } }
     let calm = true; for (const p of ps) { if (p.hide >= 0 || b.far > 60) continue; const d = flat(b, p), reach = this.notice(sim, p) * B.ears; if (d > reach) continue; calm = false; if (b.s === 3) { b.tx = p.x; b.tz = p.z; b.t = Math.max(b.t, 1.5); continue; } if (d < reach * 0.45) { this.bolt(sim, b, p.x, p.z, this.r.range(5, 8)); return; } if (p.speed > 0.3) b.fear += (0.2 + 0.8 * (1 - d / reach)) * (p.stance ? 0.6 : 1.5) * dt; else b.fear = Math.max(0, b.fear - 0.05 * dt); if (b.fear >= 1) { this.bolt(sim, b, p.x, p.z, this.r.range(5, 8)); return; } this.look(b, p.x, p.z); }
     if (calm && b.s !== 3) b.fear = Math.max(0, b.fear - 0.12 * dt);
   }

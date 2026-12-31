@@ -122,10 +122,10 @@ export const SURVIVAL = {
   hunger: 1 / 1500, starve: 40, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
-/** Deer, then hares. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. */
+/** Deer, then hares. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. */
 export const BEASTS = [
-  { day: 7, night: 3, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3 },
-  { day: 7, night: 3, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1 },
+  { day: 7, night: 3, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3, prey: true },
+  { day: 7, night: 3, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1, prey: true },
 ] as const;
 /** What a hit does. A deer takes two. The shotgun only counts as two up close. */
 export const HURTS: Record<GunId, number> = { 1: 1, 2: 2, 3: 2 }, SHOT_CLOSE = 14;
@@ -171,10 +171,10 @@ export const REPAIR_COST = 1, REPAIR_FRACTION = 0.4, REFUND = 0.5, /** Changed y
 export const GRID = 2, WALL_H = 2.5;
 
 export const RAKE = {
-  stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, flee: 6.4,
+  stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, /** Always quicker than any chase. */ flee: 7.6, pounce: 12.4,
   sight: 21, lightBonus: 1.8, crouchSight: 0.55, darkStill: 0.75,
   damage: 33.34, windup: 0.75, reach: 2.1, cooldown: 1.5, /** Straight at you from far away. */ rush: 7.4,
-  breakDps: 26, breakPerNight: 5, trapHold: 9,
+  breakDps: 26, breakPerNight: 5, trapHold: 13,
   minSpawn: 55,
 };
 /** Boldness from 0 (only watches) to 1 (hunts freely). */

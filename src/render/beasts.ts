@@ -4,7 +4,7 @@ import { groundY, slope } from '../sim/layout';
 import { angDiff, clamp, hash, lerp, noise2, smooth } from '../core/rng';
 import { type Kit, U, patch } from './kit';
 export interface BeastView { id: number; kind: 0 | 1 /* deer, hare */; x: number; z: number; yaw: number; s: 0 | 1 | 2 | 3 /* grazing, walking, alert (head up, frozen), fleeing */ }
-export interface Dead { id: number; kind: 0 | 1; x: number; z: number; yaw: number; left: 0 | 1 /* 1 until it is dressed */ }
+export interface Dead { id: number; kind: 0 | 1; x: number; z: number; yaw: number; left: 0 | 1 /* 1 until it is dressed */; /** Killed by the creature. */ torn?: 0 | 1 }
 export interface Torch { x: number; y: number; z: number; dx: number; dy: number; dz: number; on: boolean }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1, 0, 0), ONE = V(1, 1, 1), NONE = Q(), eu = new THREE.Euler(0, 0, 0, 'YXZ');
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), a6 = V(), q1 = Q(), q2 = Q(), m1 = new THREE.Matrix4();
@@ -102,7 +102,7 @@ class Beast {
   }
   /** Lying on its side, legs loose. Falls over from whatever it was doing. */
   dead(r: Dead, dt: number, cut: number) {
-    const b = this.b, hare = r.kind === 1, d = this.side; if (this.die === 0) { this.from = this.fresh ? null : this.q.map((q, i) => b.par[i] < 0 ? q.clone() : this.q[b.par[i]].clone().invert().multiply(q)); if (!this.from) this.die = 1; this.at.set(r.x, 0, r.z); } const was = this.die; this.die = Math.min(1, this.die + dt / 0.55); if (this.done === cut && was === 1) return this; this.done = this.die === 1 ? cut : -1; this.u.gut.value = r.left ? 0 : 1; this.u.shine.value = 0;
+    const b = this.b, hare = r.kind === 1, d = this.side; if (this.die === 0) { this.from = this.fresh ? null : this.q.map((q, i) => b.par[i] < 0 ? q.clone() : this.q[b.par[i]].clone().invert().multiply(q)); if (!this.from) this.die = 1; this.at.set(r.x, 0, r.z); } if (Math.abs(this.at.x - r.x) + Math.abs(this.at.z - r.z) > 0.01) this.done = -1; const was = this.die; this.die = Math.min(1, this.die + dt / 0.55); if (this.done === cut && was === 1) return this; this.done = this.die === 1 ? cut : -1; this.u.gut.value = r.left && !r.torn ? 0 : 1; this.u.shine.value = 0;
     const e = this.die ** 1.6, s = this.size, y0 = groundY(r.x, r.z), [sx, sz] = slope(r.x, r.z), c = Math.cos(r.yaw), n = Math.sin(r.yaw), up = a1.set(-sx, 1, -sz).normalize(); this.rq.setFromUnitVectors(V(0, 1, 0), up).multiply(q1.setFromEuler(eu.set(0, r.yaw, 0))); this.u.turn.value.set(c, n); this.at.set(r.x, y0, r.z); this.root.compose(this.at, this.rq, a1.set(s, s, s)); this.last.set(1e9, 0, 0);
     // The side that is down is +x for d=1. Legs of the upper side hang toward the ground.
     const w = hare ? 0.7 : 1, pose: Record<string, Trio> = { spine: [-0.03, -d * 0.04, 0], chest: [-0.05, -d * 0.04, 0], fore: [-0.05, -d * 0.03, 0], neck: [-0.16, 0, -d * 0.11], neck2: [0.02, 0, -d * 0.02], neck3: [0.16, 0, d * 0.05], head: [0.26, 0, d * 0.05], jaw: [-0.16, 0, 0], tail: [-0.1, 0, d * 0.25], tailb: [0, 0, d * 0.1], earL: [0.3, 0, d > 0 ? 0.35 : 0.5], earR: [0.3, 0, d > 0 ? -0.5 : -0.35] };

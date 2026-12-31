@@ -4,12 +4,12 @@ import { PROTOCOL } from '../config';
 import { NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
 import { GONE, MAP_KEY, Sim, type KeptSim, type Player } from '../sim/run';
 import { RAKE_STATES } from '../sim/rake';
-import { fromClient, type LobbyPlayer, type Self, type Slow, type ToClient } from './protocol';
+import { fromClient, type Bag, type LobbyPlayer, type Me, type Slow, type ToClient } from './protocol';
 import { Pot } from '../sim/pot';
 
 /** One connected device. `fast` messages may be lost; everything else must arrive in order. */
 export interface Link { send(m: ToClient, fast?: boolean): void; close(): void; /** Called once it is known that this device is reached through a relay. */ onRelay?: () => void }
-interface Guest { id: number; link: Link | null; token: string; lobby: LobbyPlayer; rev: number; gear: typeof NO_GEAR; up: typeof NO_UPGRADES; strikes: number }
+interface Guest { /** What this device was last told, part by part, so only what changed goes out again. */ told: Map<string, string>; id: number; link: Link | null; token: string; lobby: LobbyPlayer; rev: number; gear: typeof NO_GEAR; up: typeof NO_UPGRADES; strikes: number }
 const r2 = (v: number) => Math.round(v * 100) / 100, r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const SNAP = 1 / 15;
 /** A whole run, written down. */
@@ -23,7 +23,7 @@ export class Host {
   get running() { return !!this.sim; }
   keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, next: this.nextId, guests: this.guests.map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
   /** Opens a kept run again. Everyone is away until their device says hello, and they get longer than usual to do it. */
-  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, link: null, rev: -1, strikes: 0 })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
+  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, link: null, rev: -1, strikes: 0, told: new Map() })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
   /** The group stops here for now. Nobody is paid, because everyone can come back to it. */
   rest() { for (const g of this.guests) if (g.id !== this.hostId) { g.link?.send({ t: 'rest' }); g.link?.close(); } }
   /** Returns the handler for messages coming from this device. */
@@ -35,9 +35,9 @@ export class Host {
         if (m.t === 'hello') {
           if (g) return; if (m.v !== PROTOCOL) { link.send({ t: 'no', why: m.v < PROTOCOL ? 'Your game is older than theirs. Update it from the front page, or get the newest app from the website.' : 'Their game is older than yours. Ask them to update, or to reload the website.' }); return; }
           const back = this.guests.find((q) => q.token === m.token && !q.link && m.token.length > 8);
-          if (back) { g = back; g.link = link; g.rev = -1; const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
+          if (back) { g = back; g.link = link; g.rev = -1; g.told.clear(); const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
           else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= 4) { link.send({ t: 'no', why: 'That group already has four people.' }); return; }
-            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false, relay: false } }; this.guests.push(g); }
+            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { told: new Map(), id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false, relay: false } }; this.guests.push(g); }
           g.lobby = { ...g.lobby, relay: false }; link.onRelay = () => { if (g && g.link === link && !g.lobby.relay) { g.lobby = { ...g.lobby, relay: true }; this.lobby(); } }; link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
         }
         if (!g) return; const p = this.sim?.players.get(g.id);
@@ -65,10 +65,12 @@ export class Host {
     const players = [...s.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, x: r3(p.x), y: r3(p.y), z: r3(p.z), lvl: p.lvl, yaw: r3(p.yaw), pitch: r3(p.pitch), speed: r2(Math.min(9, p.speed)), st: p.state, crouch: p.stance === 1, light: p.light, good: p.gear.flashlight > 0, held: p.tool ? 3 + p.tool : p.held, hide: p.hide >= 0, downT: r2(p.downT), gone: p.gone, bat: r2(p.bat) }));
     const k = s.rake, rake = { x: r3(k.x), y: r3(k.y), z: r3(k.z), yaw: r3(k.yaw), lvl: k.lvl, s: RAKE_STATES.indexOf(k.state), speed: r2(k.speed), crouch: k.crouch, claw: k.clawing >= 0 };
     const herd = s.wild.list.map((b) => ({ id: b.id, kind: b.kind, x: r2(b.x), z: r2(b.z), yaw: r2(b.yaw), s: b.s })), alive = s.living(), near = (p: Player) => { const eyes = p.state === 'alive' ? [p] : alive; return herd.filter((b) => eyes.some((q) => !q.lvl && Math.hypot(q.x - b.x, q.z - b.z) < 130)); };
-    let slow: Slow | null = null;
-    for (const g of this.guests) { if (!g.link) continue; const p = s.players.get(g.id); if (!p) continue; g.link.send({ t: 'fast', n: this.n, seed: this.seed, night: s.night, phase: s.phase, pt: r2(s.phaseT), pot: s.pot.total, sun: Pot.split(s.pot.atSunrise, s.inRun().length), quiet: r2(s.quiet), rev: s.rev, players, rake, beasts: near(p), me: view(p), over: s.over }, true); if ((g.rev !== s.rev && this.revT <= 0) || force) { slow ??= this.slow(); g.link.send(slow); g.rev = s.rev; } }
+    let slow: [string, unknown, string][] | null = null;
+    for (const g of this.guests) { if (!g.link) continue; const p = s.players.get(g.id); if (!p) continue; g.link.send({ t: 'fast', n: this.n, seed: this.seed, night: s.night, phase: s.phase, pt: r2(s.phaseT), pot: s.pot.total, sun: Pot.split(s.pot.atSunrise, s.inRun().length), quiet: r2(s.quiet), rev: s.rev, players, rake, beasts: near(p), me: view(p), over: s.over }, true); if ((g.rev !== s.rev && this.revT <= 0) || force) { slow ??= Object.entries(this.slow()).map(([k, v]) => [k, v, JSON.stringify(v)]); const part: Record<string, unknown> = { t: 'slow', rev: s.rev }; for (const [k, v, j] of slow) if (k !== 't' && k !== 'rev' && g.told.get(k) !== j) { g.told.set(k, j); part[k] = v; } g.link.send(part as unknown as ToClient); g.rev = s.rev; } const bag = bagOf(p), was = JSON.stringify(bag); if (g.told.get('bag') !== was) { g.told.set('bag', was); g.link.send({ t: 'bag', bag }); } }
     if (slow) this.revT = 0.12;
   }
-  private slow(): Slow { const s = this.sim!; return { t: 'slow', rev: s.rev, doors: s.doors.map((d) => ({ open: d.open, locked: d.locked, hp: Math.round(d.hp), barr: Math.round(d.barr), barrT: d.barrT })), pieces: [...s.build.pieces.values()].map((p) => ({ ...p, hp: Math.round(p.hp), y: r3(p.y) })), piles: s.pilesLeft, gens: s.genFuel.map(Math.round), fires: s.fires.map((f) => ({ ...f, t: Math.round(f.t) })), drops: s.drops, notes: s.notes, carcass: s.carcass, searched: [...s.filled.entries()].filter(([, f]) => !f.length).map(([i]) => i), felled: s.felled, rocks: s.rocks, soil: s.soil, dead: s.dead.slice(-60).map((d) => ({ id: d.id, kind: d.kind, x: r2(d.x), z: r2(d.z), yaw: r2(d.yaw), left: d.left })), plots: s.plots.map((v) => v >= 3 ? 3 : Math.floor(v * 10 + 1e-6) / 10), bushes: s.bushes }; }
+  private slow(): Slow { const s = this.sim!; return { t: 'slow', rev: s.rev, doors: s.doors.map((d) => ({ open: d.open, locked: d.locked, hp: Math.round(d.hp), barr: Math.round(d.barr), barrT: d.barrT })), pieces: [...s.build.pieces.values()].map((p) => ({ ...p, hp: Math.round(p.hp), y: r3(p.y) })), piles: s.pilesLeft, gens: s.genFuel.map(Math.round), fires: s.fires.map((f) => ({ ...f, t: Math.round(f.t) })), drops: s.drops, blood: s.blood, notes: s.notes, carcass: s.carcass, searched: [...s.filled.entries()].filter(([, f]) => !f.length).map(([i]) => i), felled: s.felled, rocks: s.rocks, soil: s.soil, dead: s.dead.slice(-60).map((d) => ({ id: d.id, kind: d.kind, x: r2(d.x), z: r2(d.z), yaw: r2(d.yaw), left: d.left, ...(d.torn ? { torn: 1 as const } : {}) })), plots: s.plots.map((v) => v >= 3 ? 3 : Math.floor(v * 10 + 1e-6) / 10), bushes: s.bushes }; }
 }
-export function view(p: Player): Self { return { hp: r2(p.hp), warm: r3(p.warm), food: r3(p.food), stam: p.stam, tired: p.tired, bat: r3(p.bat), light: p.light, items: p.items, pouch: { ...p.pouch }, gear: { ...p.gear }, fuel: p.fuel, cans: p.cans, held: p.held, mag: p.held ? p.mags[p.held] : 0, make: p.make && { k: p.make.k, t: r3(Math.min(1, p.make.t / RECIPES[p.make.k].time)) }, hide: p.hide, payout: p.payout, ack: p.ack, x: p.x, y: p.y, z: p.z, vy: p.vy, lvl: p.lvl, st: p.state, downT: p.downT, sheltered: p.sheltered, ground: p.ground, reload: p.reloadT }; }
+/** What somebody carries. It changes far less often than where they are, so it goes out by itself, and only when it changes. */
+export const bagOf = (p: Player): Bag => ({ items: p.items, pouch: { ...p.pouch }, gear: { ...p.gear }, fuel: p.fuel, cans: p.cans });
+export function view(p: Player): Me { return { hp: r2(p.hp), warm: r3(p.warm), food: r3(p.food), stam: p.stam, tired: p.tired, bat: r3(p.bat), light: p.light, held: p.held, mag: p.held ? p.mags[p.held] : 0, make: p.make && { k: p.make.k, t: r3(Math.min(1, p.make.t / RECIPES[p.make.k].time)) }, hide: p.hide, payout: p.payout, ack: p.ack, x: p.x, y: p.y, z: p.z, vy: p.vy, lvl: p.lvl, st: p.state, downT: p.downT, sheltered: p.sheltered, ground: p.ground, reload: p.reloadT }; }

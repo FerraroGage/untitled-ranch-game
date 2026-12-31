@@ -6,7 +6,7 @@ export interface Mood { menu?: boolean; phase: 'day' | 'night'; t: number; rake:
 export type Cue = 'menu' | 'day' | 'dusk' | 'night' | 'hunt' | 'cut' | 'none';
 /** What should be playing. States 4 and 5 are the Rake hunting and attacking. Hiding from it is done in silence. */
 export function cueFor(m: Mood): Cue {
-  if (m.menu) return 'menu'; if (m.dead) return 'none'; const near = m.rakeState > 0 && m.rakeState < 8 && m.rake < 46;
+  if (m.menu) return 'menu'; if (m.dead) return 'none'; const near = m.rakeState > 0 && m.rakeState !== 8 && m.rake < (m.rakeState === 9 ? 26 : 46);
   if (near && (m.rakeState === 4 || m.rakeState === 5)) return m.hiding ? 'cut' : 'hunt';
   if (near || m.hush) return 'cut'; if (m.under) return 'none'; return m.phase === 'night' ? 'night' : m.t > TIME.day - 75 ? 'dusk' : 'day';
 }

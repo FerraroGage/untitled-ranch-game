@@ -8,13 +8,13 @@ import { Build, blocksPath, pieceBoxes, type Piece } from '../sim/building';
 import { boulders, openings, trees, type Box } from '../sim/layout';
 import { type Input, type Mover, stepMover } from '../sim/move';
 import type { Cmd, SimEvent } from '../sim/run';
-import { fromHost, type BeastView, type Fast, type LobbyPlayer, type PlayerView, type RakeView, type Self, type Slow, type ToHost } from './protocol';
+import { fromHost, type Bag, type Me, type BeastView, type Fast, type LobbyPlayer, type PlayerView, type RakeView, type Self, type Slow, type ToHost } from './protocol';
 
 export interface Uplink { send(m: ToHost, fast?: boolean): void; close(): void }
 interface Snap { at: number; f: Fast }
 export class Client {
   id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; /** The person running the game put it away for now. */ resting = false; /** Came back into a run that was already going. */ back = false; moved: { code: string; host: number } | null = null; closed = false;
-  world = new World(); build = new Build(); fast: Fast | null = null; slow: Slow | null = null; me: Self | null = null; self: Mover; events: SimEvent[] = []; ping = 0; slowRev = 0; bad = 0;
+  world = new World(); build = new Build(); fast: Fast | null = null; slow: Slow | null = null; private bag: Bag | null = null; me: Self | null = null; self: Mover; events: SimEvent[] = []; ping = 0; slowRev = 0; bad = 0;
   private snaps: Snap[] = []; private pending: Input[] = []; private seq = 1; private outT = 0; private out: Input[] = []; private offset: number | null = null; private pingT = 0; private solid = new Map<number, string>(); errX = 0; errY = 0; errZ = 0; private delay = 0.1; private jitter = 0.02;
   constructor(private up: Uplink, private now: () => number, staminaLevel = 0, private single = false) { this.self = { x: 0, y: 0, z: 0, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel }; }
   hello(name: string, look: Look, cls: ClassId, score: number, phone: boolean, token: string) { this.cls = cls; this.up.send({ t: 'hello', v: PROTOCOL, name, look, cls, score, phone, token }); }
@@ -32,14 +32,15 @@ export class Client {
     switch (m.t) {
       case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) this.back = true; } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break;
       case 'ev': this.events.push(...m.list); break; case 'pong': this.ping = lerp(this.ping || this.now() - m.n, this.now() - m.n, 0.3); break;
-      case 'slow': if (m.rev >= this.slowRev) { this.slow = m; this.slowRev = m.rev; this.applySlow(m); } break;
+      case 'bag': this.bag = m.bag; if (this.fast) this.me = { ...this.fast.me, ...m.bag }; break;
+      case 'slow': { if (m.rev < this.slowRev) break; const all = { ...this.slow, ...m } as Slow; this.slowRev = m.rev; if (all.doors && all.pieces && all.plots) this.applySlow(this.slow = all); break; }
       case 'fast': {
-        if (this.fast && m.n <= this.fast.n) return; const first = !this.fast; this.fast = m; this.me = m.me; this.world.gate(m.phase === 'day' && m.night > 1); const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
+        if (this.fast && m.n <= this.fast.n) return; const first = !this.me; this.fast = m; if (!this.bag) return; this.me = { ...m.me, ...this.bag }; this.world.gate(m.phase === 'day' && m.night > 1); const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
       }
     }
   }
   /** Start from where the host says we are, then replay the inputs it has not seen yet. */
-  private reconcile(me: Self, first: boolean) {
+  private reconcile(me: Me, first: boolean) {
     const p = this.self, ox = p.x, oy = p.y, oz = p.z, ol = p.lvl; this.pending = this.pending.filter((i) => i.s > me.ack); const yaw = p.yaw, pitch = p.pitch, stance = p.stance, speed = p.speed;
     p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food;
     if (me.st === 'alive' && me.hide < 0) for (const i of this.pending) stepMover(this.world, p, i);
