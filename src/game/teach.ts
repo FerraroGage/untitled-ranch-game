@@ -1,6 +1,7 @@
 /** Short prompts on the first day. Each one appears when it is useful and goes away once you have done it. */
 import type { Client } from '../net/client';
 import type { Input } from '../input/input';
+import { BEASTS, antlered } from '../data/balance';
 import { BUILDINGS } from '../sim/layout';
 interface Step { id: string; when: (c: Client) => boolean; done: (c: Client, f: Flags) => boolean; text: (d: Input['device']) => string; }
 export interface Flags { moved: number; looked: number; searched: number; gathered: number; built: number; lit: boolean; hid: boolean; bag: boolean; watch: boolean; crouched: number; fire: boolean; sold: boolean; made: number; shot: number; worked: number; dressed: number; farmed: number; cooked: number }
@@ -19,8 +20,10 @@ const STEPS: Step[] = [
   { id: 'dress', when: (c) => c.slow!.dead.some((d) => d.left && Math.hypot(d.x - c.eyeX, d.z - c.eyeZ) < 25), done: (_, f) => f.dressed > 0, text: (d) => `Walk up to it and hold ${k(d, 'E', 'A', 'the hand button')} to take the meat. After dark, blood can be smelled.` },
   { id: 'cook', when: (c) => (c.me?.gear.meat ?? 0) > 0 || (c.me?.gear.potato ?? 0) > 1, done: (_, f) => f.cooked > 0, text: (d) => `Look at a burning stove or campfire and hold ${k(d, 'E', 'A', 'the hand button')} to cook. A hot meal beats any tin.` },
   { id: 'farm', when: (c) => (c.me?.gear.seeds ?? 0) > 0 && c.fast!.phase === 'day', done: (_, f) => f.farmed > 1, text: () => 'There is a garden beside the farmhouse. Turn a bed with a shovel, plant a seed potato, and come back in a few minutes.' },
-  { id: 'beasts', when: (c) => c.fast!.phase === 'day' && c.fast!.beasts.some((b) => b.s < 3 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 45), done: () => false, text: (d) => `Animals nearby. ${k(d, 'Ctrl', 'B', 'The crouch button')} to creep closer. When a head comes up, stand still.` },
-  { id: 'spooked', when: (c) => night(c) && c.fast!.beasts.some((b) => b.s === 3 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 60), done: () => false, text: () => 'The animals are running. If it was not you that scared them, something else did.' },
+  { id: 'beasts', when: (c) => c.fast!.phase === 'day' && c.fast!.beasts.some((b) => b.s < 3 && BEASTS[b.kind].meat > 0 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 45), done: () => false, text: (d) => `Animals nearby. ${k(d, 'Ctrl', 'B', 'The crouch button')} to creep closer. When a head comes up, stand still.` },
+  { id: 'bull', when: (c) => c.fast!.beasts.some((b) => b.kind === 3 && (b.s === 2 || b.s === 4) && antlered(b.id) && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 14), done: () => false, text: () => 'That bull wants you gone. Back away slowly. If it comes, step aside.' },
+  { id: 'coyotes', when: (c) => c.fast!.beasts.some((b) => b.kind === 2 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 32), done: () => false, text: () => 'Coyotes. They run from light, noise and fire. They will take any animal you leave lying.' },
+  { id: 'spooked', when: (c) => night(c) && c.fast!.beasts.some((b) => b.s === 3 && BEASTS[b.kind].meat > 0 && Math.hypot(b.x - c.eyeX, b.z - c.eyeZ) < 60), done: () => false, text: () => 'The animals are running. If it was not you that scared them, something else did.' },
   { id: 'watch', when: (c) => day(c, 300), done: (_, f) => f.watch, text: (d) => `Hold ${k(d, 'T', 'the right stick', 'the watch button')} to check the time. Dark comes at half past six.` },
   { id: 'light', when: (c) => night(c), done: (_, f) => f.lit, text: (d) => `${k(d, 'F', 'X', 'The flashlight button')} for your light. It helps you see, and helps other things see you.` },
   { id: 'quiet', when: (c) => night(c, 25), done: (_, f) => f.crouched > 3, text: (d) => `Noise carries. ${k(d, 'Ctrl', 'B', 'The crouch button')} to move quietly. Running can be heard far away.` },

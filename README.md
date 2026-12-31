@@ -27,7 +27,7 @@ Your health is three bandages. Each hit from the creature takes one. A long fall
 
 Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood from trees, scrap from soft soil, metal from rusty boulders. Every swing can be heard.
 
-Beyond the fence are woods, clearings and two mountains. Deer and hares feed there, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
+Beyond the fence are woods, clearings and two mountains. Deer, hares and elk feed there, foxes hunt there, coyotes come out at dusk, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
 Pick an outfit and one of six classes at the campfire before you go in. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs to spikes and lanterns, or strengthen what already stands.
 
