@@ -168,5 +168,5 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 #pad .shoot{width:calc(68px*var(--b));height:calc(68px*var(--b));background:rgba(168,44,32,.86);color:#fff}#pad .shoot.on{background:#e4513c;color:#fff}
 #pad button.top{width:46px;height:46px;border-radius:13px;top:calc(10px + var(--st))}#pad button.top::before{inset:-3px}#pad button.top svg{width:25px;height:25px}
 #pad .base{border:0;background:radial-gradient(circle,rgba(13,14,17,.12) 52%,rgba(13,14,17,.5) 100%);box-shadow:0 0 0 1.5px rgba(239,233,220,.22);opacity:.8}#pad .knob{background:rgba(239,233,220,.78);box-shadow:0 2px 8px rgba(0,0,0,.45)}
-@media (max-width:760px){.touch .strip .tops{gap:0}.touch .strip .tops button{padding-left:8px;padding-right:8px;font-size:14px}.touch .strip .have{display:flex;gap:9px;align-items:center;font-size:11px;padding:0 4px}.have b{display:block;font-size:15px;line-height:1.1}.have i{text-align:center}}
+@media (max-width:760px){.touch .strip .tops{gap:0}.touch .strip .tops button{padding-left:6px!important;padding-right:6px!important;font-size:14px}.touch .strip .have{display:flex;gap:6px;align-items:center;font-size:10.5px;padding:0 2px}.have b{display:block;font-size:15px;line-height:1.1}.have i{text-align:center}}
 .have i{font-style:normal}
