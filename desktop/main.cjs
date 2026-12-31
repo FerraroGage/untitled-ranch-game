@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, protocol, net, shell, Menu, powerSaveBlocker } = require('electron'), path = require('node:path'), { pathToFileURL } = require('node:url'), fs = require('node:fs');
 protocol.registerSchemesAsPrivileged([{ scheme: 'ranch', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 // Progress lives here, apart from the program, so updates and reinstalls never touch it. Do not change this path, even if the game is renamed.
-app.setPath('userData', path.join(app.getPath('appData'), 'Untitled Ranch Game'));
+/* Checks bring their own folder, so they never touch the saves of a player. */ app.setPath('userData', (process.env.RANCH_TEST && process.env.RANCH_DATA) || path.join(app.getPath('appData'), 'Untitled Ranch Game'));
 app.commandLine.appendSwitch('force_high_performance_gpu'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // VSync has to be chosen before the window exists, so the game leaves a note here for next time.
 const VSYNC = path.join(app.getPath('userData'), 'vsync-off'), FREE = fs.existsSync(VSYNC); ipcMain.on('free-running', (e) => { e.returnValue = FREE; }); if (FREE) { app.commandLine.appendSwitch('disable-gpu-vsync'); app.commandLine.appendSwitch('disable-frame-rate-limit'); }
