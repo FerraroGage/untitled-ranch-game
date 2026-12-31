@@ -1,7 +1,7 @@
 /** Collision, sight lines and pathfinding. Runs the same on host and client, with or without a browser. */
 import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { boxes, type Box, type Level, groundY, FENCE, GATE, HALF, STEEP, slope, TUNNEL_Y, TUNNEL_H, dug, BUILDINGS } from './layout';
+import { boxes, type Box, type Level, groundY, EDGE, FENCE, GATE, HALF, STEEP, edgeR, reach, slope, TUNNEL_Y, TUNNEL_H, dug, BUILDINGS } from './layout';
 
 const CELL = 4;
 const key = (cx: number, cz: number, lvl: number) => (cx + 200) * 1000 + (cz + 200) + lvl * 1e6;
@@ -31,6 +31,7 @@ export const NAV = 0.5, NW = (HALF * 2) / NAV;
 export const cellOf = (x: number, z: number) => { const cx = Math.floor((x + HALF) / NAV), cz = Math.floor((z + HALF) / NAV); return cx < 0 || cz < 0 || cx >= NW || cz >= NW ? -1 : cz * NW + cx; };
 export const cellX = (c: number) => ((c % NW) + 0.5) * NAV - HALF, cellZ = (c: number) => (Math.floor(c / NW) + 0.5) * NAV - HALF;
 function stamp(nav: Uint8Array, b: Box, v: number, grow = 0.24) {
+  if (b.seg) { const [x0, z0, x1, z1] = b.seg, n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.25); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; stamp(nav, { x0: x - 0.1, x1: x + 0.1, z0: z - 0.1, z1: z + 0.1 } as Box, v, grow); } return; }
   const ax = Math.max(0, Math.ceil((b.x0 - grow + HALF) / NAV - 0.5)), bx = Math.min(NW - 1, Math.floor((b.x1 + grow + HALF) / NAV - 0.5)), az = Math.max(0, Math.ceil((b.z0 - grow + HALF) / NAV - 0.5)), bz = Math.min(NW - 1, Math.floor((b.z1 + grow + HALF) / NAV - 0.5));
   for (let z = az; z <= bz; z++) for (let x = ax; x <= bx; x++) nav[z * NW + x] = v;
 }
@@ -41,8 +42,8 @@ function build() {
   for (const b of boxes) if (b.mat !== 'floor' && b.mat !== 'ceiling' && b.mat !== 'rock') { if (b.b !== undefined && b.b >= 0 && b.y1 <= BUILDINGS[b.b].y + 0.1) continue; if (b.lvl === 0 && b.y0 > groundY((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2) + 1.5) continue; stamp(nav[b.lvl], b, 1); }
   stamp(nav[0], GATE_BOX, 1);
   // Too steep to climb. Worked out on a coarse grid, since hills are smooth.
-  { const S = 2, n = HALF * 2 / S, h = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i * S - HALF, z = j * S - HALF; h[j * (n + 1) + i] = Math.max(Math.abs(x), Math.abs(z)) > FENCE - 6 ? groundY(x, z) : 0; }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, x = i * S - HALF, z = j * S - HALF; if (Math.max(Math.abs(x + 1), Math.abs(z + 1)) < FENCE) continue; const a = h[k], b = h[k + 1], c = h[k + n + 1], d = h[k + n + 2]; if (Math.hypot(b + d - a - c, c + d - a - b) / (2 * S) > STEEP * 0.94) stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); } }
+  { const S = 2, n = HALF * 2 / S, h = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i * S - HALF, z = j * S - HALF; h[j * (n + 1) + i] = reach(x, z) > FENCE - 6 ? groundY(x, z) : 0; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, x = i * S - HALF, z = j * S - HALF; const far = reach(x + 1, z + 1); if (far < FENCE) continue; if (far > EDGE) { stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); continue; } const a = h[k], b = h[k + 1], c = h[k + n + 1], d = h[k + n + 2]; if (Math.hypot(b + d - a - c, c + d - a - b) / (2 * S) > STEEP * 0.94) stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); } }
   return { bvh: sightMesh(boxes.filter((b) => !b.see && b.mat !== 'floor')), nav };
 }
 
@@ -81,8 +82,10 @@ export class World {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * 0.6)));
     for (let i = 0; i < n; i++) { let mx = dx / n, mz = dz / n;
       // Steep ground: you can go along it or down, not up.
-      if (p.lvl === 0 && Math.max(Math.abs(p.x), Math.abs(p.z)) > FENCE) { const [gx, gz] = slope(p.x + mx * 2, p.z + mz * 2), g = Math.hypot(gx, gz), up = (mx * gx + mz * gz) / (g || 1); if (g > STEEP && up > 0) { mx -= gx / g * up; mz -= gz / g * up; } }
-      p.x += mx; p.z += mz; this.push(p, radius, height, step); }
+      const far = p.lvl === 0 ? reach(p.x, p.z) : 0; if (far > FENCE) { const [gx, gz] = slope(p.x + mx * 2, p.z + mz * 2), g = Math.hypot(gx, gz), up = (mx * gx + mz * gz) / (g || 1); if (g > STEEP && up > 0) { mx -= gx / g * up; mz -= gz / g * up; } }
+      p.x += mx; p.z += mz; this.push(p, radius, height, step);
+      // The end of the valley: you slide along it.
+      if (far > EDGE - 2) { const r = Math.hypot(p.x, p.z), e = edgeR(p.x, p.z); if (r > e) { p.x *= e / r; p.z *= e / r; } } }
     const floor = this.floorAt(p.x, p.z, p.y, p.lvl);
     if (p.y > floor + 0.02 && !(p.ground && p.y - floor < 0.5)) { p.vy -= 18 * dt; p.y += p.vy * dt; p.ground = false; if (p.y <= floor) { p.y = floor; p.vy = 0; p.ground = true; } }
     else { p.y = floor; p.vy = 0; p.ground = true; }
@@ -90,7 +93,9 @@ export class World {
   private push(p: Body, r: number, h: number, step: number) {
     for (let pass = 0; pass < 2; pass++) for (const b of this.hash.near(p.x, p.z, r, p.lvl, tmp)) {
       if (b.y1 <= p.y + step || b.y0 >= p.y + h) continue;
-      const nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1)); let ex = p.x - nx, ez = p.z - nz; const d = ex * ex + ez * ez;
+      let nx = Math.max(b.x0, Math.min(p.x, b.x1)), nz = Math.max(b.z0, Math.min(p.z, b.z1));
+      if (b.seg) { const [ax, az, cx, cz] = b.seg, ux = cx - ax, uz = cz - az, t = Math.max(0, Math.min(1, ((p.x - ax) * ux + (p.z - az) * uz) / (ux * ux + uz * uz))); nx = ax + ux * t; nz = az + uz * t; }
+      let ex = p.x - nx, ez = p.z - nz; const d = ex * ex + ez * ez;
       if (d >= r * r) continue;
       if (d > 1e-9) { const l = Math.sqrt(d); ex /= l; ez /= l; p.x = nx + ex * r; p.z = nz + ez * r; }
       else { const l = p.x - b.x0, q = b.x1 - p.x, t = p.z - b.z0, u = b.z1 - p.z, m = Math.min(l, q, t, u); if (m === l) p.x = b.x0 - r; else if (m === q) p.x = b.x1 + r; else if (m === t) p.z = b.z0 - r; else p.z = b.z1 + r; }

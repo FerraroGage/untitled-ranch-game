@@ -26,7 +26,7 @@ export class Rake implements Body {
   /** Dusk: it leaves the tunnels by whichever way out is far from everyone and out of sight. */
   wake(sim: Sim) {
     const ps = sim.living(); let best: Goal | null = null, score = -1;
-    const spots: Goal[] = [...hatches.map((h) => ({ x: h.ax + 1.4, z: h.az + 1.2, lvl: 0 as Level })), { x: -120, z: -120, lvl: 0 }, { x: 124, z: -118, lvl: 0 }, { x: -126, z: 20, lvl: 0 }, { x: 126, z: 96, lvl: 0 }];
+    const spots: Goal[] = [...hatches.map((h) => ({ x: h.ax + 1.4, z: h.az + 1.2, lvl: 0 as Level })), { x: -92, z: -94, lvl: 0 }, { x: 96, z: -84, lvl: 0 }, { x: -118, z: 30, lvl: 0 }, { x: 104, z: 92, lvl: 0 }];
     for (const s of this.r.shuffle(spots)) { const f = sim.world.nearestFree(s.x, s.z, 0); if (!f) continue; const d = Math.min(...ps.map((p) => p.lvl === 0 ? Math.hypot(p.x - f[0], p.z - f[1]) : 90)); const seen = ps.some((p) => p.lvl === 0 && sim.world.sees(p.x, p.y + 1.6, p.z, f[0], sim.world.floorAt(f[0], f[1], 50, 0) + 1.5, f[1], 0)); const v = (d >= RAKE.minSpawn ? 100 : d) - (seen ? 60 : 0) + this.r.next() * 20; if (v > score) { score = v; best = { x: f[0], z: f[1], lvl: 0 }; } }
     if (best) { this.x = best.x; this.z = best.z; this.lvl = 0; this.y = sim.world.floorAt(best.x, best.z, 50, 0); }
     this.hunts = 0; this.tension = 0; this.driven = 0; this.callT = this.r.range(6, 26); this.hitOnce = false; this.set('distant', this.r.range(12, 24) * (1.5 - boldness(sim.night)));
@@ -186,7 +186,7 @@ export class Rake implements Body {
     else this.set('watch', this.r.range(6, 15));
   }
   /** Walls around the target that would have to be opened. */
-  private sheltered(sim: Sim, p: Player) { if (p.lvl !== this.lvl) return false; return !!buildingAt(p.x, p.z) || sim.build.at('roof', Math.floor(p.x / 2), Math.floor(p.z / 2), 0) !== undefined; }
+  private sheltered(sim: Sim, p: Player) { if (p.lvl !== this.lvl) return false; const b = buildingAt(p.x, p.z); return !!b && !b.airy || sim.build.at('roof', Math.floor(p.x / 2), Math.floor(p.z / 2), 0) !== undefined; }
   private beginTest(sim: Sim, p: Player) {
     const b = buildingAt(p.x, p.z), refs: { ref: number; x: number; z: number }[] = [];
     if (b) for (const o of openings) { if (o.b === b.i && !o.inner) refs.push({ ref: 1000 + o.id, x: o.x + o.out[0] * 0.9, z: o.z + o.out[1] * 0.9 }); }

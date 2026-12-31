@@ -1,7 +1,7 @@
 /** Deer and hares. They feed, listen and run, and they know about the Rake long before anyone else does. */
 import { BEASTS, type GunId, GUNS, PLAYER, UPGRADES } from '../data/balance';
 import { Rng, angDiff, clamp, hash } from '../core/rng';
-import { CLEARINGS, FENCE, type Level, STEEP, buildingAt, groundY, slope, waterDepth } from './layout';
+import { CLEARINGS, EDGE, FENCE, PEAKS, type Level, STEEP, buildingAt, groundY, reach, slope, waterDepth } from './layout';
 import { type Body, type World, cellOf } from './world';
 import type { Player, Sim } from './run';
 
@@ -10,12 +10,12 @@ export interface Dead { id: number; kind: 0 | 1; x: number; z: number; yaw: numb
 interface Spot { x: number; z: number; r: number }
 /** s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away. */
 export interface Beast extends Body { id: number; kind: 0 | 1; yaw: number; s: 0 | 1 | 2 | 3; t: number; hp: number; home: Spot; /** Where it is going, or what it runs from or stares at. */ tx: number; tz: number; fear: number; head: number; think: number; lag: number; hoof: number; leaving: boolean; far: number }
-const OUT: Spot[] = CLEARINGS.filter((c) => Math.max(Math.abs(c.x), Math.abs(c.z)) > FENCE), IN: Spot[] = [...CLEARINGS.filter((c) => Math.max(Math.abs(c.x), Math.abs(c.z)) < FENCE), { x: 64, z: 104, r: 16 }, { x: -62, z: 100, r: 16 }, { x: 104, z: 22, r: 14 }], HOMES = [...OUT, ...IN];
+const OUT: Spot[] = CLEARINGS.filter((c) => reach(c.x, c.z) > FENCE), IN: Spot[] = [...CLEARINGS.filter((c) => reach(c.x, c.z) < FENCE), { x: 64, z: 104, r: 16 }, { x: -62, z: 100, r: 16 }, { x: 100, z: 26, r: 14 }], HOMES = [...OUT, ...IN];
 /** Ways to turn when something is in front, the smallest first. */
 const TURNS = [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 3.1];
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), toward = (b: { x: number; z: number }, x: number, z: number) => Math.atan2(-(x - b.x), -(z - b.z));
 /** Ground an animal will set foot on: no walls, trees, steep slopes, deep water or rooms. The grid does not know the banks right at the fence, so those are measured. */
-export const roams = (w: World, x: number, z: number) => { const c = cellOf(x, z); if (!w.walkable(c, 0) || w.portals[0].has(c) || buildingAt(x, z, 0.8) || waterDepth(x, z) >= 0.25) return false; const edge = Math.abs(Math.max(Math.abs(x), Math.abs(z)) - FENCE); if (edge > 6) return true; const g = slope(x, z); return Math.hypot(g[0], g[1]) < STEEP; };
+export const roams = (w: World, x: number, z: number) => { const c = cellOf(x, z); if (!w.walkable(c, 0) || w.portals[0].has(c) || buildingAt(x, z, 0.8) || waterDepth(x, z) >= 0.25) return false; const far = reach(x, z), edge = Math.abs(far - FENCE); if (far > EDGE - 3) return false; if (edge > 6 && !PEAKS.some((p) => Math.abs(p.x - x) < 70 && Math.abs(p.z - z) < 70)) return true; const g = slope(x, z); return Math.hypot(g[0], g[1]) < (edge > 6 ? 1.2 : STEEP); };
 
 export class Wild {
   list: Beast[] = []; private r: Rng; private nextId = 1;

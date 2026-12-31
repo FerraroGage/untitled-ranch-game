@@ -1,6 +1,7 @@
 /** Far things are drawn as flat pictures. Each one is photographed from all around when the game starts, with its color and the way its surface faces, so a picture always shows the side you are looking at and is lit like the real thing. */
 import * as THREE from 'three';
 import { type Kit, patch } from './kit';
+import { ASH } from './grass';
 export interface Shape { /** Width and height the picture covers, and how far it starts below the ground. */ w: number; h: number; low: number; parts: { geo: THREE.BufferGeometry; map: THREE.Texture | null; color: THREE.Color; tint?: boolean; desat?: number; /** How much the surface is lit as if it faced up. */ up?: number; m?: THREE.Matrix4 }[]; /** Bends in the wind. */ sway?: boolean; /** Height of the picture as a share of its width. */ tall?: number }
 /** Screen-door fading: neighboring pixels switch at different times, so two versions of a thing can trade places without a jump. */
 export const DITHER = 'float dith_(vec2 p){ return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715)))); }';
@@ -32,8 +33,8 @@ export class Impostors {
       vert: `int k_=int(info.x+.5); vec4 bx_=uBox[k_], rc_=uRect[k_]; vec2 to_=uCam.xz-spot.xz; float d_=length(to_); to_/=max(d_,.001); vec2 rt_=vec2(to_.y,-to_.x); float an_=mod((atan(to_.x,to_.y)-spot.w)/6.2831853*${N}.+${N * 4}.,${N}.), i0_=floor(an_); vMix=smoothstep(.3,.7,an_-i0_); vec2 q_=vec2(position.x+.5,position.y); vec2 cell_=vec2((.5+(q_.x-.5)*rc_.w)*rc_.x,rc_.y+(.004+q_.y*.992)*rc_.z); vA_=cell_+vec2(i0_*rc_.x,0.); vB_=cell_+vec2(mod(i0_+1.,${N}.)*rc_.x,0.);
         float up_=bx_.z+position.y*bx_.y; transformed=vec3(spot.x+rt_.x*position.x*bx_.x*info.y,spot.y+up_*info.z,spot.z+rt_.y*position.x*bx_.x*info.y); if(bx_.w>.5){ float g_w=gust_(spot.xz), ph_w=h1_(spot.xz*3.1)*6.283, y_=max(0.,up_*info.z), b_=.0021*y_*y_/(1.+y_*.03); transformed.xz+=WD*b_*(g_w*.95+(sin(uTime*1.25+ph_w)*.42+sin(uTime*2.07+ph_w*1.7)*.2)*(.12+g_w*.8))+vec2(-WD.y,WD.x)*b_*sin(uTime*1.02+ph_w*2.3)*(.08+g_w*.34); }
         vIn=info.w<=0.?1.:clamp((d_-info.w)/(info.w*.12)+.5,0.,1.); vRt=vec3(rt_.x,0.,rt_.y); vTo=vec3(to_.x,0.,to_.y);`,
-      fragPars: `uniform sampler2D picC; uniform sampler2D picN; varying vec2 vA_; varying vec2 vB_; varying float vMix; varying float vIn; varying vec3 vRt; varying vec3 vTo; ${DITHER}`,
-      frag: `if(1.-dith_(gl_FragCoord.xy)>vIn) discard; vec4 pc_=${sample('picC')}; vec2 px_=fwidth(vA_)*vec2(${W}.,${H}.); pc_.rgb/=max(pc_.a,.05); diffuseColor.rgb=pc_.rgb*pc_.rgb; diffuseColor.a=pc_.a*(1.+.28*clamp(log2(max(px_.x,px_.y)),0.,4.));`,
+      fragPars: `uniform sampler2D picC; uniform sampler2D picN; varying vec2 vA_; varying vec2 vB_; varying float vMix; varying float vIn; varying vec3 vRt; varying vec3 vTo; ${DITHER} ${ASH}`,
+      frag: `if(1.-dith_(gl_FragCoord.xy)>vIn) discard; vec4 pc_=${sample('picC')}; vec2 px_=fwidth(vA_)*vec2(${W}.,${H}.); pc_.rgb/=max(pc_.a,.05); diffuseColor.rgb=pc_.rgb*pc_.rgb*(1.-.7*ash_(vWP.xz)); diffuseColor.a=pc_.a*(1.+.28*clamp(log2(max(px_.x,px_.y)),0.,4.));`,
       normalFrag: full ? `{ vec4 pn_=${sample('picN')}; vec3 v_=pn_.rgb/max(pn_.a,.05)*2.-1.; normal=normalize((viewMatrix*vec4(vRt*v_.x+vec3(0.,v_.y,0.)+vTo*v_.z,0.)).xyz); }` : 'normal=normalize((viewMatrix*vec4(vTo*.45+vec3(0.,.9,0.),0.)).xyz);' });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = false; return this.mesh;
   }

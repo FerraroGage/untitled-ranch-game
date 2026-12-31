@@ -22,7 +22,7 @@ export class Volume {
         vec3 ray=ex*(q0.x*2.-1.)+ey*(q0.y*2.-1.)+ez; float len=length(ray); vec3 dir=ray/len; float za=${L.far.toFixed(1)}*pow(s0/${L.n}.,${BEND}),zb=${L.far.toFixed(1)}*pow((s0+1.)/${L.n}.,${BEND}),dt=(zb-za)*len; vec3 p=eye+ray*mix(za,zb,.5); float mu=dot(dir,sunD); float ps=.35+.65*hg(mu,.62);
           float room=0.,sky=1.,den=haze,m=0.; vec2 mu2=(p.xz+${H})/${W};
           if(p.y<-5.4){ room=6.; sky=0.; den=dust; m=dust*3.*exp(-max(0.,p.y+9.)*2.2)*n3(vec3(p.xz*.7+uTime*.05,uTime*.06)); }
-          else if(mu2.x>0.&&mu2.y>0.&&mu2.x<1.&&mu2.y<1.){ vec4 f=texture2D(uMap,mu2); if(f.g>.02&&p.y<f.a*255./8.-6.){ room=floor(f.g*8.5+.5); sky=0.; den=dust; } else { sky=p.y<14.?f.r:1.;
+          else if(mu2.x>0.&&mu2.y>0.&&mu2.x<1.&&mu2.y<1.){ vec4 f=texture2D(uMap,mu2); if(f.g>.02&&p.y<f.a*255./8.-6.){ room=floor(f.g*15.9375+.5); sky=0.; if(room>14.5){ room=0.; sky=f.r; } den=dust; } else { sky=p.y<14.?f.r:1.;
             if(mist>0.){ float up=p.y-texture2D(uHeight,mu2).r; float n=n3(vec3(p.xz*.13-uBlow*.09,uTime*.035)+vec3(0.,0.,p.y*.2))*.65+n3(vec3(p.xz*.41-uBlow*.2,uTime*.06+p.y*.5))*.35; m=mist*smoothstep(.22,.78,n)*exp(-max(0.,up-.1)*mix(1.5,.5,n)); } } }
           vec3 l=vec3(0.);
           if(room<.5&&dot(sunC,sunC)>1e-9){ float sh=1.; ${shadow ? 'vec3 q=(sunM*vec4(p,1.)).xyz; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.) { vec3 h=(sunM*vec4(ray*(zb-za)*.3,0.)).xyz; q.z-=.001; sh=(texture(sunMap,q-h)+texture(sunMap,q)+texture(sunMap,q+h))/3.; } else sh=sky;' : 'sh=sky*sky;'} l+=sunC*sh*ps; }

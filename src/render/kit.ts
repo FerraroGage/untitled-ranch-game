@@ -22,6 +22,9 @@ export const QUALITY: Record<Choice, Quality> = {
   high: { level: 'high', scale: 1, msaa: 4, spotShadow: 2048, sunShadow: 2048, pointShadow: 512, points: 4, grass: 16000, grassR: 34, lod0: 21, lod1: 40, far: 260, ground: [64, 40], ao: true, aniso: 8, rain: 2400, fps: 60, lod: 0, cut: 1, pixels: 5e6 },
 };
 const MAP = 1536;
+/** Which room of the shading a building is. 6 is the tunnels and 7 is under a player's roof. A place with hardly any walls is lit like the open air. */
+export const roomId = (i: number) => BUILDINGS[i].airy ? 0 : i < 5 ? i + 1 : i + 3;
+const mapId = (i: number) => (roomId(i) || 15) * 16;
 /** One picture of the whole ranch from above: open sky, which building, dirt, and ceiling height. */
 export function makeMap(land: Land) {
   const d = new Uint8Array(MAP * MAP * 4), M = (HALF * 2) / MAP;
@@ -29,9 +32,9 @@ export function makeMap(land: Land) {
   const WQ = MAP >> 3, ways = new Uint8Array(WQ * WQ); for (let j = 0; j < WQ; j++) for (let i = 0; i < WQ; i++) ways[j * WQ + i] = roadDist((i + 0.5) * 8 * M - HALF, (j + 0.5) * 8 * M - HALF) < 5.5 ? 1 : 0;
   for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
     const x = (i + 0.5) * M - HALF, z = (j + 0.5) * M - HALF, k = (j * MAP + i) * 4; let sky = 1 - cover[j * MAP + i], id = 0, ceil = 255; const b = buildingAt(x, z, 0);
-    if (b) { id = b.i + 1; ceil = Math.ceil((b.y + b.h + 6) * 8); sky = 0.13; for (const o of openings) if (o.b === b.i && !o.inner) { const dx = x - o.x, dz = z - o.z, q = Math.hypot(dx, dz) + 0.35, face = Math.abs(dx * o.out[0] + dz * o.out[1]) / q; sky += (o.kind === 'barn' ? 1.9 : o.kind === 'door' ? 0.3 : 1.15) * o.w * face / (q * q + 1.2); } sky = Math.min(0.75, sky); }
+    if (b) { id = mapId(b.i); ceil = Math.ceil((b.y + b.h + 6) * 8); sky = 0.13; for (const o of openings) if (o.b === b.i && !o.inner) { const dx = x - o.x, dz = z - o.z, q = Math.hypot(dx, dz) + 0.35, face = Math.abs(dx * o.out[0] + dz * o.out[1]) / q; sky += (o.kind === 'barn' ? 1.9 : o.kind === 'door' ? 0.3 : 1.15) * o.w * face / (q * q + 1.2); } sky = Math.min(0.75, sky); if (b.airy) sky = 0.3 + 0.45 * smooth(-b.d / 2, b.d / 2, z - b.z); }
     else { const n = buildingAt(x, z, 1.4); if (n) sky *= 0.62; }
-    d[k] = sky * 255; d[k + 1] = id * 30; d[k + 2] = ways[(j >> 3) * WQ + (i >> 3)] ? (1 - smooth(0.9, 2.9, roadDist(x, z) + (Math.sin(x * 1.7) + Math.sin(z * 1.3 + x)) * 0.22)) * 255 : 0; d[k + 3] = ceil;
+    d[k] = sky * 255; d[k + 1] = id; d[k + 2] = ways[(j >> 3) * WQ + (i >> 3)] ? (1 - smooth(0.9, 2.9, roadDist(x, z) + (Math.sin(x * 1.7) + Math.sin(z * 1.3 + x)) * 0.22)) * 255 : 0; d[k + 3] = ceil;
   }
   for (const c of CAMPS) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = Math.hypot(i, j) / 5, k = ((Math.floor((c.z + 1.6 + HALF) / M) + j) * MAP + Math.floor((c.x + 0.2 + HALF) / M) + i) * 4; d[k + 2] = Math.max(d[k + 2], (1 - smooth(0.55, 1, q)) * 235); }
   const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -42,11 +45,11 @@ export function makeMap(land: Land) {
 /** Player roofs keep the sky and the lamps of others out. */
 export function roofsOnMap(m: ReturnType<typeof makeMap>, roofs: { x: number; z: number; y: number }[], bare: { x: number; z: number; r: number }[] = []) {
   const d = m.map.image.data as unknown as Uint8Array; d.set(m.data); const M = (HALF * 2) / MAP;
-  for (const r of roofs) for (let j = Math.floor((r.z + HALF) / M); j < (r.z + 2 + HALF) / M; j++) for (let i = Math.floor((r.x + HALF) / M); i < (r.x + 2 + HALF) / M; i++) { const k = (j * MAP + i) * 4; d[k] = Math.min(d[k], 60); d[k + 1] = 7 * 30; d[k + 3] = clamp(Math.round((r.y + 6) * 8), 0, 254); }
+  for (const r of roofs) for (let j = Math.floor((r.z + HALF) / M); j < (r.z + 2 + HALF) / M; j++) for (let i = Math.floor((r.x + HALF) / M); i < (r.x + 2 + HALF) / M; i++) { const k = (j * MAP + i) * 4; d[k] = Math.min(d[k], 60); d[k + 1] = 7 * 16; d[k + 3] = clamp(Math.round((r.y + 6) * 8), 0, 254); }
   for (const b of bare) for (let j = Math.max(0, Math.floor((b.z - b.r + HALF) / M)); j < Math.min(MAP, (b.z + b.r + HALF) / M); j++) for (let i = Math.max(0, Math.floor((b.x - b.r + HALF) / M)); i < Math.min(MAP, (b.x + b.r + HALF) / M); i++) d[(j * MAP + i) * 4 + 2] = Math.max(d[(j * MAP + i) * 4 + 2], 210);
   m.map.needsUpdate = true;
 }
-export const U = { uDbg: { value: new THREE.Vector4(0, 0, 0, 0) }, uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind, uBlow, uRain: { value: 0 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, /** x: in thick fog, how far anything can be seen at all. y: how thick, 0 to 1. */ uFar: { value: new THREE.Vector2(1e5, 0) }, /** Toward the sun or moon, and how much it lights up the haze in front of it. */ uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) }, /** How dark the shadows of clouds are. */ uCloud: { value: 0 }, /** Sunlight thrown back up by the ground. */ uGround: { value: new THREE.Color(0, 0, 0) }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, /** Light worked out ahead of time for the insides of buildings: sky, morning sun, evening sun, lamps. */ uBake: { value: null as THREE.Data3DTexture | null }, uBakeK: { value: new THREE.Vector4(0, 0, 0, 0) }, uBakeE: { value: new THREE.Color(0, 0, 0) }, uBakeW: { value: new THREE.Color(0, 0, 0) }, uLamps: { value: [0, 0, 0, 0, 0] as number[] }, uMist: { value: 0 }, /** How much detail is being cut to keep up, 1 for none. */ uCut: { value: 1 }, /** Where trees become pictures, and where they end. */ uTree: { value: new THREE.Vector2(30, 110) } };
+export const U = { uDbg: { value: new THREE.Vector4(0, 0, 0, 0) }, uMap: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uTime: { value: 0 }, uWind, uBlow, uRain: { value: 0 }, uWet: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRooms: { value: new Array(8).fill(0) as number[] }, uFogC: { value: new THREE.Color(0.02, 0.025, 0.035) }, uFogD: { value: 0.012 }, /** x: in thick fog, how far anything can be seen at all. y: how thick, 0 to 1. */ uFar: { value: new THREE.Vector2(1e5, 0) }, /** Toward the sun or moon, and how much it lights up the haze in front of it. */ uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(0, 0, 0) }, /** How dark the shadows of clouds are. */ uCloud: { value: 0 }, /** Sunlight thrown back up by the ground. */ uGround: { value: new THREE.Color(0, 0, 0) }, uIndoor: { value: 0 }, uBounce: { value: 0.0 }, /** Light worked out ahead of time for the insides of buildings: sky, morning sun, evening sun, lamps. */ uBake: { value: null as THREE.Data3DTexture | null }, uBakeK: { value: new THREE.Vector4(0, 0, 0, 0) }, uBakeE: { value: new THREE.Color(0, 0, 0) }, uBakeW: { value: new THREE.Color(0, 0, 0) }, uLamps: { value: new Array(BUILDINGS.length).fill(0) as number[] }, uMist: { value: 0 }, /** How much detail is being cut to keep up, 1 for none. */ uCut: { value: 1 }, /** Where trees become pictures, and where they end. */ uTree: { value: new THREE.Vector2(30, 110) } };
 /** On the lowest setting every surface uses a much simpler sum for shine. */
 export const cheap = { on: false };
 /** Medium and high look twice at the light inside buildings. */
@@ -57,27 +60,30 @@ export const AIR = `uniform vec3 uSunD; uniform vec3 uSunC; vec3 air_(vec3 fogc,
 const CLOUD = `uniform float uCloud; float ch_(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float cn_(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ch_(i),ch_(i+vec2(1,0)),f.x),mix(ch_(i+vec2(0,1)),ch_(i+vec2(1,1)),f.x),f.y); } float cloud_(vec3 p){ if(uCloud<.01) return 1.; vec2 q=(p.xz-uSunD.xz/max(.25,uSunD.y)*p.y)/62.+uTime*vec2(.021,.012); return 1.-uCloud*smoothstep(.42,.66,cn_(q)*.7+cn_(q*2.7+9.)*.3); }
 /** Past the reach of the real shadows: looks along the sun over the picture of the land from above, where every tree and roof is drawn. */
 float farsh_(vec3 p){ float d=distance(p,cameraPosition), k=smoothstep(24.,33.,d)*step(.06,uSunD.y); if(k<=0.) return 1.; vec2 s=uSunD.xz/max(.12,uSunD.y); float up=max(0.,p.y-texture2D(uHeight,(p.xz+240.)/480.).r), o=1.; for(int i=0;i<4;i++){ float h=1.2+float(i)*2.3; vec2 u=(p.xz+s*h+240.)/480.; vec4 f=texture2D(uMap,clamp(u,0.,1.)); float H=up+h, in_=step(0.,min(u.x,u.y))*step(max(u.x,u.y),1.), roof=step(.02,f.g); o=min(o,1.-in_*mix(smoothstep(.06+H*.05,.3+H*.055,1.-f.r),step(p.y+h,f.a*255./8.-6.),roof)); } return mix(1.,o,k); }`;
-export const roomOf = (x: number, z: number, lvl: number) => lvl ? 6 : (buildingAt(x, z)?.i ?? -1) + 1;
+export const roomOf = (x: number, z: number, lvl: number) => { if (lvl) return 6; const b = buildingAt(x, z); return b ? roomId(b.i) : 0; };
 const f1 = (n: number) => n.toFixed(4), v3 = (a: number, b: number, c: number) => `vec3(${f1(a)},${f1(b)},${f1(c)})`;
+/** Every building with light of its own. */ const INDOORS = BUILDINGS.map((b) => b.i).filter((i) => roomId(i));
 /** Reads the light inside a building that was worked out ahead of time. A second look a little further out shows which way the light comes from. */
-const BAKED = `uniform mediump sampler3D uBake; uniform vec4 uBakeK; uniform vec3 uBakeE; uniform vec3 uBakeW; uniform float uLamps[5]; vec4 gBake; float gLamp;
+const BAKED = `uniform mediump sampler3D uBake; uniform vec4 uBakeK; uniform vec3 uBakeE; uniform vec3 uBakeW; uniform float uLamps[${BUILDINGS.length}]; vec4 gBake; float gLamp;
 vec4 bk_(vec3 p,vec3 o,vec3 s,float f){ vec3 t=clamp((p-o)*${v3(1 / STEP, 1 / RISE, 1 / STEP)},vec3(.5),s-.5); vec4 v=textureLod(uBake,vec3(t.x,t.z,t.y+f)*${v3(1 / SIZE[0], 1 / SIZE[1], 1 / SIZE[2])},0.); return vec4(v.rgb*sqrt(v.rgb)*uBakeK.rgb*DAYIN,v.a*v.a*uBakeK.a*2.); }
-void bake_(vec3 p,vec3 n){ vec3 o,s; float f; ${SPOTS.map((s, i) => `${i ? 'else ' : ''}${i < 4 ? `if(gRoom<${i + 1}.5)` : ''}{ o=${v3(s.x, s.y, s.z)}; s=${v3(s.w, s.h, s.d)}; f=${f1(s.o)}; gLamp=uLamps[${i}]; }`).join(' ')} vec4 a=bk_(p+n*.3,o,s,f);
+void bake_(vec3 p,vec3 n){ vec3 o,s; float f; ${INDOORS.map((i, k) => [SPOTS[i], i, k] as const).map(([s, i, k]) => `${k ? 'else ' : ''}${k < INDOORS.length - 1 ? `if(gRoom<${roomId(i)}.5)` : ''}{ o=${v3(s.x, s.y, s.z)}; s=${v3(s.w, s.h, s.d)}; f=${f1(s.o)}; gLamp=uLamps[${i}]; }`).join(' ')} vec4 a=bk_(p+n*.3,o,s,f);
 #ifdef FINE
 vec4 b=bk_(p+n*.75,o,s,f); a*=clamp((b+1e-4)/(a+1e-4),.45,1.7);
 #endif
 gBake=a; }`;
 /** tools/parts.mjs turns pieces of the shading off to see what each one costs. The real game has none of these switches. */
 const PARTS = typeof location !== 'undefined' && /[?&]parts/.test(location.search);
-const PARS = `${PARTS ? 'uniform vec4 uDbg;' : ''} float gTop;
+const PARS = `
+#define HOUSE (gRoom>.5&&gRoom<5.5||gRoom>7.5)
+${PARTS ? 'uniform vec4 uDbg;' : ''} float gTop;
 uniform sampler2D uMap; uniform sampler2D uHeight; uniform vec2 uTree; uniform float uMist; uniform float uRooms[8]; uniform vec3 uFogC; uniform float uFogD; uniform vec2 uFar; uniform float uWet; uniform float uTime; uniform float uIndoor; uniform float uBounce; uniform vec3 uGround; varying vec3 vWP; float gSky; float gRoom; ${AIR}
 ${CLOUD}
 #ifdef BAKE
 ${BAKED}
 #endif
-void readRoom(vec3 p, vec3 n){ gTop=1.; if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+240.)/480.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||distance(p,cameraPosition)>uTree.y+16.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*8.5+.5); gTop=step(p.y,c-.42); gSky=texture2D(uMap,uv).r;
+void readRoom(vec3 p, vec3 n){ gTop=1.; if(p.y<-5.4){gRoom=6.;gSky=0.;return;} vec3 q=p+n*.33; vec2 uv=(q.xz+240.)/480.; if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.||distance(p,cameraPosition)>uTree.y+16.){gRoom=0.;gSky=1.;return;} vec4 f=texelFetch(uMap,ivec2(uv*${MAP}.),0); float c=f.a*255./8.-6.; if(q.y<c){gRoom=floor(f.g*15.9375+.5); gTop=step(p.y,c-.42); gSky=texture2D(uMap,uv).r; if(gRoom>14.5) gRoom=0.;
 #ifdef BAKE
-if(gRoom>.5&&gRoom<5.5){ bake_(p,n); gSky=min(1.,gBake.r); }
+if(HOUSE){ bake_(p,n); gSky=min(1.,gBake.r); }
 #endif
 }else{gRoom=0.;gSky=1.;} }
 float roomMask(float r){ return abs(r-gRoom)<.5?1.:(gRoom==6.||r==6.?0.:.035); }
@@ -103,7 +109,7 @@ export function patch<T extends THREE.Material>(m: T, x: Extra = {}): T {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${x.normalFrag ?? ''}\nvec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 gN_=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(gN_,cameraPosition-vWP)<0.) gN_=-gN_; readRoom(vWP,gN_);\n${x.wet === false ? '' : 'float wet_=gRoom<.5?uWet*gSky*smoothstep(-.4,.7,wN_.y):0.; roughnessFactor=mix(roughnessFactor,roughnessFactor*.42+.06,wet_); diffuseColor.rgb*=1.-.38*wet_;'}`)
       // three works every lamp out in full for every pixel, also those that are switched off, out of reach or in another room. Lowest goes without this: the choice itself brings down the graphics of Google's simulated phone, and old chips are poor at it.
       .replace('#include <lights_fragment_begin>', (PARTS ? 'if(uDbg.w>0.){ gl_FragColor=vec4(diffuseColor.rgb*.1,1.); return; }\n' : '') + lit.replace(cheap.on ? /^$/ : /RE_Direct\( directLight,[^;]*;/g, `if(${PARTS ? 'uDbg.x>0.||' : ''}directLight.visible&&directLight.color.r+directLight.color.g+directLight.color.b>1e-6) $&`))
-      .replace(cheap.on ? '//maps' : '#include <lights_fragment_maps>', `${cheap.on ? '' : MAPS}\n#if defined( RE_IndirectDiffuse )\n#ifdef BAKE\nif(gRoom>.5&&gRoom<5.5) irradiance=irradiance*gSky+uBakeE*gBake.g+uBakeW*gBake.b+vec3(1.,.68,.36)*(gLamp*gBake.a); else\n#endif\nirradiance=irradiance*gSky*(gRoom>.5?1.35:1.)+uGround*gSky*(gRoom>.5?.8:.5-.5*inverseTransformDirection(normal,viewMatrix).y)*(gRoom==6.?0.:1.)+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
+      .replace(cheap.on ? '//maps' : '#include <lights_fragment_maps>', `${cheap.on ? '' : MAPS}\n#if defined( RE_IndirectDiffuse )\n#ifdef BAKE\nif(HOUSE) irradiance=irradiance*gSky+uBakeE*gBake.g+uBakeW*gBake.b+vec3(1.,.68,.36)*(gLamp*gBake.a); else\n#endif\nirradiance=irradiance*gSky*(gRoom>.5?1.35:1.)+uGround*gSky*(gRoom>.5?.8:.5-.5*inverseTransformDirection(normal,viewMatrix).y)*(gRoom==6.?0.:1.)+mix(vec3(1.,.72,.45),vec3(.95,1.,1.05),smoothstep(.0,.02,uFogC.g*.2))*(gRoom<.5||gRoom==6.?0.:uBounce);\n#endif\n#if defined( RE_IndirectSpecular ) && defined( USE_ENVMAP )\nradiance*=gSky*gSky;\n#endif`)
       .replace('#include <fog_fragment>', `{ float d_=length(vWP-cameraPosition); float h_=exp(-max(0.,vWP.y-1.)*.06); float f_=1.-exp(-pow(d_*uFogD,1.35)*(gRoom<.5?1.:.25)*mix(1.,h_,.6*(1.-uFar.y))); if(gRoom<.5) f_=max(f_,smoothstep(uFar.x*.62,uFar.x*.96,d_)); if(uMist>0.&&gRoom<.5){ float up_=vWP.y-texture2D(uHeight,(vWP.xz+240.)/480.).r; vec2 q_=vWP.xz*.055+vec2(uTime*.021,uTime*.013); float n_=.5+.5*sin(q_.x+sin(q_.y*1.7)*1.4)*sin(q_.y*1.3+cos(q_.x*.8)*1.6); f_=max(f_,uMist*(.25+.75*n_)*exp(-max(0.,up_-.15)*1.15)*(1.-exp(-d_*d_*.0035))); } if(gRoom!=6.) gl_FragColor.rgb=mix(gl_FragColor.rgb,air_(uFogC,(vWP-cameraPosition)/max(d_,.01))*(uIndoor>.5&&gRoom>.5?.05:1.),f_); }\n${x.after ?? ''}`);
   };
   m.customProgramCacheKey = () => `ranch|${cheap.on ? 1 : 0}|${x.key ?? ''}|${x.desat ?? 0}|${x.wet === false}|${x.leaf ?? 0}|${x.skin ?? 0}`; return m;

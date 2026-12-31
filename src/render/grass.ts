@@ -31,7 +31,9 @@ const SHAPE = `
   float prof=stem>0.?(t>.7?1.+3.*(1.-abs(t-.84)/.16):1.-.3*t):mix(.7,1.,smoothstep(0.,.25,t))*(1.-t*t*t); if(ex==0.) prof=0.;`;
 /** Blade tone, from green to straw. */
 export const COLOR = `vec3 gcol_(float K,float v,float dry){ vec3 g=mix(vec3(.062,.082,.024),vec3(.15,.17,.058),v), s=mix(vec3(.2,.158,.088),vec3(.4,.33,.205),v); if(K==3.) g*=vec3(.8,.92,.8); return mix(g,s,dry); }`;
-export const MIXH = `float grassField_(vec2 p){ return vn_(p*.075); } float grassDry_(vec2 p){ return vn_(p*.047+20.); }`;
+/** Where the hill burned: 1 in the middle of it, 0 where the fire never came. */
+export const ASH = `float ash_(vec2 p){ return 1.-smoothstep(38.,64.,distance(p,vec2(-182.,166.))+(sin(p.x*.13+sin(p.y*.09)*2.)+sin(p.y*.11+p.x*.04))*5.); }`;
+export const MIXH = `${ASH} float grassField_(vec2 p){ return vn_(p*.075); } float grassDry_(vec2 p){ return vn_(p*.047+20.)+.34*(1.-smoothstep(34.,86.,distance(p,vec2(180.,12.))))-.12*(1.-smoothstep(40.,90.,distance(p,vec2(-104.,-172.)))); }`;
 /** Decides what grows at one spot: kind, size, dryness. Needs tp (where the tuft stands), and gives K, sz, dry, ch, gh, d. */
 const TUFT = `
   vec2 mu=(tp+240.)/480.; vec4 mp=texture2D(uMap,mu); float th_=texture2D(uHeight,mu).r; float d0=distance(vec3(tp.x,th_,tp.y),uCam), d=d0*min(uCut,${NEAR.toFixed(1)}), dc=d0*min(uCut,${MOST.toFixed(1)});
@@ -41,7 +43,7 @@ const TUFT = `
   float have=step(ch,mix(.97,.42,smoothstep(.08,.45,shade))*mix(.45,1.,smoothstep(.2,.4,bare)));
   float sz=mix(.72,1.22,h1_(tp*3.9))*mix(.82,1.28,field)*mix(1.,.72,shade);
   if(wetL<.26){ K=3.; have=step(ch,.75*smoothstep(-.5,-.32,wetL)*smoothstep(.26,.12,wetL)*smoothstep(.3,.5,vn_(tp*.21+3.))); dry=.3+.5*ch; sz=mix(.7,1.12,k1); if(have<.5&&wetL>.05){ K=2.; have=step(k1,.7); dry=.15; } }
-  float dirt=smoothstep(.1,.5,mp.b+(k1-.5)*.26); have*=step(mp.g,.02)*(1.-step(.92,dirt))*step(abs(tp.x),238.)*step(abs(tp.y),238.); sz*=mix(1.,.55,dirt);`;
+  float dirt=smoothstep(.1,.5,mp.b+(k1-.5)*.26); have*=step(ash_(tp)*.86,ch); have*=step(mp.g,.02)*(1.-step(.92,dirt))*step(abs(tp.x),238.)*step(abs(tp.y),238.); sz*=mix(1.,.55,dirt);`;
 const DECL = `uniform sampler2D uMap; uniform vec4 uPond; ${MIXH}`;
 /** Blades of every tuft in a tile, in an order where the first few of each stand in for all of them. */
 function tufts(k: number) { const r = new Rng(4177), out: { x: number; z: number }[] = [], c = TILE / k; for (let i = 0; i < k * k; i++) out.push({ x: (i % k + 0.5 + r.range(-0.46, 0.46)) * c, z: (Math.floor(i / k) + 0.5 + r.range(-0.46, 0.46)) * c }); return r.shuffle(out); }

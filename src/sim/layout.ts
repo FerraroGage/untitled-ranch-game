@@ -1,8 +1,10 @@
 /** The ranch itself. Fixed every run, so players can learn it. No rendering here. */
 import { Rng, clamp, fbm, noise2, smooth } from '../core/rng';
+import { EDGE_LINE, FENCE_LINE, REGIONS, edgeR, fenceR, reach, regionAt, trait } from './shape';
+export { EDGE_LINE, REGIONS, edgeR, reach, regionAt, trait };
 
 export type Level = 0 | 1;
-export interface Box { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; lvl: Level; mat: string; ref?: number; b?: number; see?: boolean }
+export interface Box { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; lvl: Level; mat: string; ref?: number; b?: number; see?: boolean; /** A thin wall that may run at any angle, from one end to the other. The box is only what surrounds it. */ seg?: [number, number, number, number] }
 export type Side = 'n' | 's' | 'e' | 'w';
 export interface Opening { id: number; b: number; kind: 'door' | 'barn' | 'window'; x: number; z: number; y: number; w: number; h: number; axis: 'x' | 'z'; inner: boolean; out: [number, number] }
 export interface Prop { m: string; x: number; y: number; z: number; ry: number; s: number; lvl: Level; b: number; solid?: [number, number, number] }
@@ -16,9 +18,9 @@ export interface NoteSpot { x: number; y: number; z: number; lvl: Level; b: numb
 export interface Tree { x: number; z: number; y: number; s: number; r: number; k: number; /** What blocks your way, for trees inside the fence. Only these can be cut. */ box?: Box }
 interface OpenSpec { side: Side; at: number; w: number; kind: 'door' | 'barn' | 'window' }
 interface Part { axis: 'x' | 'z'; at: number; from: number; to: number; door?: number }
-export interface Building { i: number; id: string; name: string; x: number; z: number; w: number; d: number; h: number; style: 'house' | 'barn' | 'bunk' | 'shed' | 'hut'; danger: number; open: OpenSpec[]; parts: Part[]; y: number; surface: 'wood' | 'dirt' | 'concrete' }
+export interface Building { i: number; id: string; name: string; x: number; z: number; w: number; d: number; h: number; style: 'house' | 'barn' | 'bunk' | 'shed' | 'hut' | 'chapel' | 'cabin' | 'mill' | 'cellar'; danger: number; open: OpenSpec[]; parts: Part[]; y: number; surface: 'wood' | 'dirt' | 'concrete'; /** Has a roof but hardly any walls: dry, but no place to hide. */ airy?: boolean }
 
-/** HALF: how far the map reaches from the middle. EDGE: as far as anyone can walk. LAND: where the ground is still drawn. */
+/** HALF: half the width of the square the maps and grids cover. EDGE: as far out as anyone can walk, and FENCE: the fence, both measured with `reach`, because neither is a square. LAND: where the ground is still drawn. */
 export const HALF = 240, EDGE = 236, LAND = 300, FENCE = 147, TUNNEL_Y = -9, TUNNEL_H = 2.6;
 export const GATE = { x: 0, z: 147, w: 6 };
 export const DROPBOX = { x: 4.6, z: 142.5 };
@@ -42,7 +44,15 @@ export const BUILDINGS: Building[] = [
     [o('s', -3, 'barn'), o('w', -2, 'door'), o('e', 1, 'window'), o('n', 3, 'window')],
     [{ axis: 'z', at: 2.8, from: -5, to: 5, door: 2.2 }]),
   B(4, 'pump', 'Pump house', 17, -74, 5, 4.4, 2.5, 'hut', 0.65, 'concrete', [o('s', 0, 'door'), o('w', 0, 'window')]),
+  B(5, 'chapel', 'Chapel', -74, 154, 12, 7.4, 3.5, 'chapel', 0.45, 'wood', [o('e', 0, 'door', 1.3), o('n', -3.4, 'window'), o('n', 0, 'window'), o('n', 3.2, 'window'), o('s', -3.4, 'window'), o('s', 0, 'window'), o('s', 3.2, 'window')]),
+  B(6, 'cabin', 'Hunting cabin', -107, -146, 7.4, 5.8, 2.5, 'cabin', 0.6, 'wood', [o('n', 1.2, 'door'), o('s', -1.6, 'window'), o('w', 0.4, 'window'), o('e', 0, 'window')]),
+  { ...B(7, 'mill', 'Sawmill', 50, -172, 16, 9, 3.9, 'mill', 0.55, 'dirt', [o('n', -5, 'window'), o('n', 3, 'window')]), airy: true },
+  B(8, 'cellar', 'Root cellar', -42, 64, 3.8, 4.8, 2.1, 'cellar', 0.25, 'dirt', [o('e', 0.6, 'door')]),
 ];
+/** A log truck that left the road and never got back on it, and the mine that fell in at the foot of the mountain. */
+export const TRUCK = { x: 1, z: -219 }, MINE = { x: 172, z: -146 };
+/** Rows of graves beside the chapel. Some have sunk, and one is newer than the rest. */
+export const GRAVES: { x: number; z: number; h: number; lean: number; cross: boolean; fresh: boolean }[] = Array.from({ length: 15 }, (_, i) => ({ x: -80 + (i % 5) * 2.7 + Math.sin(i * 5.1) * 0.25, z: 161.6 + Math.floor(i / 5) * 3 + Math.cos(i * 3.3) * 0.25, h: 0.62 + 0.38 * Math.abs(Math.sin(i * 7.7)), lean: Math.sin(i * 11.3) * 0.16, cross: i % 4 === 1, fresh: i === 13 }));
 export const TOWER = { x: 24, z: -80 }, WELL = { x: -44, z: -98 };
 
 export interface Rect { x: number; z: number; w: number; d: number; name?: string }
@@ -60,29 +70,31 @@ export const dug = (x: number, z: number) => inTunnel(Math.floor(x) + 0.5, Math.
 /** The dirt road: a list of points from the gate up through the yard. */
 const LINES: [number, number][][] = [[[0, 300], [2, 200], [0, 160], [0, 120], [-3, 95], [-8, 72], [-6, 52], [4, 30], [16, 14], [32, 8]],
   [[4, 30], [-14, 8], [-44, -10], [-66, -18]], [[16, 14], [24, -20], [40, -48], [64, -58]], [[24, -20], [20, -48], [18, -68]], [[-66, -22], [-62, -60], [-46, -92]],
-  // Out through the broken fence: north to the meadow and up the mountain, west to the wide clearing, east to the hollow.
-  [[-46, -92], [-57, -120], [-58, -147], [-60, -186]], [[-60, -186], [-10, -204], [44, -196], [96, -204], [140, -196], [184, -190]], [[-62, -15], [-68, -8], [-88, -8], [-110, 8], [-128, 28], [-147, 30], [-188, 22]], [[-188, 22], [-198, 76], [-192, 128], [-190, 176]], [[64, -58], [104, -56], [128, -42], [147, -40], [178, -8], [188, 38]],
+  // Out through the broken fence: north to the timber and along to the mountain, west to the wide clearing, east to the hollow.
+  [[-46, -92], [-57, -120], [-58, -147], [-60, -186]], [[-60, -186], [-10, -204], [44, -196], [92, -178], [134, -180], [184, -190]], [[-62, -15], [-68, -8], [-88, -8], [-110, 8], [-128, 28], [-147, 30], [-188, 22]], [[-188, 22], [-198, 76], [-192, 128], [-190, 176]], [[64, -58], [104, -56], [128, -42], [147, -40], [172, -12], [188, 38]],
   // Side trails that join everything into loops, so there is always another way round.
-  [[-64, -40], [-96, -52], [-124, -78], [-147, -88], [-178, -112], [-160, -160], [-112, -178], [-60, -186]], [[-178, -112], [-206, -60], [-188, 22]], [[64, -58], [70, -100], [86, -147], [72, -176], [44, -196]], [[178, -8], [206, -44], [196, -88], [158, -120], [118, -140], [104, -172], [96, -204]],
-  [[-6, 52], [22, 90], [64, 92], [98, 62], [124, 84], [147, 96], [182, 104], [188, 38]], [[182, 104], [170, 152], [128, 180], [92, 196], [46, 180], [1, 194]], [[1, 194], [-46, 176], [-96, 200], [-122, 176], [-140, 146], [-162, 118], [-194, 106]], [[-14, 8], [-54, 12], [-96, 66], [-120, 44], [-128, 28]],
+  [[-64, -40], [-96, -52], [-124, -78], [-147, -88], [-156, -112], [-134, -150], [-104, -178], [-60, -186]], [[-156, -112], [-182, -56], [-188, 22]], [[64, -58], [70, -100], [84, -140], [76, -168], [44, -196]], [[172, -12], [176, -44], [158, -80], [140, -112], [116, -140], [108, -162], [92, -178]],
+  [[-6, 52], [22, 90], [64, 92], [98, 62], [124, 76], [147, 90], [176, 92], [188, 38]], [[176, 92], [158, 126], [122, 158], [86, 182], [46, 180], [1, 194]], [[1, 194], [-46, 172], [-92, 184], [-122, 172], [-140, 146], [-162, 118], [-194, 106]], [[-14, 8], [-54, 12], [-96, 66], [-120, 44], [-128, 28]],
   // The old logging road, and the other way out.
-  [[-10, -204], [8, -214], [20, -228], [20, -300]]];
+  [[-10, -204], [8, -214], [20, -228], [20, -300]],
+  // Short paths to the chapel, the cabin, the mine and the root cellar.
+  [[-66, 176], [-71, 168], [-72, 163]], [[-118, -166], [-108, -158], [-105, -150]], [[140, -112], [156, -124], [170, -138]], [[-8, 66], [-24, 66], [-38, 64]]];
 /** Nobody walks in straight lines. Bends every way smoothly through its points, wandering more out in the wild. */
 function wind(l: [number, number][], n: number): [number, number][] {
   const out: [number, number][] = [], at = (i: number) => l[Math.min(l.length - 1, Math.max(0, i))]; for (let i = 0; i + 1 < l.length; i++) {
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], len = Math.hypot(c[0] - b[0], c[1] - b[1]), m = Math.max(2, Math.round(len / 5)), px = -(c[1] - b[1]) / len, pz = (c[0] - b[0]) / len;
-    for (let k = 0; k < m; k++) { const t = k / m, f = (e: 0 | 1) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t * t * t), x = f(0), z = f(1), wild = smooth(100, 165, Math.max(Math.abs(x), Math.abs(z))), w = (noise2(x / 19 + n * 7, z / 19, 230) - 0.5) * 2 * Math.sin(Math.PI * t) * (n === 0 || len < 12 ? 0.8 : 1.6 + 7 * wild); out.push([x + px * w, z + pz * w]); }
+    for (let k = 0; k < m; k++) { const t = k / m, f = (e: 0 | 1) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t * t * t), x = f(0), z = f(1), wild = smooth(100, 165, reach(x, z)), w = (noise2(x / 19 + n * 7, z / 19, 230) - 0.5) * 2 * Math.sin(Math.PI * t) * (n === 0 || len < 12 ? 0.8 : 1.6 + 7 * wild); out.push([x + px * w, z + pz * w]); }
   } out.push(l[l.length - 1]); return out;
 }
 const ALL = LINES.map(wind); export const ROAD = ALL[0], TRACKS = ALL.slice(1);
 /** Both ways out. The one over the mountain pass is far, but the buyer waiting there pays more. */
 export const EXITS = [{ x: GATE.x, z: GATE.z, pays: 1 }, { x: 20, z: -228, pays: 1.15 }];
-/** Where the fence has come down. Something went through it. */
-export const GAPS: { side: Side; at: number; w: number }[] = [{ side: 'n', at: -58, w: 7 }, { side: 'n', at: 86, w: 4 }, { side: 'w', at: 30, w: 7 }, { side: 'w', at: -88, w: 4.5 }, { side: 'e', at: -40, w: 7 }, { side: 'e', at: 96, w: 4 }];
+/** Where the fence has come down. Something went through it. Each gap is where a trail crosses the line. */
+export const GAPS: { x: number; z: number; w: number }[] = ([[5, 7], [7, 7], [9, 7], [10, 4.5], [12, 4], [14, 4]] as const).map(([i, w]) => { const l = ALL[i]; let k = 1; while (k < l.length - 1 && (reach(...l[k - 1]) < FENCE) === (reach(...l[k]) < FENCE)) k++; const [a, b] = [l[k - 1], l[k]], ra = reach(...a), t = clamp((FENCE - ra) / (reach(...b) - ra || 1), 0, 1); return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, w }; });
 /** Mountains that can be climbed, gently from one side (gx, gz) and hardly at all from the others. */
 export const PEAKS = [{ x: 186, z: -190, h: 42, r: 52, long: 100, gx: -1, gz: -0.05, name: 'Old Baldy' }, { x: -190, z: 182, h: 27, r: 44, long: 86, gx: 0.05, gz: -1, name: 'The Lookout' }];
 /** Open ground in the woods, where things grow and animals come to feed. */
-export const CLEARINGS = [{ x: -60, z: -192, r: 25 }, { x: -190, z: 22, r: 27 }, { x: 190, z: 44, r: 24 }, { x: 92, z: 196, r: 21 }, { x: -96, z: -52, r: 13 }];
+export const CLEARINGS = [{ x: -60, z: -192, r: 24 }, { x: -190, z: 22, r: 27 }, { x: 188, z: 44, r: 24 }, { x: 86, z: 184, r: 18 }, { x: -96, z: -52, r: 13 }];
 /** The vegetable garden behind the farmhouse, and an old field in the west clearing. */
 export const GARDEN = { x: -47.5, z: 41, w: 6.4, d: 8 }, FIELD = { x: -196, z: 34, w: 6.4, d: 5.4 };
 function segDist(x: number, z: number, line: [number, number][]) {
@@ -99,7 +111,7 @@ const WAYS = ALL.flatMap((l, i) => Array.from({ length: Math.ceil((l.length - 1)
 export const roadDist = (x: number, z: number) => { let d = 99; for (const w of WAYS) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) d = Math.min(d, segDist(x, z, w.l) + w.off); return d; };
 
 const rawHeight = (x: number, z: number) => {
-  const far = Math.max(Math.abs(x), Math.abs(z));
+  const far = reach(x, z);
   const base = (fbm(x / 70 + 9, z / 70 + 4, 11, 4) - 0.5) * 9 + (noise2(x / 9, z / 9, 5) - 0.5) * 0.35, out = smooth(144, 184, far); if (!out) return base;
   // Beyond the fence the ground rolls, climbs into two mountains, and rises all around like the rim of a bowl.
   let y = base + out * (3 + (fbm(x / 46 + 30, z / 46 + 8, 71, 3) - 0.45) * 24) + smooth(220, 296, far) * 48; const mid = Math.abs(x) < 34 && z > 0 ? 1 - smooth(16, 34, Math.abs(x)) : 0; if (mid) y += (base - y) * mid * 0.9; const pass = z < -150 ? (1 - smooth(9, 32, Math.abs(x - 20))) * smooth(196, 226, -z) : 0; if (pass) y += (base + 3.5 - y) * pass * 0.94;
@@ -110,6 +122,7 @@ const OPEN = CLEARINGS.map((c) => ({ ...c, y: rawHeight(c.x, c.z) }));
 const PADS = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, w: b.w / 2 + 2, d: b.d / 2 + 2, y: rawHeight(b.x, b.z) * 0.6 })),
   { x: WELL.x, z: WELL.z, w: 3, d: 3, y: rawHeight(WELL.x, WELL.z) }, { x: TOWER.x, z: TOWER.z, w: 4, d: 4, y: rawHeight(TOWER.x, TOWER.z) }, { x: GATE.x, z: GATE.z - 4, w: 8, d: 8, y: rawHeight(0, 143) }];
 for (const c of [{ x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }]) PADS.push({ x: c.x, z: c.z, w: 3.4, d: 3, y: rawHeight(c.x, c.z) });
+PADS.push({ x: TRUCK.x, z: TRUCK.z, w: 5, d: 2.6, y: rawHeight(TRUCK.x, TRUCK.z) }, { x: MINE.x, z: MINE.z, w: 3.4, d: 3.6, y: rawHeight(MINE.x, MINE.z + 3) }, { x: -74.5, z: 164.6, w: 8, d: 4.4, y: rawHeight(-74, 154) * 0.6 });
 for (const g of [GARDEN, FIELD]) PADS.push({ x: g.x, z: g.z, w: g.w / 2 + 0.6, d: g.d / 2 + 0.6, y: rawHeight(g.x, g.z) });
 /** The stock pond in the south pasture. */
 export const POND = { x: 37, z: 71, r: 12, y: 0, deep: 0.85 };
@@ -122,8 +135,10 @@ function dryY(x: number, z: number): number {
     const d = Math.hypot(Math.max(0, Math.abs(x - p.x) - p.w), Math.max(0, Math.abs(z - p.z) - p.d));
     if (d < 9) y = p.y + (y - p.y) * smooth(0, 9, d);
   }
-  const r = roadDist(x, z);
-  return y - 0.12 * (1 - smooth(1.2, 3, r));
+  const r = roadDist(x, z); y -= 0.12 * (1 - smooth(1.2, 3, r));
+  // Shallow ditches run along the road to the farmhouse, wherever no trail crosses them.
+  if (Math.abs(x) < 24 && z > 26 && z < 131) { let main = 99, side = 99; for (const w of WAYS) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) { const d = segDist(x, z, w.l); if (w.off) side = Math.min(side, d); else main = Math.min(main, d); } if (main > 2.6 && main < 6) y -= 0.3 * Math.exp(-(((main - 4.2) / 0.8) ** 2)) * smooth(2, 4.5, side) * smooth(26, 36, z) * smooth(131, 124, z) * (0.35 + 0.8 * noise2(x / 9, z / 9, 501)); }
+  return y;
 }
 { let lo = 1e9; for (let i = 0; i < 48; i++) for (let k = 0; k < 6; k++) { const a = i / 48 * 6.2832, R = POND.r * 0.95 + k * 2; lo = Math.min(lo, dryY(POND.x + Math.cos(a) * R * 1.18, POND.z + Math.sin(a) * R)); } POND.y = lo - 0.12; }
 export function groundY(x: number, z: number): number {
@@ -163,8 +178,10 @@ function wallRun(b: Building, axis: 'x' | 'z', cx: number, cz: number, from: num
 }
 for (const b of BUILDINGS) {
   const hw = b.w / 2, hd = b.d / 2, by = (s: Side) => b.open.filter((q) => q.side === s);
-  wallRun(b, 'x', b.x, b.z - hd, -hw, hw, by('n'), false, [0, -1]); wallRun(b, 'x', b.x, b.z + hd, -hw, hw, by('s'), false, [0, 1]);
-  wallRun(b, 'z', b.x - hw, b.z, -hd, hd, by('w'), false, [-1, 0]); wallRun(b, 'z', b.x + hw, b.z, -hd, hd, by('e'), false, [1, 0]);
+  // The sawmill only has a back wall and one short side; posts hold up the rest.
+  if (b.airy) { wallRun(b, 'x', b.x, b.z - hd, -hw, hw, by('n'), false, [0, -1]); wallRun(b, 'z', b.x + hw, b.z, -hd, 0.6, [], false, [1, 0]); for (const [px, pz] of [[-hw + 0.15, hd - 0.15], [-hw / 3, hd - 0.15], [hw / 3, hd - 0.15], [hw - 0.15, hd - 0.15], [-hw + 0.15, 0]]) boxes.push({ x0: b.x + px - 0.13, x1: b.x + px + 0.13, z0: b.z + pz - 0.13, z1: b.z + pz + 0.13, y0: b.y - 0.6, y1: b.y + b.h, lvl: 0, mat: 'post', see: true }); }
+  else { wallRun(b, 'x', b.x, b.z - hd, -hw, hw, by('n'), false, [0, -1]); wallRun(b, 'x', b.x, b.z + hd, -hw, hw, by('s'), false, [0, 1]); }
+  if (!b.airy) { wallRun(b, 'z', b.x - hw, b.z, -hd, hd, by('w'), false, [-1, 0]); wallRun(b, 'z', b.x + hw, b.z, -hd, hd, by('e'), false, [1, 0]); }
   for (const p of b.parts) {
     const ops = p.door === undefined ? [] : [{ at: p.door, w: 1.05, kind: 'door' as const }];
     if (p.axis === 'x') wallRun(b, 'x', b.x, b.z + p.at, p.from, p.to, ops, true, [0, 1]); else wallRun(b, 'z', b.x + p.at, b.z, p.from, p.to, ops, true, [1, 0]);
@@ -178,9 +195,9 @@ export const MODEL_SIZE: Record<string, [number, number, number]> = {
   Barrel_01: [0.56, 0.56, 0.88], Barrel_02: [0.49, 0.48, 0.88], barrel_03: [0.63, 0.64, 0.93], barrel_stove: [0.6, 0.6, 0.86], wooden_crate_01: [0.83, 0.41, 0.35], wooden_crate_02: [1.17, 0.53, 0.46], cardboard_box_01: [0.39, 0.52, 0.34],
   wooden_table_02: [1.13, 0.71, 0.8], round_wooden_table_01: [1.4, 1.4, 1.01], WoodenTable_01: [1.8, 0.66, 0.55], sofa_02: [1.81, 0.82, 0.71], ArmChair_01: [0.85, 0.77, 1.07], Rockingchair_01: [0.71, 0.83, 0.99], vintage_cabinet_01: [2.02, 0.67, 2.24], drawer_cabinet: [1.14, 0.49, 1.88],
   painted_wooden_stool: [0.38, 0.41, 0.58], steel_frame_shelves_01: [1.1, 0.5, 2.14], Shelf_01: [1, 0.26, 2.08], GothicBed_01: [1.49, 2.04, 1.53], portable_generator: [0.82, 0.56, 0.58], power_box_01: [0.38, 0.42, 0.5], old_drill_press: [0.53, 0.61, 1.05], metal_tool_chest: [0.69, 0.41, 0.65],
-  covered_car: [1.79, 4.38, 1.41], electric_stove: [0.5, 0.65, 0.86], small_lpg_tank: [0.41, 0.41, 0.64], wooden_bucket_01: [0.37, 0.34, 0.55], Television_01: [0.6, 0.47, 0.46], bench_vice_01: [0.2, 0.4, 0.27],
+  covered_car: [1.79, 4.38, 1.41], electric_stove: [0.5, 0.65, 0.86], small_lpg_tank: [0.41, 0.41, 0.64], wooden_bucket_01: [0.37, 0.34, 0.55], metal_toolbox: [0.5, 0.25, 0.25], metal_jerrycan: [0.35, 0.18, 0.47], Television_01: [0.6, 0.47, 0.46], bench_vice_01: [0.2, 0.4, 0.27],
 };
-const NAMES: Record<string, string> = { vintage_cabinet_01: 'Cabinet', drawer_cabinet: 'Drawers', steel_frame_shelves_01: 'Shelves', Shelf_01: 'Shelf', metal_tool_chest: 'Tool chest', wooden_crate_01: 'Crate', wooden_crate_02: 'Crate', cardboard_box_01: 'Box', Barrel_01: 'Barrel', Barrel_02: 'Barrel', barrel_03: 'Barrel', electric_stove: 'Stove', covered_car: 'Covered car' };
+const NAMES: Record<string, string> = { metal_toolbox: 'Toolbox', vintage_cabinet_01: 'Cabinet', drawer_cabinet: 'Drawers', steel_frame_shelves_01: 'Shelves', Shelf_01: 'Shelf', metal_tool_chest: 'Tool chest', wooden_crate_01: 'Crate', wooden_crate_02: 'Crate', cardboard_box_01: 'Box', Barrel_01: 'Barrel', Barrel_02: 'Barrel', barrel_03: 'Barrel', electric_stove: 'Stove', covered_car: 'Covered car' };
 let ctxB = -1, ctxX = 0, ctxZ = 0, ctxY: number | null = null, ctxL: Level = 0, ctxD = 0;
 const at = (b: number) => { const q = BUILDINGS[b]; ctxB = b; ctxX = q.x; ctxZ = q.z; ctxY = q.y; ctxL = 0; ctxD = q.danger; };
 const below = (danger: number) => { ctxB = -2; ctxX = 0; ctxZ = 0; ctxY = TUNNEL_Y; ctxL = 1; ctxD = danger; };
@@ -227,6 +244,7 @@ gen('Bunkhouse generator', -1, 5.4); pile('scrap', 6, -5.4, 20); pile('wood', 8.
 at(3);
 put('old_drill_press', -6.2, -4.2); put('metal_tool_chest', -4.8, -4.6, 0, { loot: true }); put('steel_frame_shelves_01', -2.8, -4.6, 0, { loot: true }); put('WoodenTable_01', 0.4, -4.5); put('bench_vice_01', 0.9, -4.4, 0, { dy: 0.55 }); put('Barrel_01', -6.4, 4.2); put('barrel_03', -5.6, 4.4, 0, { loot: true }); put('wooden_crate_02', 5.4, -4.5, 0, { loot: true }); put('drawer_cabinet', 6.5, 1.8, 3, { loot: true }); put('small_lpg_tank', 1.9, 4.4); put('Drill_01', 0.1, -4.4, 0, { dy: 0.55, solid: false });
 hide('Behind the shelves', 6.2, -2.6, 5, -1.6); lamp(-2, 0, 3.2, 3); lamp(4.8, 0, 3.2, 3); lamp(-3, 5.4, 3.2, 3, 'flood'); note(0.2, -4.3, 0.57);
+boxes.push({ x0: ctxX - 2.48, x1: ctxX - 0.52, z0: ctxZ + 0.62, z1: ctxZ + 1.9, y0: BUILDINGS[3].y, y1: BUILDINGS[3].y + 1.55, lvl: 0, mat: 'prop', b: 3, see: true });
 gen('Shed generator', 8.6, 3); pile('metal', -9, 2, 20); pile('metal', -8.8, -1, 14); pile('scrap', 3, 7, 26); pile('fuel', 8.6, 1.6, 3);
 // Pump house, water tower, well.
 at(4);
@@ -242,6 +260,32 @@ note(-3.9, 143, 1.25); pile('wood', -9, 120, 14); pile('scrap', 10, 112, 14);
 /** Unfinished camps left by people who came before. */
 export const CAMPS = [{ x: -96, z: 66 }, { x: 98, z: 62 }, { x: 104, z: -14 }, { x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }];
 for (const [i, c] of CAMPS.entries()) { outside(i > 2 ? 0.75 : 0.3); put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); const y = groundY(c.x, c.z) + 0.1; boxes.push({ x0: c.x - 1, x1: c.x + 1, z0: c.z - 2.28, z1: c.z - 2.12, y0: y - 0.4, y1: y + 2.4, lvl: 0, mat: 'ruin' }, { x0: c.x - 3.08, x1: c.x - 2.92, z0: c.z - 2.2, z1: c.z - 0.2, y0: y - 0.4, y1: y + 1.5, lvl: 0, mat: 'ruin' }); }
+/** Something solid out in the open. */
+const block = (x0: number, z0: number, x1: number, z1: number, h: number, mat = 'prop', see = h < 1.3) => { const y = groundY((x0 + x1) / 2, (z0 + z1) / 2); boxes.push({ x0, x1, z0, z1, y0: y - 1, y1: y + h, lvl: 0, mat, see }); };
+// Chapel: the pews were dragged against the door, and only one side of the room was slept in.
+at(5);
+put('drawer_cabinet', -5.4, -2.6, 1, { loot: true }); put('wooden_table_02', -4.4, 0, 1); put('cardboard_box_01', -5.4, 2.7, 0, { loot: true }); put('wooden_crate_01', 2.2, -3.1, 0, { loot: true }); put('barrel_stove', 4.9, 2.7); put('wooden_bucket_01', 3.9, 2.9); put('vintage_oil_lamp', -4.4, 0, 0, { dy: 0.8, solid: false });
+hide('Under the front pew', -2.4, 2, -2.4, 0.4); for (const [px, pz, w] of [[-2.4, 2, 2.4], [-2.4, -2, 2.4], [-0.6, -2, 2.4], [1.2, 2.1, 2.2], [5.2, -2.1, 2.4]]) boxes.push({ x0: ctxX + px - 0.28, x1: ctxX + px + 0.28, z0: ctxZ + pz - w / 2, z1: ctxZ + pz + w / 2, y0: BUILDINGS[5].y, y1: BUILDINGS[5].y + 0.9, lvl: 0, mat: 'prop', b: 5, see: true });
+for (const g of GRAVES) block(g.x - 0.3, g.z - 0.09, g.x + 0.3, g.z + 0.09, g.h);
+// Hunting cabin: someone waited here for it, and it came.
+at(6);
+put('GothicBed_01', -2.6, 1.5, 0); put('wooden_table_02', 2.6, 2.3); put('painted_wooden_stool', 1.7, 1.6); put('barrel_stove', 3.1, -2.3); put('drawer_cabinet', -2.9, -2.5, 0, { loot: true }); put('wooden_crate_02', -0.9, 2.4, 0, { loot: true }); put('Shelf_01', 3.4, 0.2, 3, { loot: true }); put('vintage_oil_lamp', 2.8, 2.3, 0, { dy: 0.8, solid: false });
+hide('Under the bed', -2.6, 1.5, -1.3, 0.2); outside(0.6); pile('wood', -102, -146, 20); block(-103.1, -147.6, -102.5, -144.4, 1.1);
+// Sawmill: a log is still on the saw.
+at(7);
+put('metal_tool_chest', 6.9, -3.8, 0, { loot: true }); put('steel_frame_shelves_01', 5.2, -4, 0, { loot: true }); put('wooden_crate_02', -6.8, -3.9, 0, { loot: true }); put('WoodenTable_01', 2.6, -3.9); put('bench_vice_01', 3.1, -3.8, 0, { dy: 0.55 }); put('Barrel_01', 7.4, -2.6); put('metal_jerrycan', 7.4, -1.9);
+boxes.push({ x0: ctxX - 5.6, x1: ctxX + 3.4, z0: ctxZ + 0.2, z1: ctxZ + 1.5, y0: BUILDINGS[7].y, y1: BUILDINGS[7].y + 0.95, lvl: 0, mat: 'prop', b: 7, see: true });
+hide('Behind the lumber', -3.4, -3.6, -3.4, -2); boxes.push({ x0: ctxX - 5.2, x1: ctxX - 1.6, z0: ctxZ - 3.1, z1: ctxZ - 2.6, y0: BUILDINGS[7].y, y1: BUILDINGS[7].y + 1.25, lvl: 0, mat: 'prop', b: 7, see: true });
+outside(0.55); pile('wood', 45, -163.5, 40); pile('scrap', 60.5, -168, 18); pile('metal', 60.6, -174, 12); block(37.4, -164.6, 43.4, -162.4, 1.4); block(52, -165.4, 57, -163.4, 1.1);
+// Root cellar: shelves of jars, and a corner where someone hid for a long while.
+at(8);
+put('Shelf_01', -1.5, -2.1, 0, { loot: true }); put('Shelf_01', -0.3, -2.1, 0, { loot: true }); put('wooden_crate_01', -1.3, 1.9, 0, { loot: true }); put('wooden_bucket_01', 0.2, 2.05); put('Barrel_02', 1.4, -1.9);
+hide('Behind the barrel', 1.45, -1.3, 0.6, -0.7);
+// Earth is heaped against it on every side but the door's.
+for (const [x0, z0, x1, z1] of [[-3, -3.5, -2, 3.5], [-2, -3.5, 2, -2.5], [-2, 2.5, 2, 3.5]]) boxes.push({ x0: ctxX + x0, x1: ctxX + x1, z0: ctxZ + z0, z1: ctxZ + z1, y0: BUILDINGS[8].y - 1.5, y1: BUILDINGS[8].y + 1.5, lvl: 0, mat: 'bank' });
+// The truck and the mine.
+outside(0.7); put('wooden_crate_02', TRUCK.x - 3.6, TRUCK.z + 3.4, 0, { loot: true }); put('metal_toolbox', TRUCK.x + 5.7, TRUCK.z + 1.7, 0, { loot: true }); pile('fuel', TRUCK.x + 1.2, TRUCK.z + 2.4, 2); pile('metal', TRUCK.x - 0.6, TRUCK.z + 2.7, 14); block(TRUCK.x - 5, TRUCK.z - 1.25, TRUCK.x + 5, TRUCK.z + 1.25, 2.3);
+outside(0.85); put('metal_tool_chest', MINE.x + 3.1, MINE.z + 2.2, 0, { loot: true }); put('wooden_crate_01', MINE.x - 3.2, MINE.z + 1.4, 1, { loot: true }); put('Barrel_01', MINE.x - 3.4, MINE.z + 2.5); pile('metal', MINE.x + 4.2, MINE.z + 3.6, 24); pile('wood', MINE.x - 4.4, MINE.z + 4.2, 18); block(MINE.x - 3.6, MINE.z - 5, MINE.x + 3.6, MINE.z - 0.4, 3.4); block(MINE.x - 0.5, MINE.z + 1.1, MINE.x + 0.5, MINE.z + 2.7, 1);
 // Tunnels.
 below(0.85);
 for (const [m, x, z] of [['wooden_crate_02', 43.2, 5.5], ['Barrel_02', 49, 5.4], ['wooden_crate_01', 40, -35], ['metal_tool_chest', 52.4, -45.4], ['wooden_crate_02', 40.4, -45.4], ['metal_tool_chest', 71.6, -68.8], ['wooden_crate_01', 1.4, -43.6], ['steel_frame_shelves_01', -3.4, -44.1], ['Barrel_01', -5.6, -36.4]] as const) put(m, x, z, 0, { loot: true });
@@ -252,16 +296,27 @@ hide('Behind the shelves', -4.9, -43.4, -3.8, -42);
 
 // Fence around the ranch, with the gate gap to the south.
 const F = FENCE;
-/** Every standing stretch of fence, as lines on the ground. */
-export const FENCES: [number, number, number, number][] = [[-F, F, -GATE.w / 2 - 0.3, F], [GATE.w / 2 + 0.3, F, F, F]];
-for (const s of ['n', 'w', 'e'] as const) { let from = -F; for (const g of [...GAPS.filter((q) => q.side === s).sort((a, b) => a.at - b.at), { at: F, w: 0 }]) { const to = g.at - g.w / 2; FENCES.push(s === 'n' ? [from, -F, to, -F] : s === 'w' ? [-F, from, -F, to] : [F, from, F, to]); from = g.at + g.w / 2; } }
-for (const [x0, z0, x1, z1] of FENCES)
-  boxes.push({ x0: Math.min(x0, x1) - 0.1, x1: Math.max(x0, x1) + 0.1, z0: Math.min(z0, z1) - 0.1, z1: Math.max(z0, z1) + 0.1, y0: -30, y1: 40, lvl: 0, mat: 'fence', see: true });
-// The end of the world, for anyone who gets that far.
-for (const [x0, z0, x1, z1] of [[-HALF, -HALF, HALF, -EDGE], [-HALF, EDGE, HALF, HALF], [-HALF, -HALF, -EDGE, HALF], [EDGE, -HALF, HALF, HALF]] as const) boxes.push({ x0, x1, z0, z1, y0: -30, y1: 160, lvl: 0, mat: 'edge', see: true });
+/** Old rail fences that nobody mended: along the road in, and around what was the horse paddock. Stretches of them are gone. */
+export const RAILS: [number, number][][] = [[[6.4, 133], [6.2, 125.6]], [[5.9, 120], [5.4, 112], [4.6, 105]], [[-6.4, 133], [-6.6, 128]], [[-7, 118.6], [-7.8, 111], [-8.9, 103], [-10, 96]], [[58, -3], [66, -5], [74, -5.6]], [[80, -1], [85, 7], [85.6, 14]], [[84, 20], [80, 26], [72, 28]], [[64, 27.6], [58.6, 25], [57.4, 19]]]
+  .map((l) => l.flatMap((p, i) => { const q = l[i + 1]; if (!q) return [p]; const n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2.5)); return Array.from({ length: n }, (_, k): [number, number] => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }) as [number, number][]);
+for (const l of RAILS) for (let i = 0; i + 1 < l.length; i++) { const [x0, z0] = l[i], [x1, z1] = l[i + 1], y = groundY((x0 + x1) / 2, (z0 + z1) / 2); boxes.push({ x0: Math.min(x0, x1) - 0.08, x1: Math.max(x0, x1) + 0.08, z0: Math.min(z0, z1) - 0.08, z1: Math.max(z0, z1) + 0.08, y0: y - 1, y1: y + 1.1, lvl: 0, mat: 'rail', see: true, seg: [x0, z0, x1, z1] }); }
+/** What stands about in the yard and by the gate: a hay wagon with a broken wheel, a trough with a hand pump, a swing, a washing line, and a stack of posts for a fence nobody finished. */
+export const WAGON = { x: 12.2, z: 128.5 }, TROUGH = { x: -11.4, z: 126.5 }, SWING = { x: -17.4, z: 57.5 }, LINE = { x: -31, z: 29.6 }, STACK = { x: 9.2, z: 138.6 };
+block(WAGON.x - 1.9, WAGON.z - 0.85, WAGON.x + 1.9, WAGON.z + 0.85, 1.2); block(TROUGH.x - 1, TROUGH.z - 0.38, TROUGH.x + 1, TROUGH.z + 0.38, 0.62); block(STACK.x - 1.1, STACK.z - 0.5, STACK.x + 1.1, STACK.z + 0.5, 0.7); for (const s of [-1, 1]) { block(SWING.x + s * 1.35 - 0.12, SWING.z - 0.12, SWING.x + s * 1.35 + 0.12, SWING.z + 0.12, 2.6, 'post', true); block(LINE.x + s * 3.2 - 0.09, LINE.z - 0.09, LINE.x + s * 3.2 + 0.09, LINE.z + 0.09, 2.1, 'post', true); }
+/** Whether something like that is close by. */
+const cluttered = (x: number, z: number, m: number) => [[WAGON, 2.2], [TROUGH, 1.6], [SWING, 2.4], [LINE, 3.6], [STACK, 1.5]].some(([p, r]) => Math.hypot((p as { x: number }).x - x, (p as { z: number }).z - z) < (r as number) + m) || RAILS.some((l) => l.some((p, i) => i > 0 && Math.abs(p[0] - x) < 4 + m && Math.abs(p[1] - z) < 4 + m && segDist(x, z, [l[i - 1], p]) < m));
+/** Every standing stretch of fence, as a line of posts about 3 m apart. */
+export const FENCES: [number, number][][] = [];
+{
+  let run: [number, number][] = [[GATE.w / 2 + 0.3, F]]; const end = () => { if (run.length > 1) FENCES.push(run); run = []; };
+  for (const [x, z] of FENCE_LINE) { if (Math.abs(x) < 4.4 && z > 100) continue; if (GAPS.some((g) => Math.hypot(g.x - x, g.z - z) < g.w / 2 + 1.1)) end(); else run.push([x, z]); } run.push([-GATE.w / 2 - 0.3, F]); end();
+}
+for (const l of FENCES) for (let i = 0; i + 1 < l.length; i++) { const [x0, z0] = l[i], [x1, z1] = l[i + 1]; boxes.push({ x0: Math.min(x0, x1) - 0.1, x1: Math.max(x0, x1) + 0.1, z0: Math.min(z0, z1) - 0.1, z1: Math.max(z0, z1) + 0.1, y0: -30, y1: 40, lvl: 0, mat: 'fence', see: true, seg: [x0, z0, x1, z1] }); }
+/** Whether a spot belongs to one of the places outside the fence, where nothing else may stand. */
+export const taken = (x: number, z: number, m: number) => !!buildingAt(x, z, m + 2.5) || Math.abs(x - TRUCK.x) < 6 + m && Math.abs(z - TRUCK.z) < 3.4 + m || Math.abs(x - MINE.x) < 4.6 + m && z > MINE.z - 6 - m && z < MINE.z + 6 + m || x > -82 - m && x < -66 + m && z > 157 - m && z < 170 + m || x > 36 - m && x < 62 + m && z > -168 && z < -161 + m;
 const inBed = (x: number, z: number, m: number) => [GARDEN, FIELD].some((g) => Math.abs(x - g.x) < g.w / 2 + m && Math.abs(z - g.z) < g.d / 2 + m);
 /** How thick the woods are here outside the fence, 0 to 1. Deepest in the north and west. */
-export function woods(x: number, z: number) { let w = 0.5 + 0.5 * smooth(0.36, 0.6, fbm(x / 52 + 3, z / 52 + 60, 140, 3)) + 0.3 * smooth(60, -120, x + z * 0.6); for (const c of CLEARINGS) w *= smooth(c.r * 0.82, c.r + 7, Math.hypot(x - c.x, z - c.z)); for (const p of PEAKS) { const h = 1 - Math.hypot(x - p.x, z - p.z) / 46; if (h > 0) w *= 1 - smooth(0, 0.5, h) * 0.86; } return clamp(w, 0, 1); }
+export function woods(x: number, z: number) { let w = (0.5 + 0.5 * smooth(0.36, 0.6, fbm(x / 52 + 3, z / 52 + 60, 140, 3)) + 0.2 * smooth(60, -120, x + z * 0.6)) * trait(x, z, 'trees'); for (const c of CLEARINGS) w *= smooth(c.r * 0.82, c.r + 7, Math.hypot(x - c.x, z - c.z)); for (const p of PEAKS) { const h = 1 - Math.hypot(x - p.x, z - p.z) / 46; if (h > 0) w *= 1 - smooth(0, 0.5, h) * 0.86; } return clamp(w, 0, 1); }
 
 /** How wide and how tall a tree stands. Every one is different: some shot up thin toward the light, some stayed short and full. Only for looks: the trunk you bump into is the same. */
 export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 1, b = (t.r * 23.37) % 1, c = a * a * (3 - 2 * a); return [t.s * (0.8 + b * 0.42) * (1.1 - c * 0.2), Math.min(2.1, t.s * (0.66 + c * 0.86))]; }
@@ -271,21 +326,21 @@ export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 
   const add = (x: number, z: number, gap: number, s: number, k: number) => {
     const cx = Math.floor(x / 5), cz = Math.floor(z / 5); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) return;
     const t: Tree = { x, z, y: groundY(x, z) - 0.15, s, r: r.range(0, 6.283), k }; trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
-    if (Math.abs(x) < EDGE && Math.abs(z) < EDGE) boxes.push(t.box = { x0: x - 0.22 * s, x1: x + 0.22 * s, z0: z - 0.22 * s, z1: z + 0.22 * s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
+    if (reach(x, z) < EDGE + 2) boxes.push(t.box = { x0: x - 0.22 * s, x1: x + 0.22 * s, z0: z - 0.22 * s, z1: z + 0.22 * s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
   };
   for (let i = 0; i < 4200; i++) {
-    const x = r.range(-F, F), z = r.range(-F, F), far = Math.max(Math.abs(x), Math.abs(z));
+    const x = r.range(-F, F), z = r.range(-F, F), far = reach(x, z);
     const grove = fbm(x / 38, z / 38, 40, 3);
     const p = (smooth(92, 146, far) * 0.55 + (grove > 0.56 ? 0.6 : 0.012)) * (Math.hypot(x + 96, z + 52) < 13 ? 0 : 1);
     if (!r.chance(p) || roadDist(x, z) < 5 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || Math.abs(far - F) < 1.6) continue;
-    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || pondEdge(x, z) < 2) continue;
+    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || pondEdge(x, z) < 2 || cluttered(x, z, 1)) continue;
     add(x, z, grove > 0.56 ? 2.9 : 3.4, r.range(0.75, 1.3), r.chance(0.07) ? 2 : r.int(0, 1));
   }
   // The deep woods outside. Old trees stand among thin young ones, close enough that you cannot see far.
   for (let i = 0; i < 60000; i++) {
-    const x = r.range(-LAND + 12, LAND - 12), z = r.range(-LAND + 12, LAND - 12), far = Math.max(Math.abs(x), Math.abs(z)); if (far < F + 1.6) continue; const w = far > EDGE ? 0.55 : woods(x, z);
-    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
-    const old = r.chance(0.16); add(x, z, far > EDGE ? 5.2 : 4.9 - 2 * w, old ? r.range(1.3, 1.62) : r.range(0.55, 1.2), r.chance(0.06) ? 2 : r.int(0, 1));
+    const x = r.range(-LAND + 12, LAND - 12), z = r.range(-LAND + 12, LAND - 12), far = reach(x, z); if (far < F + 1.6) continue; const w = far > EDGE ? 0.55 : woods(x, z);
+    if (!r.chance(w * 0.95) || roadDist(x, z) < 2.6 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || taken(x, z, 1.5) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6)) continue; if (far < EDGE) { const g = slope(x, z); if (Math.hypot(g[0], g[1]) > 1.15) continue; }
+    const old = r.chance(0.16), young = trait(x, z, 'young'); add(x, z, far > EDGE ? 5.2 : 4.9 - 2 * w, (old ? r.range(1.3, 1.62) : r.range(0.55, 1.2)) * (1 - 0.38 * young), r.chance(trait(x, z, 'dead')) ? 2 : r.int(0, 1));
   }
 }
 // Solid ground around the tunnels: walls along every edge of the dug-out shape.
@@ -301,12 +356,12 @@ export const benches = props.filter((p) => p.m === 'bench_vice_01' || p.m === 'o
 export interface Boulder { x: number; z: number; y: number; s: number; r: number; box: Box; /** Up on the mountains there is silver in them. */ rich: boolean }
 export const boulders: Boulder[] = [], digs: { x: number; z: number; y: number; r: number }[] = [];
 {
-  const r = new Rng(55217), clear = (x: number, z: number, m: number) => Math.abs(Math.max(Math.abs(x), Math.abs(z)) - F) > 4 && !inBed(x, z, 1.5) && roadDist(x, z) > 2.4 + m && !buildingAt(x, z, 2.5 + m) && pondEdge(x, z) > 1.5 + m && !CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 5) && Math.hypot(x - TOWER.x, z - TOWER.z) > 6 && Math.hypot(x - WELL.x, z - WELL.z) > 6 && !boxes.some((b) => b.lvl === 0 && x > b.x0 - m - 0.7 && x < b.x1 + m + 0.7 && z > b.z0 - m - 0.7 && z < b.z1 + m + 0.7) && !piles.some((p) => !p.lvl && Math.hypot(p.x - x, p.z - z) < 3) && !digs.some((d) => Math.hypot(d.x - x, d.z - z) < 14);
+  const r = new Rng(55217), clear = (x: number, z: number, m: number) => Math.abs(reach(x, z) - F) > 4 && !taken(x, z, m) && !inBed(x, z, 1.5) && roadDist(x, z) > 2.4 + m && !buildingAt(x, z, 2.5 + m) && pondEdge(x, z) > 1.5 + m && !CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 5) && Math.hypot(x - TOWER.x, z - TOWER.z) > 6 && Math.hypot(x - WELL.x, z - WELL.z) > 6 && !boxes.some((b) => b.lvl === 0 && x > b.x0 - m - 0.7 && x < b.x1 + m + 0.7 && z > b.z0 - m - 0.7 && z < b.z1 + m + 0.7) && !piles.some((p) => !p.lvl && Math.hypot(p.x - x, p.z - z) < 3) && !digs.some((d) => Math.hypot(d.x - x, d.z - z) < 14);
   const stone = (x: number, z: number, s: number, gap: number, rich: boolean) => { if (!clear(x, z, s * 0.6) || boulders.some((b) => Math.hypot(b.x - x, b.z - z) < gap)) return; const y = groundY(x, z) - 0.12, b: Box = { x0: x - 0.5 * s, x1: x + 0.5 * s, z0: z - 0.5 * s, z1: z + 0.5 * s, y0: y - 1, y1: y + 0.72 * s, lvl: 0, mat: 'boulder', see: true }; boxes.push(b); boulders.push({ x, z, y, s, r: r.range(0, 6.283), box: b, rich }); };
   for (let i = 0; i < 4000 && boulders.length < 26; i++) stone(r.range(-F, F), r.range(-F, F), r.range(0.95, 1.5), 17, false);
-  for (const p of PEAKS) for (let i = 0, n = boulders.length; i < 900 && boulders.length < n + (p.h > 30 ? 13 : 8); i++) { const a = r.range(0, 6.283), d = r.range(7, 46), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 3 || groundY(x, z) < p.h * 0.42) continue; const g = slope(x, z); if (Math.hypot(g[0], g[1]) < 0.8 && [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([a, b]) => { const q = slope(x + a, z + b); return Math.hypot(q[0], q[1]) < 0.85; })) stone(x, z, r.range(1, 1.5), 6.5, true); }
+  for (const p of PEAKS) for (let i = 0, n = boulders.length; i < 900 && boulders.length < n + (p.h > 30 ? 13 : 8); i++) { const a = r.range(0, 6.283), d = r.range(7, 46), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (reach(x, z) > EDGE - 3 || groundY(x, z) < p.h * 0.42) continue; const g = slope(x, z); if (Math.hypot(g[0], g[1]) < 0.8 && [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([a, b]) => { const q = slope(x + a, z + b); return Math.hypot(q[0], q[1]) < 0.85; })) stone(x, z, r.range(1, 1.5), 6.5, true); }
   for (let i = 0; i < 4000 && digs.length < 24; i++) { const x = r.range(-F, F), z = r.range(-F, F); if (clear(x, z, 0.6)) digs.push({ x, z, y: groundY(x, z), r: r.range(0, 6.283) }); }
-  for (let i = 0; i < 4000 && digs.length < 36; i++) { const x = r.range(-EDGE + 6, EDGE - 6), z = r.range(-EDGE + 6, EDGE - 6), g = slope(x, z); if (Math.max(Math.abs(x), Math.abs(z)) > F + 4 && Math.hypot(g[0], g[1]) < 0.4 && clear(x, z, 0.6)) digs.push({ x, z, y: groundY(x, z), r: r.range(0, 6.283) }); }
+  for (let i = 0; i < 4000 && digs.length < 36; i++) { const x = r.range(-EDGE + 6, EDGE - 6), z = r.range(-EDGE + 6, EDGE - 6), g = slope(x, z); if (reach(x, z) > F + 4 && Math.hypot(g[0], g[1]) < 0.4 && clear(x, z, 0.6)) digs.push({ x, z, y: groundY(x, z), r: r.range(0, 6.283) }); }
 }
 
 /** Beds for growing potatoes: rows by the farmhouse, and more in the west clearing. */
@@ -317,7 +372,7 @@ export const bushes: { x: number; z: number; y: number; s: number; r: number }[]
 {
   const r = new Rng(90211); for (let i = 0; i < 5000 && bushes.length < 44; i++) {
     const c = r.pick(CLEARINGS), a = r.range(0, 6.283), d = c.r * r.range(0.62, 1.12), wild = r.chance(0.25), x = wild ? r.range(-EDGE + 8, EDGE - 8) : c.x + Math.cos(a) * d, z = wild ? r.range(-EDGE + 8, EDGE - 8) : c.z + Math.sin(a) * d, g = slope(x, z);
-    if (Math.max(Math.abs(x), Math.abs(z)) > EDGE - 4 || Math.abs(Math.max(Math.abs(x), Math.abs(z)) - F) < 3 || Math.hypot(g[0], g[1]) > 0.5 || roadDist(x, z) < 2.6 || inBed(x, z, 1.6) || buildingAt(x, z, 2) || pondEdge(x, z) < 1.5 || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || boxes.some((b) => !b.lvl && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8)) continue;
+    if (reach(x, z) > EDGE - 4 || Math.abs(reach(x, z) - F) < 3 || Math.hypot(g[0], g[1]) > 0.5 || roadDist(x, z) < 2.6 || taken(x, z, 1) || inBed(x, z, 1.6) || buildingAt(x, z, 2) || pondEdge(x, z) < 1.5 || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || boxes.some((b) => !b.lvl && x > b.x0 - 0.8 && x < b.x1 + 0.8 && z > b.z0 - 0.8 && z < b.z1 + 0.8)) continue;
     bushes.push({ x, z, y: groundY(x, z), s: r.range(0.8, 1.25), r: r.range(0, 6.283) });
   }
 }
@@ -326,8 +381,8 @@ export const bushes: { x: number; z: number; y: number; s: number; r: number }[]
 export const sites: { x: number; z: number; y: number }[] = [];
 {
   const r = new Rng(31871), solid = boxes.filter((b) => !b.lvl && b.x1 - b.x0 < 60); for (let i = 0; i < 9000 && sites.length < 26; i++) {
-    const home = sites.length < 6, x = r.range(-1, 1) * (home ? 128 : EDGE - 14), z = r.range(-1, 1) * (home ? 128 : EDGE - 14), far = Math.max(Math.abs(x), Math.abs(z)), d = roadDist(x, z), g = slope(x, z); if (home ? far < 45 : far < FENCE + 9) continue;
-    if (d < 6 || d > (home ? 40 : 13.9) || Math.hypot(g[0], g[1]) > 0.35 || z > 120 && Math.abs(x) < 20 || inBed(x, z, 4) || buildingAt(x, z, 9) || pondEdge(x, z) < 4 || CAMPS.some((c) => Math.hypot(c.x - x, c.z - z) < 24) || sites.some((q) => Math.hypot(q.x - x, q.z - z) < 40) || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || digs.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || solid.some((b) => x > b.x0 - 1.7 && x < b.x1 + 1.7 && z > b.z0 - 1.7 && z < b.z1 + 1.7)) continue;
+    const home = sites.length < 6, x = r.range(-1, 1) * (home ? 128 : EDGE - 14), z = r.range(-1, 1) * (home ? 128 : EDGE - 14), far = reach(x, z), d = roadDist(x, z), g = slope(x, z); if (home ? far < 45 : far < FENCE + 9) continue;
+    if (d < 6 || d > (home ? 40 : 13.9) || Math.hypot(g[0], g[1]) > 0.35 || z > 120 && Math.abs(x) < 20 || inBed(x, z, 4) || taken(x, z, 8) || buildingAt(x, z, 9) || pondEdge(x, z) < 4 || CAMPS.some((c) => Math.hypot(c.x - x, c.z - z) < 24) || sites.some((q) => Math.hypot(q.x - x, q.z - z) < 40) || bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || digs.some((b) => Math.hypot(b.x - x, b.z - z) < 3) || solid.some((b) => x > b.x0 - 1.7 && x < b.x1 + 1.7 && z > b.z0 - 1.7 && z < b.z1 + 1.7)) continue;
     sites.push({ x, z, y: groundY(x, z) });
   }
 }

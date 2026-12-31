@@ -1,7 +1,7 @@
 /** Every morning three things are going on somewhere in the valley, each in a different direction. What and where comes from the seed alone, so every device agrees. */
 import { Rng, hash } from '../core/rng';
 import type { LootId } from '../data/balance';
-import { groundY, sites } from './layout';
+import { groundY, reach, sites } from './layout';
 import { rollLoot } from './loot';
 export type FindKind = 'crows' | 'smoke' | 'cloth';
 export interface Place { kind: FindKind; x: number; z: number; y: number; loot: { item: LootId; x: number; z: number; y: number }[] }
@@ -13,7 +13,7 @@ export function placesOn(seed: number, day: number): Place[] {
   const pool = r.shuffle(sites.map((_, i) => i)).map((i) => sites[i]).filter((s) => !before.some((b) => b.x === s.x && b.z === s.z)), way = (s: { x: number; z: number }) => Math.atan2(s.x, -s.z);
   const apart = (a: number, b: number) => { const d = Math.abs(a - b) % (Math.PI * 2); return Math.min(d, Math.PI * 2 - d); };
   for (const kind of r.shuffle<FindKind>(['crows', 'smoke', 'cloth'])) {
-    const s = pool.find((s) => (kind === 'cloth') === (Math.max(Math.abs(s.x), Math.abs(s.z)) > 175) && !out.some((o) => apart(way(o), way(s)) < 0.95)) ?? pool.find((s) => !out.some((o) => o.x === s.x && o.z === s.z)); if (!s) continue;
+    const s = pool.find((s) => (kind === 'cloth') === (reach(s.x, s.z) > 175) && !out.some((o) => apart(way(o), way(s)) < 0.95)) ?? pool.find((s) => !out.some((o) => o.x === s.x && o.z === s.z)); if (!s) continue;
     const w = WORTH[kind], turn = r.range(0, 6.283), n = r.int(...w.n); out.push({ kind, x: s.x, z: s.z, y: s.y, loot: Array.from({ length: n }, (_, i) => { const a = turn + i / n * 6.283 + r.range(-0.3, 0.3), d = r.range(1.15, 1.5), x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; return { item: rollLoot(r, w.danger, day), x, z, y: groundY(x, z) }; }) });
   }
   if (cache.size > 40) cache.clear(); cache.set(key, out); return out;

@@ -3,7 +3,6 @@ name: Checks
 on:
   push: { branches: [v190] }
 permissions: { contents: read }
-concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -35,12 +34,18 @@ jobs:
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
+      # "old" in front of a job runs it on the code of the released version.
+      - if: startsWith(matrix.job, 'old ')
+        run: git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- src public
       - env: { JOB: "${{ matrix.job }}", URL: 'http://localhost:5188/untitled-ranch-game/' }
         run: |
           mkdir -p shots/m
           node tools/serve.mjs > serve.log 2>&1 &
           npx vite > vite.log 2>&1 &
-          sleep 6; set -- $JOB; node "tools/$1.mjs" "${@:2}" 2>&1 | tee shots/log.txt; exit "${PIPESTATUS[0]}"
+          sleep 6; set -- ${JOB#old }; node "tools/$1.mjs" "${@:2}" 2>&1 | tee shots/log.txt; exit "${PIPESTATUS[0]}"
+      # Small pictures also go into the log, so they can be looked at where files cannot be downloaded.
+      - if: always()
+        run: for f in shots/see/*.jpg; do [ -f "$f" ] && echo "@@IMG $(basename "$f")" && base64 -w 6000 "$f" && echo && echo "@@END"; done; true
       - if: always()
         run: echo "name=$(echo "$JOB" | tr -c 'a-zA-Z0-9\n' '_')" >> "$GITHUB_OUTPUT"
         id: n

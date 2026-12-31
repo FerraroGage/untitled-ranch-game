@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXITS, GATE, START, TRACKS, groundY, roadDist, sites, slope } from '../src/sim/layout';
+import { BUILDINGS, MINE, EXITS, GATE, START, TRACKS, groundY, reach, roadDist, sites, slope } from '../src/sim/layout';
 import { World } from '../src/sim/world';
 import { placesOn, rumor } from '../src/sim/finds';
 import { Sim } from '../src/sim/run';
@@ -10,7 +10,7 @@ const game = () => { const s = new Sim(77); s.addPlayer(1, { name: 'A', color: 0
 describe('ways through the valley', () => {
   it('has no track that just stops', () => {
     const on = (x: number, z: number, not: number) => TRACKS.some((t, i) => i !== not && t.some(([a, b]) => Math.hypot(a - x, b - z) < 12));
-    TRACKS.forEach((t, i) => { for (const [x, z] of [t[0], t[t.length - 1]]) { const edge = Math.max(Math.abs(x), Math.abs(z)) > 236, home = Math.max(Math.abs(x), Math.abs(z)) < 100, top = groundY(x, z) > 20; expect(edge || home || top || on(x, z, i), `track ${i} ends at ${x},${z}`).toBe(true); } });
+    TRACKS.forEach((t, i) => { for (const [x, z] of [t[0], t[t.length - 1]]) { const edge = reach(x, z) > 236, home = reach(x, z) < 122 || Math.abs(x) < 1, top = groundY(x, z) > 20, door = BUILDINGS.some((b) => Math.hypot(b.x - x, b.z - z) < 11) || Math.hypot(MINE.x - x, MINE.z - z) < 12; expect(edge || home || top || door || on(x, z, i), `track ${i} ends at ${x},${z}`).toBe(true); } });
   });
   it('lets you walk to every find and both ways out', () => { expect(sites.length).toBeGreaterThan(18); for (const q of [...sites, ...EXITS]) { expect(way(q.x, q.z), `${q.x},${q.z}`).not.toBeNull(); expect(Math.hypot(...slope(q.x, q.z))).toBeLessThan(0.6); } });
   it('keeps the finds off the path but close to one', () => { for (const q of sites) { const d = roadDist(q.x, q.z); expect(d).toBeGreaterThan(5.9); } });

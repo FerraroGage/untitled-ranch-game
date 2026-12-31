@@ -1,16 +1,18 @@
 /** The small map in the corner. The land is drawn once; each update only turns that picture and puts the marks on top. */
-import { BUILDINGS, CLEARINGS, FENCES, HALF, POND, ROAD, TRACKS, buildingAt, trees } from '../sim/layout';
+import { BUILDINGS, CLEARINGS, EDGE_LINE, FENCES, HALF, MINE, POND, ROAD, TRACKS, TRUCK, buildingAt, regionAt, trees } from '../sim/layout';
 export interface Mark { x: number; z: number; c: string; round?: boolean }
 const K = 2, W = HALF * 2 * K;
 let land: HTMLCanvasElement | null = null;
 function draw() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d')!, X = (v: number) => (v + HALF) * K; x.fillStyle = '#1b2119'; x.fillRect(0, 0, W, W);
-  x.fillStyle = '#2b3224'; for (const c of CLEARINGS) { x.beginPath(); x.arc(X(c.x), X(c.z), c.r * K, 0, 7); x.fill(); }
+  const cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d')!, X = (v: number) => (v + HALF) * K; x.fillStyle = '#0c0f0b'; x.fillRect(0, 0, W, W);
+  // The land in its real outline, each part of the valley in its own shade.
+  const out = () => { x.beginPath(); EDGE_LINE.forEach(([a, b], i) => i ? x.lineTo(X(a), X(b)) : x.moveTo(X(a), X(b))); x.closePath(); }; x.save(); out(); x.clip(); const TINT = ['#1f2619', '#262b1c', '#221d18', '#2a2f1d', '#141c18', '#24241a', '#24262a', '#2b261c', '#16201a'], q = 6; for (let j = -HALF; j < HALF; j += q) for (let i = -HALF; i < HALF; i += q) { x.fillStyle = TINT[regionAt(i + q / 2, j + q / 2)]; x.fillRect(X(i), X(j), q * K + 1, q * K + 1); } x.restore(); x.strokeStyle = '#4d5240'; x.lineWidth = 3; out(); x.stroke();
+  x.fillStyle = '#343b28'; for (const c of CLEARINGS) { x.beginPath(); x.arc(X(c.x), X(c.z), c.r * K, 0, 7); x.fill(); }
   x.fillStyle = '#10150f'; for (const t of trees) { if (buildingAt(t.x, t.z)) continue; x.beginPath(); x.arc(X(t.x), X(t.z), 3.4, 0, 7); x.fill(); }
   const line = (p: readonly (readonly number[])[], w: number, c: string) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(X(a), X(b)) : x.moveTo(X(a), X(b))); x.stroke(); }; x.lineJoin = x.lineCap = 'round';
-  for (const t of TRACKS) line(t, 4, '#4a4636'); line(ROAD, 9, '#5c5643'); for (const [a, b, c, d] of FENCES) line([[a, b], [c, d]], 2, '#8a8068');
+  for (const t of TRACKS) line(t, 4, '#4a4636'); line(ROAD, 9, '#5c5643'); for (const f of FENCES) line(f, 2, '#8a8068');
   x.fillStyle = '#2f4a56'; x.beginPath(); x.arc(X(POND.x), X(POND.z), POND.r * K, 0, 7); x.fill();
-  for (const b of BUILDINGS) { x.fillStyle = '#c9bfa4'; x.fillRect(X(b.x - b.w / 2), X(b.z - b.d / 2), b.w * K, b.d * K); } return cv;
+  for (const b of BUILDINGS) { x.fillStyle = '#c9bfa4'; x.fillRect(X(b.x - b.w / 2), X(b.z - b.d / 2), b.w * K, b.d * K); } for (const p of [TRUCK, MINE]) { x.beginPath(); x.arc(X(p.x), X(p.z), 5, 0, 7); x.fill(); } return cv;
 }
 export class MiniMap {
   private last = ''; private t = 0;

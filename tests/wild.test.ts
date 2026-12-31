@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BEASTS, DRESS, FARM, FOOD, GEAR, LOOT, NO_GEAR, NO_UPGRADES, SURVIVAL, TIME, WORK, type GunId } from '../src/data/balance';
 import { Sim } from '../src/sim/run';
 import { type Beast, roams } from '../src/sim/wildlife';
-import { EDGE, boulders, boxes, bushes, containers, groundY, plots, slope } from '../src/sim/layout';
+import { EDGE, boulders, boxes, bushes, containers, groundY, plots, reach, slope } from '../src/sim/layout';
 import { fillContainer } from '../src/sim/loot';
 import { fromHost, validCmd } from '../src/net/protocol';
 import { exportSave, importSave, loadSave, newSave } from '../src/save/save';
@@ -21,8 +21,8 @@ const hunt = (kind: 0 | 1, d: number, g: GunId) => {
 describe('animals', () => {
   it('are the same for the same seed, and there are enough of them', () => { const k = (s: Sim) => JSON.stringify(s.wild.list.map((b) => [b.kind, b.x, b.z])), a = new Sim(8), b = new Sim(8); go(a, 20); go(b, 20); expect(k(a)).toBe(k(b)); expect(k(a)).not.toBe(k(new Sim(9))); for (const kind of [0, 1]) expect(new Sim(3).wild.list.filter((q) => q.kind === kind).length).toBe(BEASTS[kind].day); });
   it('never end up in walls, on steep ground or off the map, however long and however scared', () => {
-    const solid = boxes.filter((b) => !b.lvl && b.mat !== 'floor' && b.mat !== 'ceiling'), bad: string[] = []; let moved = 0;
-    for (const seed of [1, 2, 3]) { const { s, p } = make({}, seed); at(s, p, 0, 139); const from = new Map(s.wild.list.map((b) => [b.id, [b.x, b.z]])); for (let i = 0; i < 400; i++) { if (i % 40 === 0) { const b = s.wild.list[i % s.wild.list.length]; s.wild.hear(s, b.x + 5, b.z + 3, 0, 230, 1); } go(s, 1); for (const b of s.wild.list) { const g = slope(b.x, b.z); if (Math.max(Math.abs(b.x), Math.abs(b.z)) > EDGE || Math.hypot(...g) > 1.35 || !roams(s.world, b.x, b.z) || Math.abs(b.y - groundY(b.x, b.z)) > 0.6 || solid.some((q) => b.x > q.x0 && b.x < q.x1 && b.z > q.z0 && b.z < q.z1 && b.y + 0.5 > q.y0 && b.y + 0.1 < q.y1)) bad.push(`${seed} ${b.kind} ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); } } for (const b of s.wild.list) { const f = from.get(b.id); if (f && Math.hypot(b.x - f[0], b.z - f[1]) > 5) moved++; } }
+    const solid = boxes.filter((b) => !b.lvl && b.mat !== 'floor' && b.mat !== 'ceiling' && !b.seg), bad: string[] = []; let moved = 0;
+    for (const seed of [1, 2, 3]) { const { s, p } = make({}, seed); at(s, p, 0, 139); const from = new Map(s.wild.list.map((b) => [b.id, [b.x, b.z]])); for (let i = 0; i < 400; i++) { if (i % 40 === 0) { const b = s.wild.list[i % s.wild.list.length]; s.wild.hear(s, b.x + 5, b.z + 3, 0, 230, 1); } go(s, 1); for (const b of s.wild.list) { const g = slope(b.x, b.z); if (reach(b.x, b.z) > EDGE || Math.hypot(...g) > 1.35 || !roams(s.world, b.x, b.z) || Math.abs(b.y - groundY(b.x, b.z)) > 0.6 || solid.some((q) => b.x > q.x0 && b.x < q.x1 && b.z > q.z0 && b.z < q.z1 && b.y + 0.5 > q.y0 && b.y + 0.1 < q.y1)) bad.push(`${seed} ${b.kind} ${b.x.toFixed(1)} ${b.z.toFixed(1)}`); } } for (const b of s.wild.list) { const f = from.get(b.id); if (f && Math.hypot(b.x - f[0], b.z - f[1]) > 5) moved++; } }
     expect(bad).toEqual([]); expect(moved).toBeGreaterThan(20);
   }, 60000);
   it('hear a runner far off, and let a creeping player much closer', () => {
