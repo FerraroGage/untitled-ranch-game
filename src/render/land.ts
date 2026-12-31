@@ -1,7 +1,8 @@
 /** The ground as drawn: square pieces that get simpler with distance, one coarse sheet for everything far off, and mountains nobody can reach. */
+import { AIR, U } from './kit';
 import * as THREE from 'three';
 import { FENCE, LAND, groundY, woods } from '../sim/layout';
-import { fbm, noise2, smooth } from '../core/rng';
+import { clamp, fbm, noise2, smooth } from '../core/rng';
 import type { Culler } from './cull';
 export const PIECE = 50; const N = LAND * 2 / PIECE;
 /** Heights of every piece, a little smoother than the real ground on phones. Grass stands on these, or short blades would sink out of sight. */
@@ -39,22 +40,36 @@ export class Terrain {
     const R = this.near / Math.min(1.5, cut); this.tris = 0; for (const p of this.list) { const d = Math.hypot(Math.max(0, Math.abs(p.x - c.x) - PIECE / 2), Math.max(0, Math.abs(p.z - c.z) - PIECE / 2)), on = d < R + 14 && c.sees(p.x, p.y, p.z, p.r); p.m.visible = on; if (!on) continue; const l = d < R * 0.3 ? 0 : d < R * 0.62 ? 1 : 2; this.tris += p.parts[l][1] / 3; if (l !== p.l) { p.l = l; p.m.geometry.setDrawRange(p.parts[l][0], p.parts[l][1]); } }
   }
 }
-/** How high the far mountains stand. */
-function far(x: number, z: number) { const d = Math.hypot(x, z), rise = smooth(330, 980, d); let r = 0, a = 0.55, f = 1 / 430; for (let i = 0; i < 7; i++) { const q = 1 - Math.abs(noise2(x * f + 40, z * f + 17, 300 + i) * 2 - 1); r += q * q * a; a *= 0.47; f *= 2.07; } return 18 + rise * (60 + 430 * Math.pow(r, 1.7)) * (0.72 + 0.5 * noise2(x / 700 + 9, z / 700, 77)); }
+const hash = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+/** How high the far mountains stand. Steep places take on less of the finer shapes, the way water and ice wear real ones: sharp ribs above, smooth slopes and valleys below. */
+function far(x: number, z: number, n = 9) {
+  const d = Math.hypot(x, z), rise = smooth(330, 1050, d); let px = x / 560 + 11.3, pz = z / 560 + 4.7, a = 0.5, s = 0, dx = 0, dz = 0;
+  for (let o = 0; o < n; o++) { const i = Math.floor(px), j = Math.floor(pz), u = px - i, v = pz - j, U = u * u * u * (u * (u * 6 - 15) + 10), V = v * v * v * (v * (v * 6 - 15) + 10), A = hash(i, j), B = hash(i + 1, j), C = hash(i, j + 1), D = hash(i + 1, j + 1), k = A - B - C + D; dx += 30 * u * u * (u * (u - 2) + 1) * (B - A + k * V); dz += 30 * v * v * (v * (v - 2) + 1) * (C - A + k * U); s += a * (A + (B - A) * U + (C - A) * V + k * U * V) / (1 + dx * dx + dz * dz); a *= 0.5; const q = (px * 0.8 - pz * 0.6) * 2; pz = (px * 0.6 + pz * 0.8) * 2; px = q; }
+  return 14 + rise * (50 + 640 * Math.pow(Math.max(0, s), 1.15) * (0.7 + 0.6 * noise2(x / 700 + 9, z / 700, 77)));
+}
 /** A ring of real mountains around the valley, drawn right behind the sky, farthest first. */
 export class Mountains {
   mesh: THREE.Mesh; private u = { light: { value: new THREE.Color() }, air: { value: new THREE.Color() }, haze: { value: 0.001 }, to: { value: new THREE.Vector3(0, 1, 0) }, low: { value: 0 } };
-  constructor(turns: number, rows: number, rock: THREE.Texture) {
-    const pos: number[] = [], nor: number[] = [], idx: number[] = []; for (let j = 0; j <= rows; j++) { const r = 1500 - (1500 - 300) * Math.pow(j / rows, 0.85); for (let i = 0; i <= turns; i++) { const a = i / turns * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r, e = 5; pos.push(x, far(x, z), z); const n = new THREE.Vector3(far(x - e, z) - far(x + e, z), 2 * e, far(x, z - e) - far(x, z + e)).normalize(); nor.push(n.x, n.y, n.z); if (i < turns && j < rows) { const k = j * (turns + 1) + i, d = k + turns + 1; idx.push(k, k + 1, d, k + 1, d + 1, d); } } }
+  constructor(turns: number, rows: number, rock: THREE.Texture, fine = false) {
+    // The way every spot faces, worked out far finer than the shape itself: gullies and ribs cost nothing to draw this way.
+    const FW = 1536, FH = 256, face = new Uint8Array(fine ? FW * FH * 4 : 4); if (fine) { const hs = new Float32Array(FW * (FH + 1)), rad = (j: number) => 1500 - 1200 * Math.pow(j / FH, 0.85);
+      for (let j = 0; j <= FH; j++) for (let i = 0; i < FW; i++) { const a = i / FW * Math.PI * 2, r = rad(j), x = Math.cos(a) * r, z = Math.sin(a) * r, h = far(x, z); hs[j * FW + i] = h; }
+      for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const a = i / FW * Math.PI * 2, r = rad(j), dr = rad(j + 1) - r, da = r * Math.PI * 2 / FW, h = hs[j * FW + i], gr = (hs[(j + 1) * FW + i] - h) / dr, ga = (hs[j * FW + (i + 1) % FW] - hs[j * FW + (i + FW - 1) % FW]) / (2 * da), nx = -(gr * Math.cos(a) - ga * Math.sin(a)), nz = -(gr * Math.sin(a) + ga * Math.cos(a)), l = Math.hypot(nx, 1, nz), k = (j * FW + i) * 4, hol = (hs[Math.min(FH, j + 2) * FW + i] + hs[Math.max(0, j - 2) * FW + i] + hs[j * FW + (i + 3) % FW] + hs[j * FW + (i + FW - 3) % FW]) / 4 - h; face[k] = (nx / l * 0.5 + 0.5) * 255; face[k + 1] = 255 / l; face[k + 2] = (nz / l * 0.5 + 0.5) * 255; face[k + 3] = clamp(128 + hol * 9, 0, 255); } }
+    const ft = new THREE.DataTexture(face, fine ? FW : 1, fine ? FH : 1); ft.wrapS = THREE.RepeatWrapping; ft.magFilter = THREE.LinearFilter; ft.minFilter = THREE.LinearMipmapLinearFilter; ft.generateMipmaps = true; ft.anisotropy = 8; ft.needsUpdate = true;
+    const pos: number[] = [], nor: number[] = [], idx: number[] = []; for (let j = 0; j <= rows; j++) { const r = 1500 - (1500 - 300) * Math.pow(j / rows, 0.85); for (let i = 0; i <= turns; i++) { const a = i / turns * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r, e = 5; pos.push(x, far(x, z, 7), z); const n = new THREE.Vector3(far(x - e, z) - far(x + e, z), 2 * e, far(x, z - e) - far(x, z + e)).normalize(); nor.push(n.x, n.y, n.z); if (i < turns && j < rows) { const k = j * (turns + 1) + i, d = k + turns + 1; idx.push(k, k + 1, d, k + 1, d + 1, d); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...this.u, rock: { value: rock } }, vertexShader: 'varying vec3 w; varying vec3 n; void main(){ w=position; n=normal; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position-cameraPosition,1.); gl_Position=p.xyww; }',
-      fragmentShader: `varying vec3 w; varying vec3 n; uniform sampler2D rock; uniform vec3 light,air,to; uniform float haze;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...this.u, uSunD: U.uSunD, uSunC: U.uSunC, rock: { value: rock }, face: { value: ft } }, defines: fine ? { FINE: 1 } : {}, vertexShader: 'varying vec3 w; varying vec3 n; void main(){ w=position; n=normal; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position-cameraPosition,1.); gl_Position=p.xyww; }',
+      fragmentShader: `varying vec3 w; varying vec3 n; ${AIR} uniform sampler2D rock,face; uniform vec3 light,air,to; uniform float haze;
       float hg(vec2 p){ return texture2D(rock,p/260.).g+texture2D(rock,p.yx/83.+.3).g*.5+texture2D(rock,p/31.+.7).g*.22; }
       void main(){ float d=distance(w,cameraPosition), e=2.2+d*.0022; vec2 p=w.xz+vec2(w.y*.55,-w.y*.4); float a=hg(p), ax=hg(p+vec2(e,0.)), az=hg(p+vec2(0.,e));
-        vec3 N=normalize(n), M=normalize(N+vec3(a-ax,0.,a-az)*(3.4/e)*vec3(2.6,0.,2.6)); float t=a/1.72, h=w.y+(t-.35)*150.;
+        vec3 N=normalize(n), M=normalize(N+vec3(a-ax,0.,a-az)*(3.4/e)*vec3(2.6,0.,2.6)); float hol=.5;
+        #ifdef FINE
+        { float an=atan(w.z,w.x)/6.2831853; vec2 fu=vec2(an,pow(clamp((1500.-length(w.xz))/1200.,0.,1.),1.17647)); vec2 fx=vec2(fract(an),fu.y); vec4 fc=textureGrad(face,fx,vec2(length(vec2(dFdx(w.x),dFdx(w.z)))/(6.28*length(w.xz)),0.),vec2(0.,length(vec2(dFdy(w.x),dFdy(w.z)))/1200.)); N=normalize(vec3(fc.r*2.-1.,fc.g,fc.b*2.-1.)); hol=fc.a; M=normalize(N+vec3(a-ax,0.,a-az)*(4.2/e)*vec3(2.6,0.,2.6)); }
+        #endif
+        float t=a/1.72, h=w.y+(t-.35)*150.;
         vec3 wood=vec3(.019,.026,.017)*(.4+1.6*t), stone=vec3(.1,.098,.096)*(.3+2.*t), snow=vec3(.5,.53,.58);
-        vec3 k=mix(wood,stone,smoothstep(105.,190.,h+(1.-M.y)*120.)); k=mix(k,snow,smoothstep(215.,330.,h)*smoothstep(.5,.72,M.y+(t-.35)*.35));
-        vec3 q=k*(light*max(0.,dot(M,to))*1.25+air*(.55+.6*M.y)); float f=exp(-d*haze)*mix(.6,1.,smoothstep(20.,200.,w.y)); gl_FragColor=vec4(mix(air,q,f),1.); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = -9; this.mesh.updateMatrixWorld(true); this.mesh.matrixAutoUpdate = false;
+        vec3 k=mix(wood,stone,smoothstep(105.,190.,h+(1.-M.y)*120.)); { float s_=smoothstep(150.,330.,h+(hol-.5)*120.); k=mix(k,snow*.8,s_*smoothstep(1.-.52*s_,1.-.3*s_,M.y+(hol-.5)*.35+(t-.35)*.25)); }
+        vec3 q=k*(light*max(0.,dot(M,to))*smoothstep(-.12,.22,dot(normalize(n),to))*.62+air*vec3(.8,.93,1.2)*(.5+.6*M.y))*mix(1.25,.7,hol); float f=exp(-d*haze)*mix(.72,1.,smoothstep(20.,170.,w.y)); gl_FragColor=vec4(mix(air_(air,normalize(w-cameraPosition)),q,f),1.); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = -9; this.mesh.updateMatrixWorld(true); this.mesh.matrixAutoUpdate = false;
   }
-  update(sun: THREE.DirectionalLight, to: THREE.Vector3, air: THREE.Color, fog: number, rain: number) { this.u.light.value.copy(sun.color).multiplyScalar(sun.intensity * 0.9); this.u.air.value.copy(air); this.u.to.value.copy(to); this.u.haze.value = 0.00035 + fog * fog * 0.0062 + rain * 0.0035; this.mesh.visible = fog + rain < 1.3; }
+  update(sun: THREE.DirectionalLight, to: THREE.Vector3, air: THREE.Color, fog: number, rain: number) { this.u.light.value.copy(sun.color).multiplyScalar(sun.intensity * 0.9); this.u.air.value.copy(air); this.u.to.value.copy(to); this.u.haze.value = 0.00022 + fog * fog * 0.0058 + rain * 0.0035; this.mesh.visible = fog + rain < 1.3; }
 }
