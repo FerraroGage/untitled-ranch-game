@@ -110,3 +110,4 @@ dl{display:grid;grid-template-columns:1fr auto;margin:10px 0;gap:0 18px}dt,dd{ma
 .strip .tops{overflow-x:auto;scrollbar-width:none}.strip .tops::-webkit-scrollbar{display:none}.strip .tops button{flex:none}.strip .bits .on.poor small{color:#b3311a}
 .touch .strip .tops button{padding:5px 9px;font-size:15px}.touch .strip .tops .mat{font-size:13px;gap:5px}.touch.touch .building .says{bottom:auto;top:27%}
 @media (max-width:760px){.touch .strip .tops{gap:2px}.touch .strip .tops button{padding:5px 6px;font-size:14px}.touch .strip .tops .mat{font-size:12px;gap:4px}}
+@media (max-width:760px){.touch .strip .tops .mat{flex-direction:column;gap:0;font-size:11px;line-height:1.05;align-items:center;min-width:42px}}
