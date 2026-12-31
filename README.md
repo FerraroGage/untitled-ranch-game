@@ -19,15 +19,17 @@ All versions play together. The Windows and Android versions update themselves f
 
 ## How it works
 
-A day lasts about eight minutes and a night about six. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep the pot. Stay and the next night pays more. Die and you lose the pot, your loot and the gear you brought.
+A day lasts about eight minutes and a night about four and a half. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep the pot. Stay and the next night pays more. Die and you lose the pot, your loot and the gear you brought.
 
-It cannot be killed. It hears you, sees your light and remembers where you were.
+It cannot be killed, and it always knows roughly where you are. Its eyes glow, so watch the tree line.
+
+Your health is three bandages. Each hit from the creature takes one. A long fall, an empty stomach or the cold takes half.
 
 Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood from trees, scrap from soft soil, metal from rusty boulders. Every swing can be heard.
 
 Beyond the fence are woods, clearings and two mountains. Deer and hares feed there, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
-Pick an outfit and one of six classes at the campfire before you go in. Build shelters from walls, roofs, stairs, spikes and lanterns, or strengthen the ones you have.
+Pick an outfit and one of six classes at the campfire before you go in. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs to spikes and lanterns, or strengthen what already stands.
 
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
@@ -44,6 +46,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Flashlight | F | X | Torch button |
 | Build | B | LB | Hammer button |
 | Backpack | Tab | Y | Bag button |
+| Map | M | In the backpack | Map button |
 | Change gun, shoot | Q, left mouse | RB, RT | Gun button, target button |
 | Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
 | Make things | K | In the backpack | In the backpack |
@@ -66,7 +69,7 @@ npm run build
 ## Known problems
 
 - Players connect directly to each other. Some school, work and mobile networks block that, and the game says so when it happens.
-- It has not been tried on a real iPhone, iPad or Android phone yet.
+- Everyone in a group needs the same version. The game says so if they differ.
 - Gamepad support has not been tried with a real gamepad.
 
 ## License and credits

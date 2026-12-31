@@ -71,3 +71,9 @@ Choices made while building, so they can be changed later.
 - **Auto holds a frame rate.** You say how smooth, and the game keeps giving up the things you notice least until it gets there: glow, haze, far detail, then sharpness. If a smaller picture does not make it faster, it goes back to the sharp one. It remembers what worked for the next start.
 - **Sound comes first on phones.** Only the echo of the room you are in is worked out, and fewer sounds play at once, because broken sound is worse than plain sound.
 - **Tips are short visits.** A tip stays 4 to 8 seconds, depending on its length, and never comes back.
+- **Three bandages are your health.** The creature takes a whole one with each hit. A long fall, an empty stomach, the cold and a bear trap take half. Hunger never takes the last half, so it cannot kill you by itself.
+- **The creature always knows where you are.** It keeps coming back to look, and hiding buys time, not safety. A rattle can still draws it away for a moment. Its eyes give off their own light, so you can see it coming.
+- **The map is live and there is a compass.** The compass shows the box, the ways out and your friends. The map shows the same and where you are. The creature is on neither.
+- **Nights are shorter**, 4.5 minutes instead of 6, because the creature now leaves fewer quiet stretches.
+- **Containers open.** Drawers slide, lids lift and doors swing while you search, and stay ajar after, so you can see what has been searched.
+- **Building picks the next piece for you.** Easy is on when you open building: look down for a floor, ahead for walls, up for a roof, and hold. It leaves the last side for a door and picks the material you have. The full list of pieces is one tap away.
