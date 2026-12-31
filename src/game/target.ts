@@ -6,7 +6,6 @@ import { LOOT, type LootId } from '../data/balance';
 import { canon, cellCenter, swaps, isEdge, isTrap, maxHp, type Piece } from '../sim/building';
 import type { Self } from '../net/protocol';
 import type { Client } from '../net/client';
-import { NOTES } from '../sim/story';
 export interface Target { key: string; text: string; hold: number; cmd: Cmd; x: number; y: number; z: number; tap?: Cmd; kind: string }
 const CUT = trees.map((t, i) => ({ t, i })).filter((q) => q.t.box);
 const NAMES: Record<string, string> = { scrap: 'scrap', wood: 'wood', metal: 'metal', fuel: 'fuel can' };
@@ -15,12 +14,12 @@ export function findTarget(c: Client, yaw: number, pitch: number, searched: Set<
   const ex = c.eyeX, ey = c.eyeY + (c.self.stance ? PLAYER.crouchEye : PLAYER.eye), ez = c.eyeZ, cp = Math.cos(pitch), dx = -Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(yaw) * cp, s = c.slow, day = c.fast.phase === 'day'; let best: Target | null = null, score = 0.62;
   const add = (x: number, y: number, z: number, reach: number, size: number, t: () => Omit<Target, 'x' | 'y' | 'z'> | null) => { const ax = x - ex, ay = y - ey, az = z - ez, d = Math.hypot(ax, ay, az), flat = Math.hypot(ax, az); if (flat > reach) return; const along = Math.max(0.05, ax * dx + ay * dy + az * dz), off = Math.sqrt(Math.max(0, d * d - along * along)), q = (ax * dx + ay * dy + az * dz < 0 ? -1 : 1) * (1 - Math.max(0, off - size) / (0.55 + d * 0.22)) - flat * 0.045; if (q > score) { const v = t(); if (v) { score = q; best = { ...v, x, y, z }; } } };
   for (const p of c.fast.players) if (p.id !== c.id && p.st === 'down' && p.lvl === me.lvl) add(p.x, p.y + 0.4, p.z, 3, 0.7, () => ({ key: 'r' + p.id, kind: 'revive', text: `Help ${p.name} up`, hold: PLAYER.reviveTime * c.mods.revive, cmd: { c: 'revive', id: p.id } }));
-  for (const n of s.notes) if (n.lvl === me.lvl) add(n.x, n.y, n.z, 2.5, 0.16, () => ({ key: 'n' + n.id, kind: 'note', text: NOTES.find((q) => q.id === n.note)?.tape ? 'Play the tape' : 'Read', hold: 0, cmd: { c: 'note', id: n.id } }));
-  for (const d of s.drops) if (d.lvl === me.lvl) add(d.x, d.y + 0.1, d.z, 2.8, 0.25, () => ({ key: 'd' + d.id, kind: 'pickup', text: `Take ${LOOT[d.item as LootId]?.name.toLowerCase() ?? 'it'}`, hold: 0, cmd: { c: 'pickup', id: d.id } }));
+  for (const d of s.drops) if (d.lvl === me.lvl) add(d.x, d.y + 0.1, d.z, 2.8, 0.25, () => ({ key: 'd' + d.id, kind: 'pickup', text: d.n ? `Take ${d.n} ${d.item}` : `Take ${LOOT[d.item as LootId]?.name.toLowerCase() ?? 'it'}`, hold: 0, cmd: { c: 'pickup', id: d.id } }));
   for (const k of containers) if (k.lvl === me.lvl) add(k.x, k.y, k.z, 2.75, 0.42, () => { const empty = searched.has(k.id) || s.searched.includes(k.id); return empty ? null : { key: 'c' + k.id, kind: 'search', text: `Search ${k.name.toLowerCase()}`, hold: 1.25 * c.mods.search, cmd: { c: 'search', id: k.id } }; });
   piles.forEach((p, i) => { if (p.lvl === me.lvl && s.piles[i] > 0) add(p.x, p.y + 0.4, p.z, 3.4, 0.8, () => ({ key: 'p' + i, kind: 'pile', text: p.mat === 'fuel' ? 'Take a fuel can' : `Gather ${NAMES[p.mat]}`, hold: p.mat === 'fuel' ? 0.5 : 0.85, cmd: { c: 'pile', id: i } })); });
-  for (const h of hides) if (h.lvl === me.lvl) add(h.x, h.y + 0.5, h.z, 2.3, 0.5, () => ({ key: 'h' + h.id, kind: 'hide', text: h.name.toLowerCase().startsWith('under') || h.name.toLowerCase().startsWith('in') || h.name.toLowerCase().startsWith('behind') ? `Hide ${h.name.toLowerCase()}` : `Hide: ${h.name.toLowerCase()}`, hold: 0.45, cmd: { c: 'hide', id: h.id } }));
+  for (const h of hides) if (h.lvl === me.lvl) add(h.x, h.y + 0.5, h.z, 2.3, 0.5, () => ({ key: 'h' + h.id, kind: 'hide', text: hidden(c, h) || (h.name.toLowerCase().startsWith('under') || h.name.toLowerCase().startsWith('in') || h.name.toLowerCase().startsWith('behind') ? `Hide ${h.name.toLowerCase()}` : `Hide: ${h.name.toLowerCase()}`), hold: 0.45, cmd: { c: 'hide', id: h.id } }));
   for (const h of hatches) { const down = me.lvl === 0, x = down ? h.ax : h.bx, z = down ? h.az : h.bz; add(x, (down ? groundOr(x, z) : -8.4) + 0.3, z, 2.9, 0.85, () => ({ key: 'hatch' + h.id, kind: 'hatch', text: down ? 'Climb down' : 'Climb up', hold: 0.6, cmd: { c: 'hatch', id: h.id } })); }
+  for (const q of c.build.pieces.values()) if (q.k === 'workbench' && !me.lvl) { const [x, z] = cellCenter(q.gx, q.gz); add(x, q.y + 0.9, z, 2.8, 0.7, () => ({ key: 'wb' + q.id, kind: 'bench', text: 'Use the workbench', hold: 0, cmd: { c: 'stop' } })); }
   benches.forEach((v, i) => { if (v.lvl === me.lvl) add(v.x, v.y + 0.15, v.z, 2.6, 0.45, () => ({ key: 'w' + i, kind: 'bench', text: 'Use the workbench', hold: 0, cmd: { c: 'stop' } })); });
   if (!me.lvl) {
     // Work with tools. Without the right one, looking straight at the thing says what it takes.
@@ -44,6 +43,8 @@ export function findTarget(c: Client, yaw: number, pitch: number, searched: Set<
   return best;
 }
 const groundOr = (x: number, z: number) => buildingAt(x, z)?.y ?? groundY(x, z);
+/** Says who is already in a hiding place, and whether there is room beside them. */
+function hidden(c: Client, h: { x: number; z: number; lvl: number; name: string; fits: number }): string { const l = (c.fast?.players ?? []).filter((q) => q.hide && q.id !== c.id && q.lvl === h.lvl && Math.hypot(q.x - h.x, q.z - h.z) < 0.6); return !l.length ? '' : l.length >= h.fits ? `Taken by ${l.map((q) => q.name).join(' and ')}` : `Hide ${h.name.toLowerCase()} with ${l[0].name}`; }
 export interface Ghost { ok: boolean; why: string; piece: (Pick<Piece, 'k' | 'gx' | 'gz' | 'gy' | 'r' | 'y'> & { t: Tier; ok: boolean }) | null; cmd: Cmd | null; board?: string; /** What a click does here, when it is not simply placing. */ note?: string }
 /** Snaps to the valid spot closest to where you look, so one thumb is enough. */
 export function findGhost(c: Client, yaw: number, pitch: number, k: PieceKind, tier: Tier, rot: number): Ghost | null {

@@ -49,7 +49,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Map | M | In the backpack | Map button |
 | Change gun, shoot | Q, left mouse | RB, RT | Gun button, target button |
 | Aim, reload | Right mouse, R | LT, d-pad down | Reload button |
-| Make things | K | In the backpack | In the backpack |
+| Craft | K | In the backpack | In the backpack |
 
 To play with friends, tap Play with friends. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
 

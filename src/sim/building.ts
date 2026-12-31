@@ -25,7 +25,7 @@ export class Build {
   load(list: Piece[]) { this.pieces.clear(); this.index.clear(); for (const p of list) { this.pieces.set(p.id, p); this.index.set(keyOf(p), p); this.next = Math.max(this.next, p.id + 1); } }
   /** Where a new piece would sit, or the reason it cannot go there. */
   check(k: PieceKind, gx: number, gz: number, gy: number, r: number): { ok: true; piece: Omit<Piece, 'id' | 't' | 'hp'> } | { ok: false; why: string } {
-    if (isEdge(k)) [gx, gz, r] = canon(gx, gz, r); else if (k !== 'stairs' && k !== 'cans' && k !== 'spikes') r = 0;
+    if (isEdge(k)) [gx, gz, r] = canon(gx, gz, r); else if (k !== 'stairs' && k !== 'cans' && k !== 'spikes' && k !== 'workbench') r = 0;
     const no = (why: string) => ({ ok: false as const, why });
     const [cx, cz] = cellCenter(gx, gz);
     if (Math.abs(cx) > HALF - 5 || Math.abs(cz) > HALF - 5 || gy < 0 || gy > 3) return no('Out of bounds');
@@ -93,8 +93,9 @@ export function pieceBoxes(p: Piece): Box[] {
     case 'stairs': for (let i = 0; i < 7; i++) { const a = i / 7 * GRID, b = (i + 1) / 7 * GRID, h = (i + 1) / 7 * WALL_H; if (p.r === 0) box(x + 0.2, y, z + GRID - b, x + 1.8, y + h, z + GRID - a); else if (p.r === 2) box(x + 0.2, y, z + a, x + 1.8, y + h, z + b); else if (p.r === 1) box(x + a, y, z + 0.2, x + b, y + h, z + 1.8); else box(x + GRID - b, y, z + 0.2, x + GRID - a, y + h, z + 1.8); } break;
     case 'floodlight': box(x + 0.75, y, z + 0.75, x + 1.25, y + 1.8, z + 1.25, true); break;
     case 'spikes': if (p.r % 2 === 0) box(x + 0.1, y, z + 0.55, x + 1.9, y + 1.05, z + 1.45, true); else box(x + 0.55, y, z + 0.1, x + 1.45, y + 1.05, z + 1.9, true); break;
+    case 'workbench': if (p.r % 2 === 0) box(x + 0.15, y, z + 0.6, x + 1.85, y + 0.92, z + 1.4, true); else box(x + 0.6, y, z + 0.15, x + 1.4, y + 0.92, z + 1.85, true); break;
     case 'campfire': box(x + 0.7, y, z + 0.7, x + 1.3, y + 0.3, z + 1.3, true); break;
   }
   return out;
 }
-export const blocksPath = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'spikes' || k === 'doorway' || k === 'window' || k === 'door' || k === 'barricade' || k === 'floodlight';
+export const blocksPath = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'spikes' || k === 'doorway' || k === 'window' || k === 'door' || k === 'barricade' || k === 'floodlight' || k === 'workbench';

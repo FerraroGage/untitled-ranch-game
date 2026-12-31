@@ -38,8 +38,8 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   pick: { name: 'Pickaxe', price: 45, gives: 1, max: 1, note: 'Breaks boulders for metal. High up, for silver' },
   flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther' },
   batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge' },
-  medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Restores 60 health' },
-  bandage: { name: 'Bandage', price: 0, gives: 1, max: 6, note: 'Restores 25 health', made: true },
+  medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Gives back all three bandages' },
+  bandage: { name: 'Bandage', price: 0, gives: 1, max: 6, note: 'Gives back one bandage of health', made: true },
   flare: { name: 'Flare', price: 25, gives: 1, max: 9, note: 'Burns for 40 seconds' },
   lure: { name: 'Rattle can', price: 0, gives: 1, max: 4, note: 'Throw it. It goes to look', made: true },
   pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Six shots. Drives it off for a while' },
@@ -73,7 +73,7 @@ export const WORK: Record<WorkId, { gear: 'axe' | 'spade' | 'pick'; n: 1 | 2 | 3
 };
 /** wood: what one tree gives. fall: seconds from the last stroke to the ground. crash: how far that is heard. */
 export const TREE = { wood: 15, fall: 2.3, crash: 85, spots: 7 };
-export type RecipeId = 'axe' | 'spade' | 'pick' | 'bandage' | 'lure' | 'flare' | 'radio' | 'cell' | 'pistolAmmo' | 'shells' | 'rifleAmmo' | 'rifle';
+export type RecipeId = 'axe' | 'spade' | 'pick' | 'bandage' | 'lure' | 'flare' | 'radio' | 'cell' | 'pistolAmmo' | 'shells' | 'rifleAmmo' | 'rifle' | 'medkit' | 'light';
 /** Things you can put together on the ranch. bench: only at a workbench, and it can be heard. */
 export const RECIPES: Record<RecipeId, { name: string; gives: GearId; n: number; mats: Partial<Record<MatId, number>>; loot: Partial<Record<LootId, number>>; time: number; bench: boolean }> = {
   axe: { name: 'Axe', gives: 'axe', n: 1, mats: { scrap: 3, wood: 2 }, loot: {}, time: 5, bench: false },
@@ -83,6 +83,8 @@ export const RECIPES: Record<RecipeId, { name: string; gives: GearId; n: number;
   lure: { name: 'Rattle can', gives: 'lure', n: 1, mats: { scrap: 3 }, loot: { copper: 1 }, time: 4, bench: false },
   flare: { name: 'Flare', gives: 'flare', n: 1, mats: { scrap: 3, wood: 2 }, loot: {}, time: 5, bench: false },
   radio: { name: 'Batteries from a radio', gives: 'batteries', n: 3, mats: {}, loot: { radio: 1 }, time: 5, bench: false },
+  medkit: { name: 'Medkit', gives: 'medkit', n: 1, mats: { scrap: 9 }, loot: { copper: 1 }, time: 9, bench: true },
+  light: { name: 'Good flashlight', gives: 'flashlight', n: 1, mats: { scrap: 6, metal: 2 }, loot: { radio: 1 }, time: 9, bench: true },
   cell: { name: 'Battery', gives: 'batteries', n: 1, mats: { scrap: 2 }, loot: { copper: 1 }, time: 6, bench: true },
   pistolAmmo: { name: 'Pistol rounds', gives: 'pistolAmmo', n: 4, mats: { metal: 2 }, loot: { copper: 1 }, time: 7, bench: true },
   shells: { name: 'Shotgun shells', gives: 'shells', n: 2, mats: { scrap: 3 }, loot: { copper: 1 }, time: 6, bench: true },
@@ -142,9 +144,9 @@ export const TIERS = [
   { name: 'Wood', mat: 'wood' as MatId, hp: 200 },
   { name: 'Metal', mat: 'metal' as MatId, hp: 420 },
 ];
-export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire';
+export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire' | 'workbench';
 /** The three pages of the building list. */
-export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs'] }, { name: 'Defense', list: ['barricade', 'spikes', 'cans', 'beartrap'] }, { name: 'Light', list: ['campfire', 'lantern', 'floodlight'] }];
+export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs'] }, { name: 'Defense', list: ['barricade', 'spikes', 'cans', 'beartrap'] }, { name: 'Camp', list: ['workbench', 'campfire', 'lantern', 'floodlight'] }];
 export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number; time: number; trap?: boolean }> = {
   foundation: { name: 'Floor', cost: 4, hp: 1.6, time: 1.1 },
   wall: { name: 'Wall', cost: 4, hp: 1, time: 1.0 },
@@ -158,21 +160,22 @@ export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number;
   spikes: { name: 'Stakes', cost: 4, hp: 0.8, time: 1.1, trap: true },
   cans: { name: 'Noise cans', cost: 2, hp: 0.1, time: 0.6, trap: true },
   beartrap: { name: 'Bear trap', cost: 5, hp: 0.6, time: 0.9, trap: true },
+  workbench: { name: 'Workbench', cost: 8, hp: 1.5, time: 2, trap: true },
   lantern: { name: 'Lantern', cost: 3, hp: 0.2, time: 0.6, trap: true },
   floodlight: { name: 'Floodlight', cost: 6, hp: 0.3, time: 1.2, trap: true },
   campfire: { name: 'Campfire', cost: 4, hp: 0.4, time: 0.9, trap: true },
 };
 /** Traps always use the same material, whatever tier is picked. */
-export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood' };
+export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood', workbench: 'wood' };
 export const REPAIR_COST = 1, REPAIR_FRACTION = 0.4, REFUND = 0.5, /** Changed your mind? Everything comes back for this many seconds. */ UNDO = 20;
 export const GRID = 2, WALL_H = 2.5;
 
 export const RAKE = {
   stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, flee: 6.4,
   sight: 21, lightBonus: 1.8, crouchSight: 0.55, darkStill: 0.75,
-  damage: 33.34, windup: 0.75, reach: 1.9, cooldown: 1.7,
+  damage: 33.34, windup: 0.75, reach: 2.1, cooldown: 1.5, /** Straight at you from far away. */ rush: 7.4,
   breakDps: 26, breakPerNight: 5, trapHold: 9,
   minSpawn: 55,
 };
 /** Boldness from 0 (only watches) to 1 (hunts freely). */
-export const boldness = (night: number) => Math.min(1, [0, 0.12, 0.32, 0.5, 0.68, 0.84][night] ?? 0.84 + (night - 5) * 0.05);
+export const boldness = (night: number) => Math.min(1, [0, 0.3, 0.48, 0.64, 0.78, 0.88][night] ?? 0.88 + (night - 5) * 0.05);
