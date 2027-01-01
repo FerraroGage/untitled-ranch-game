@@ -35,7 +35,7 @@ Choices made while building, so they can be changed later.
 - **Music** was written for the game and is played with recorded notes from real instruments: strumstick, harmonica, fiddle, upright piano, cellos, double bass and bowed psaltery. `tools/music.py` is the score.
 - **The two day tunes each have a sour twin** in the same timing. The game slides from one to the other as the day runs out, when you are hurt, or in rain. There are long gaps between tunes.
 - **Silence is the warning.** Music stops dead when the Rake is near. If it hunts you there is a second of nothing, then the chase music. Hiding is silent. Music has its own volume slider.
-- **Its eyes** show as two faint points in the dark from about 60 meters, before the body can be seen. They fade up close.
+- **Its eyes** are dark until a flashlight falls on them, like any wild animal's. In the beam they show as two points from far off, before the body can be seen.
 - **It freezes for half a second** when it spots you, then drops to all fours. That gives you a moment to react.
 - **The hand** uses an open WebXR hand for its shape and joints, with a leather glove made for this game over it.
 - **Tools are made or bought, and work is loud.** An axe fells trees for wood, a shovel turns soft soil for scrap, a pickaxe breaks the rust-streaked boulders for metal. Chopping and mining can be heard far away. Trees stay down for the whole run, and soft soil comes back each morning.
@@ -76,7 +76,7 @@ Choices made while building, so they can be changed later.
 - **Sound comes first on phones.** Only the echo of the room you are in is worked out, and fewer sounds play at once, because broken sound is worse than plain sound.
 - **Tips are short visits.** A tip stays 4 to 8 seconds, depending on its length, and never comes back.
 - **Three bandages are your health.** The creature takes a whole one with each hit. A long fall, an empty stomach, the cold and a bear trap take half. Hunger never takes the last half, so it cannot kill you by itself.
-- **The creature always knows where you are.** It keeps coming back to look, and hiding buys time, not safety. A rattle can still draws it away for a moment. Its eyes give off their own light, so you can see it coming.
+- **The creature always knows where you are.** It keeps coming back to look, and hiding buys time, not safety. A rattle can still draws it away for a moment. Its eyes only shine in a flashlight.
 - **The map is live and there is a compass.** The compass, the small map, the big map and the marks in the world read one list, so they always agree: the box, the ways out, friends, marks and flags. The creature is on none of them, unless somebody marks it.
 - **The map is surveyed from the real ground.** Its height lines, woods, roads, fences and buildings are worked out from the same numbers as the land itself. The small map is cut from the same drawing. Nothing on it is drawn by hand, so it cannot be wrong after the land changes.
 - **Places are inked in once somebody has been there.** Until then they are faint pencil without a name. The gate, the farmhouse, the road, the drop box and the old road out are always there, so nobody gets lost. The group shares what it found, and a run that is picked up again still knows it.
@@ -141,3 +141,6 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Anyone with the code can come into a run that is going, and open groups stay on the list.** What is in the pot by then still belongs to the others. Somebody who died or was already paid cannot come back into the same run. A group that starts as friends only never shows up in the list.
 - **"On your network" compares a short word made from the address the router shows to the outside.** Only open groups send it, and only to somebody who asks for the list. Those two devices talk directly then anyway.
 - **1.9.4: a device that comes back during a run is always the same person,** even before its old line is seen to be gone. In 1.9.3 it came in as somebody new, without its things. A run that is given up leaves a small note behind, so an older copy can never bring it back.
+- **Nothing is reached through a wall.** House walls, shut doors and built walls stop your hands. Something low behind furniture can still be reached over.
+- **Nothing new may freeze the game.** Surfaces that appear during play are prepared while loading. Any that were missed are built in the background, and the thing shows up once it is ready.
+- **The yard is one shape.** Only the parts in view are on its list of triangles, and wire and nails are left out from afar.
