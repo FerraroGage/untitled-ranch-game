@@ -11,7 +11,7 @@ import { nearby } from '../sim/goods';
 
 /** One connected device. `fast` messages may be lost; everything else must arrive in order. */
 export interface Link { send(m: ToClient, fast?: boolean): void; close(): void; /** Called once it is known that this device is reached through a relay. */ onRelay?: () => void }
-interface Guest { /** What this device was last told, part by part, so only what changed goes out again. */ told: Map<string, string>; id: number; link: Link | null; token: string; lobby: LobbyPlayer; rev: number; gear: typeof NO_GEAR; up: typeof NO_UPGRADES; strikes: number }
+interface Guest { /** What this device was last told, part by part, so only what changed goes out again. */ told: Map<string, string>; id: number; link: Link | null; token: string; lobby: LobbyPlayer; rev: number; gear: typeof NO_GEAR; up: typeof NO_UPGRADES; strikes: number; /** Came while the run was going and is not in it yet: seconds to wait, so there is time to see whether they need the relay. */ late?: number; packed?: boolean }
 const r2 = (v: number) => Math.round(v * 100) / 100, r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const SNAP = 1 / 15;
 /** A whole run, written down. */
@@ -24,7 +24,12 @@ export class Host {
   sim: Sim | null = null; guests: Guest[] = []; private nextId = 1; private acc = 0; private n = 0; private snapT = 0; private revT = 0; hostId = 1;
   constructor(public seed: number, private single = false) {}
   get running() { return !!this.sim; }
-  keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, next: this.nextId, guests: this.guests.map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
+  /** Who still takes up a place: anyone with a line open, and anyone still on the ranch. */
+  private there(g: Guest) { const p = this.sim?.players.get(g.id); return !!g.link || p?.state === 'alive' || p?.state === 'down'; }
+  get taken() { return this.guests.filter((g) => this.there(g)).length; }
+  /** Whether somebody new could come in right now. */
+  get room() { return !this.single && !this.sim?.over && this.taken < (this.guests.some((g) => g.link && g.lobby.relay) ? MOST_RELAYED : MOST_PLAYERS); }
+  keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, next: this.nextId, guests: this.guests.filter((g) => s.players.has(g.id)).map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
   /** Opens a kept run again. Everyone is away until their device says hello, and they get longer than usual to do it. */
   static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, gear: { ...NO_GEAR, ...g.gear }, up: { ...NO_UPGRADES, ...g.up }, link: null, rev: -1, strikes: 0, told: new Map() })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
   /** The group stops here for now. Nobody is paid, because everyone can come back to it. */
@@ -39,11 +44,12 @@ export class Host {
           if (g) return; if (m.v !== PROTOCOL) { link.send({ t: 'no', why: m.v < PROTOCOL ? 'Your game is older than theirs. Update it from the front page, or get the newest app from the website.' : 'Their game is older than yours. Ask them to update, or to reload the website.' }); return; }
           const back = this.guests.find((q) => q.token === m.token && !q.link && m.token.length > 8);
           if (back) { g = back; g.link = link; g.rev = -1; g.told.clear(); const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
-          else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= MOST_PLAYERS) { link.send({ t: 'no', why: 'That group already has eight people.' }); return; } if (this.guests.length >= MOST_RELAYED && this.guests.some((q) => q.lobby.relay)) { link.send({ t: 'no', why: RELAY_FULL }); return; }
-            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { told: new Map(), id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false, relay: false } }; this.guests.push(g); }
-          g.lobby = { ...g.lobby, relay: false }; link.onRelay = () => { if (g && g.link === link && !g.lobby.relay) { if (!this.running && this.guests.length > MOST_RELAYED && g.id !== this.hostId) { const out = g; g = null; link.send({ t: 'no', why: RELAY_FULL }); this.leave(out, true); return; } g.lobby = { ...g.lobby, relay: true }; this.lobby(); } }; link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
+          else { if (this.sim?.over) { link.send({ t: 'no', why: 'Their run is just ending. Try again in a moment.' }); return; } if (this.taken >= MOST_PLAYERS) { link.send({ t: 'no', why: 'That group already has eight people.' }); return; } if (this.taken >= MOST_RELAYED && this.guests.some((q) => q.link && q.lobby.relay)) { link.send({ t: 'no', why: RELAY_FULL }); return; }
+            if (this.running) { this.guests = this.guests.filter((q) => { if (this.there(q)) return true; this.sim!.forget(q.id); return false; }); }
+            const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { told: new Map(), id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false, relay: false }, ...(this.running ? { late: this.taken >= MOST_RELAYED ? 3 : 0 } : {}) }; this.guests.push(g); }
+          g.lobby = { ...g.lobby, relay: false }; link.onRelay = () => { if (g && g.link === link && !g.lobby.relay) { if ((!this.running || g.late !== undefined) && this.taken > MOST_RELAYED && g.id !== this.hostId) { const out = g; g = null; link.send({ t: 'no', why: RELAY_FULL }); this.leave(out, true); return; } g.lobby = { ...g.lobby, relay: true }; this.lobby(); } }; link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running, late: g.late !== undefined }); this.lobby(); return;
         }
-        if (!g) return; const p = this.sim?.players.get(g.id);
+        if (!g) return; const p = this.sim?.players.get(g.id); if (m.t === 'gear' && g.late !== undefined) { g.gear = m.gear; g.up = m.up; g.packed = true; return; }
         if (m.t === 'wear' && !this.running) { const color = this.freeCoat(m.look.coat, g); g.lobby = { ...g.lobby, color, look: { ...m.look, coat: color }, cls: m.cls }; this.lobby(); } else if (m.t === 'gear' && !this.running) { g.gear = m.gear; g.up = m.up; g.lobby.ready = true; this.lobby(); } else if (m.t === 'in' && p) for (const i of m.list) this.sim!.input(g.id, i); else if (m.t === 'cmd' && p) this.sim!.command(g.id, m.c); else if (m.t === 'ping') link.send({ t: 'pong', n: m.n }, true); else if (m.t === 'bye') this.leave(g, true);
       },
       dropped: () => { if (g && g.link === link) this.leave(g, false); },
@@ -51,17 +57,17 @@ export class Host {
   }
   /** Everyone gets a coat of their own color, so nobody is mixed up in the dark. */
   private freeCoat(want: number, me?: Guest) { const n = WEAR.coat.list.length; while (this.guests.some((q) => q !== me && q.lobby.color === want)) want = (want + 1) % n; return want; }
-  private leave(g: Guest, forGood: boolean) { g.link = null; const p = this.sim?.players.get(g.id); if (!this.running) { this.guests = this.guests.filter((q) => q !== g); this.lobby(); } else if (p) { p.gone = true; p.goneT = forGood ? GONE - 10 : Math.min(0, p.goneT); } }
+  private leave(g: Guest, forGood: boolean) { g.link = null; const p = this.sim?.players.get(g.id); if (!this.running || !p) { this.guests = this.guests.filter((q) => q !== g); this.lobby(); } else if (p) { p.gone = true; p.goneT = forGood ? GONE - 10 : Math.min(0, p.goneT); } }
   lobby() { this.all({ t: 'lobby', players: this.guests.map((g) => g.lobby), host: this.hostId }); }
   private all(m: ToClient, fast = false) { for (const g of this.guests) g.link?.send(m, fast); }
   start() { if (this.running) return; this.sim = new Sim(this.seed); for (const g of this.guests) this.sim.addPlayer(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up, cls: g.lobby.cls }); this.all({ t: 'start', seed: this.seed }); this.flush(true); }
   /** Everyone is out, one way or another. Those still connected are the group for the next run. Nobody is ready until their device has sent what it packed. */
-  again(seed: number) { this.sim = null; this.seed = seed; this.acc = 0; this.guests = this.guests.filter((g) => g.link); for (const g of this.guests) { g.rev = -1; g.told.clear(); g.gear = { ...NO_GEAR }; g.lobby = { ...g.lobby, ready: false }; } this.all({ t: 'again', seed }); this.lobby(); }
-  handOver(code: string, host: number) { this.all({ t: 'move', code, host }); }
+  again(seed: number) { this.sim = null; this.seed = seed; this.acc = 0; this.guests = this.guests.filter((g) => g.link); for (const g of this.guests) { g.rev = -1; g.told.clear(); g.gear = { ...NO_GEAR }; delete g.late; g.lobby = { ...g.lobby, ready: false }; } this.all({ t: 'again', seed }); this.lobby(); }
+  handOver(code: string, host: number, open = false) { this.all({ t: 'move', code, host, open }); }
   /** Called when the host quits on purpose: everyone still in gets their share as of the last sunrise. */
   end() { const s = this.sim; if (s) { const all = s.inRun().map((p) => p.id); for (const g of this.guests) if (g.id !== this.hostId) g.link?.send({ t: 'end', share: s.pot.safe(g.id, all) }); } for (const g of this.guests) if (g.id !== this.hostId) g.link?.close(); }
   update(dt: number) {
-    const s = this.sim; if (!s) return; this.acc = Math.min(0.5, this.acc + dt); while (this.acc >= 1 / 30) { s.update(1 / 30); this.acc -= 1 / 30; }
+    const s = this.sim; if (!s) return; for (const g of this.guests) if (g.late !== undefined && g.link && g.packed && !s.over && (g.late -= dt) <= 0) { delete g.late; s.joinLate(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up, cls: g.lobby.cls }); g.rev = -1; g.told.clear(); this.revT = 0; } this.acc = Math.min(0.5, this.acc + dt); while (this.acc >= 1 / 30) { s.update(1 / 30); this.acc -= 1 / 30; }
     if (s.events.length) { for (const g of this.guests) { const list = s.events.filter((e) => e.to === undefined || e.to === g.id); if (list.length) g.link?.send({ t: 'ev', list }); } s.events = []; }
     this.snapT -= dt; if (this.snapT <= 0) { this.snapT = Math.max(this.snapT + (this.single ? 1 / 30 : SNAP), 0); this.flush(false); }
   }

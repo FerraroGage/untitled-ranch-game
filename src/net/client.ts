@@ -15,7 +15,7 @@ import { fromHost, type Bag, type Me, type BeastView, type Fast, type LobbyPlaye
 export interface Uplink { send(m: ToHost, fast?: boolean): void; close(): void }
 interface Snap { at: number; f: Fast }
 export class Client {
-  id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; /** The person running the game put it away for now. */ resting = false; /** Came back into a run that was already going. */ back = false; moved: { code: string; host: number } | null = null; closed = false;
+  id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; /** The person running the game put it away for now. */ resting = false; /** Came back into a run that was already going. */ back = false; /** New to a run that was already going. */ late = false; moved: { code: string; host: number; open: boolean } | null = null; closed = false;
   world = new World(); build = new Build(); fast: Fast | null = null; slow: Slow | null = null; private bag: Bag | null = null; me: Self | null = null; self: Mover; events: SimEvent[] = []; ping = 0; slowRev = 0; bad = 0;
   private snaps: Snap[] = []; private pending: Input[] = []; private seq = 1; private outT = 0; private out: Input[] = []; private offset: number | null = null; private pingT = 0; private solid = new Map<number, string>(); errX = 0; errY = 0; errZ = 0; private delay = 0.1; private jitter = 0.02;
   constructor(private up: Uplink, private now: () => number, staminaLevel = 0, private single = false) { this.self = { x: 0, y: 0, z: 0, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel }; }
@@ -28,7 +28,7 @@ export class Client {
   gear(gear: Gear, up: Upgrades) { this.up.send({ t: 'gear', gear, up }); this.self.staminaLevel = up.stamina; }
   cmd(c: Cmd) { this.flushInputs(); this.up.send({ t: 'cmd', c }); }
   /** The run is over for everyone and the group stays together: back to an empty ranch, with the same line to the same people. */
-  private renew(seed: number) { this.seed = seed; this.started = this.back = false; this.renewed = true; this.ended = null; this.world = new World(); this.build = new Build(); this.fast = null; this.slow = null; this.bag = null; this.me = null; this.events = []; this.slowRev = 0; this.snaps = []; this.pending = []; this.out = []; this.seq = 1; this.offset = null; this.solid.clear(); this.gone.clear(); this.errX = this.errY = this.errZ = 0; }
+  private renew(seed: number) { this.seed = seed; this.started = this.back = this.late = false; this.renewed = true; this.ended = null; this.world = new World(); this.build = new Build(); this.fast = null; this.slow = null; this.bag = null; this.me = null; this.events = []; this.slowRev = 0; this.snaps = []; this.pending = []; this.out = []; this.seq = 1; this.offset = null; this.solid.clear(); this.gone.clear(); this.errX = this.errY = this.errZ = 0; }
   /** Set when a new round was called. Whoever looks after this client clears it. */ renewed = false;
   /** Keeps the line open while its owner looks at another page. */
   idle(dt: number) { this.events = []; if ((this.pingT -= dt) < 0) { this.pingT = 1; this.up.send({ t: 'ping', n: this.now() }, true); } }
@@ -37,7 +37,7 @@ export class Client {
   receive(raw: unknown) {
     const m = fromHost(raw); if (!m) { this.bad++; return; }
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) this.back = true; } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break; case 'again': this.renew(m.seed); break;
+      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) { this.back = !m.late; this.late = m.late; } } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break; case 'again': this.renew(m.seed); break;
       case 'ev': this.events.push(...m.list); break; case 'pong': this.ping = lerp(this.ping || this.now() - m.n, this.now() - m.n, 0.3); break;
       case 'bag': this.bag = m.bag; if (this.fast) this.me = { ...this.fast.me, ...m.bag }; break;
       case 'slow': { if (m.rev < this.slowRev) break; const all = { ...this.slow, ...m } as Slow; this.slowRev = m.rev; if (all.doors && all.pieces && all.plots) this.applySlow(this.slow = all); break; }

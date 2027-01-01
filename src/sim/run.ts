@@ -86,6 +86,13 @@ export class Sim {
     const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, pace: perk(j.cls).pace, mods: perk(j.cls), rise: 0, risen: false, cls: j.cls ?? 'caretaker', hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { ...NO_MATS }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: GUN_IDS.map(() => 0).concat(0), life: GUN_IDS.reduce<number[]>((l, g) => { l[g] = GUNS[g].life; return l; }, [0]), boost: {}, cell: 1, carry: '', carryHp: 0, open: null, nextUse: 0, loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, peak: -99, starve: 0, freeze: 0, sheltered: false, reviveBy: 0, reloadT: 0, tool: 0, toolT: 0, nextWork: 0, nextHand: 0 };
     for (const g of GUN_IDS) if (p.gear[GUNS[g].gear]) p.mags[g] = Math.min(GUNS[g].cap, p.gear[GUNS[g].ammo || 'arrows']); this.steady(p); this.players.set(id, p); return p;
   }
+  /** Somebody joins while the others are already here. By day they come in at the gate. At night they start beside a friend, because alone out there they would not last. */
+  joinLate(id: number, j: Joiner): Player {
+    this.pot.join(id, this.group()); const mate = this.living().find((q) => q.hide < 0), p = this.addPlayer(id, j); if (mate && (this.phase === 'night' || mate.lvl)) { p.x = mate.x; p.y = mate.y; p.z = mate.z; p.lvl = mate.lvl; }
+    for (const q of this.players.values()) if (q.id !== id) this.say(q.id, `${j.name || 'Somebody'} joined you`); this.rev++; return p;
+  }
+  /** Makes room for somebody new: whoever is out of the run and gone for good is forgotten. */
+  forget(id: number) { const p = this.players.get(id); if (p && p.state !== 'alive' && p.state !== 'down') { this.players.delete(id); this.rev++; } }
   /** Rounds sit in one bag, whichever gun they are for. No gun can hold more than there are. */
   steady(p: Player) { for (const g of GUN_IDS) { const G = GUNS[g]; if (G.ammo) p.mags[g] = p.gear[G.gear] ? Math.min(p.mags[g], p.gear[G.ammo]) : 0; } if (p.held && !p.gear[GUNS[p.held].gear]) { p.held = 0; p.loading = 0; p.wantLoad = false; } }
   living() { return [...this.players.values()].filter((p) => p.state === 'alive' && !p.gone); }

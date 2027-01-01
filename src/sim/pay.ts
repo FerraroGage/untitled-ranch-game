@@ -16,6 +16,8 @@ export class Pot {
   share(id: number, all: readonly number[], of = this.total): number { if (!all.includes(id)) return 0; if (all.length < 2) return of; const out = all.reduce((n, k) => n + (this.spent[k] ?? 0), 0); return Math.max(0, Math.min(of, Math.floor((of + out) / all.length) - (this.spent[id] ?? 0))); }
   /** What a lost host would pay out: the same, but only from what was there at sunrise. */
   safe(id: number, all: readonly number[]) { return this.share(id, all, Math.min(this.total, this.atSunrise)); }
+  /** Somebody new comes in. What is in the pot was earned without them, so their part starts at nothing and nobody else's gets smaller. */
+  join(id: number, all: readonly number[]) { if (!all.length) return; const out = all.reduce((n, k) => n + (this.spent[k] ?? 0), 0); this.spent[id] = Math.ceil((this.total + out) / all.length); }
   /** Pays for something out of one person's share. */
   spend(id: number, all: readonly number[], n: number): boolean { if (n < 0 || this.share(id, all) < n) return false; this.total -= n; this.spent[id] = (this.spent[id] ?? 0) + n; return true; }
   /** One person walks out with their share. */

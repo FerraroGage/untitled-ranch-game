@@ -32,7 +32,7 @@ export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cl
 export type ToHost = { t: 'hello'; v: Num; name: string; look: Look; cls: ClassId; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'wear'; look: Look; cls: ClassId } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
 /** Only the parts that changed. The first one has them all. */
 export type SlowPart = { t: 'slow'; rev: Num } & Partial<Slow>;
-export type ToClient = Fast | SlowPart | { t: 'bag'; bag: Bag } | { t: 'ev'; list: SimEvent[] } | { t: 'welcome'; id: Num; seed: Num; running: boolean } | { t: 'lobby'; players: LobbyPlayer[]; host: Num } | { t: 'start'; seed: Num } | { t: 'move'; code: string; host: Num } | { t: 'no'; why: string } | { t: 'pong'; n: Num } | { t: 'end'; share: Num } | { t: 'rest' } | { t: 'again'; seed: Num };
+export type ToClient = Fast | SlowPart | { t: 'bag'; bag: Bag } | { t: 'ev'; list: SimEvent[] } | { t: 'welcome'; id: Num; seed: Num; running: boolean; /** New to a run that is already going. */ late: boolean } | { t: 'lobby'; players: LobbyPlayer[]; host: Num } | { t: 'start'; seed: Num } | { t: 'move'; code: string; host: Num; open: boolean } | { t: 'no'; why: string } | { t: 'pong'; n: Num } | { t: 'end'; share: Num } | { t: 'rest' } | { t: 'again'; seed: Num };
 
 type O = Record<string, any>;
 const obj = (v: unknown): v is O => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -116,8 +116,8 @@ export function fromHost(v: unknown): ToClient | null {
     case 'bag': ok = bag(v.bag); break;
     case 'slow': ok = int(v.rev) && Object.keys(v).every((k) => k === 't' || k === 'rev' || Object.hasOwn(PARTS_OF, k) && PARTS_OF[k](v[k])); break;
     case 'ev': ok = list(v.list, 400, (e) => obj(e) && str(e.e, 24) && (e.d === undefined || str(e.d, 900) || n(e.d, -1e9, 1e9)) && [e.x, e.y, e.z, e.v, e.l, e.p, e.to].every((q) => q === undefined || n(q, -1e9, 1e9))); break;
-    case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running); break; case 'lobby': ok = int(v.host) && list(v.players, MOST_PLAYERS, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, MOST) && worn(p.look) && CLASS_IDS.includes(p.cls) && n(p.score, 0, 1e9) && b(p.phone) && b(p.relay)); break;
-    case 'start': ok = int(v.seed, 0, 2 ** 32); break; case 'move': ok = typeof v.code === 'string' && cleanCode(v.code) === v.code && int(v.host); break; case 'no': ok = str(v.why, 200); break; case 'pong': ok = n(v.n, 0, 1e15); break; case 'end': ok = n(v.share, 0, 1e9); break; case 'rest': ok = true; break; case 'again': ok = int(v.seed, 0, 2 ** 32); break;
+    case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running) && b(v.late); break; case 'lobby': ok = int(v.host) && list(v.players, MOST_PLAYERS, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, MOST) && worn(p.look) && CLASS_IDS.includes(p.cls) && n(p.score, 0, 1e9) && b(p.phone) && b(p.relay)); break;
+    case 'start': ok = int(v.seed, 0, 2 ** 32); break; case 'move': ok = typeof v.code === 'string' && cleanCode(v.code) === v.code && int(v.host) && b(v.open); break; case 'no': ok = str(v.why, 200); break; case 'pong': ok = n(v.n, 0, 1e15); break; case 'end': ok = n(v.share, 0, 1e9); break; case 'rest': ok = true; break; case 'again': ok = int(v.seed, 0, 2 ** 32); break;
   }
   return ok ? v as ToClient : null;
 }
