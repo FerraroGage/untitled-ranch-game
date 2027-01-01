@@ -23,7 +23,7 @@ A day lasts about eight minutes and a night about four and a half. Search buildi
 
 Somewhere in the thicket east of the ranch there is a bunker with a slit in its door. Whoever lives there sells a few things, other ones each day, and takes the money from your share of the pot. While the creature is near, the slit stays shut.
 
-It cannot be killed, and it always knows roughly where you are. Its eyes glow, so watch the tree line.
+It cannot be killed. It stalks you out of sight and attacks when you are not looking. Its eyes shine only when a flashlight falls on them. Crouching, moving slowly and keeping your light off make you harder to find, and the sound sign at the top left shows how loud you are. Its home is under the ranch. Going in there is a bad idea.
 
 Your health is three bandages. Each hit from the creature takes one. A long fall, an empty stomach or the cold takes half.
 
@@ -32,6 +32,8 @@ Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood fro
 Beyond the fence are woods, clearings and two mountains. Deer, hares and elk feed there, foxes hunt there, coyotes come out at dusk, berries grow there, and you can hunt, plant potatoes and cook over a campfire or a stove. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
 Pick an outfit and one of six classes at the campfire before you go in. Each class can do one thing nobody else can. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs and log gates to rain barrels and barbed wire, or strengthen what already stands. Take apart marks what you look at in red and removes it.
+
+Generators power lamps, stoves and other things in the houses, so fuel is worth carrying. The lake can be fished, and you can drink from it. Too hot or too cold both wear you down, and a small thermometer shows which way you are going.
 
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
