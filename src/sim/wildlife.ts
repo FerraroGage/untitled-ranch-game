@@ -2,7 +2,7 @@
  *  Most of them only want to get away. A bull elk stands its ground, and coyotes come to look at what is weak or left lying about. */
 import { BEASTS, BOOST, BULL, HERDS, PACK, TIME, type GunId, GUNS, type Kind, PLAYER, UPGRADES, antlered } from '../data/balance';
 import { Rng, angDiff, clamp, hash } from '../core/rng';
-import { CLEARINGS, EDGE, FENCE, PEAKS, type Level, STEEP, buildingAt, groundY, pondEdge, reach, shoreAt, slope, waterDepth } from './layout';
+import { CLEARINGS, EDGE, FENCE, PEAKS, type Level, STEEP, buildingAt, groundY, lakeEdge, reach, shoreAt, shoreEdge, slope, waterDepth } from './layout';
 import { type Body, type World, cellOf } from './world';
 import type { Player, Sim } from './run';
 
@@ -21,7 +21,7 @@ const homes = (k: Kind) => k === 3 ? HILLS : HOMES, dog = (k: Kind) => k === 2 |
 const TURNS = [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 3.1];
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), toward = (b: { x: number; z: number }, x: number, z: number) => Math.atan2(-(x - b.x), -(z - b.z));
 /** Ground an animal will set foot on: no walls, trees, steep slopes, deep water or rooms. The grid does not know the banks right at the fence, so those are measured. */
-export const roams = (w: World, x: number, z: number) => { const c = cellOf(x, z); if (!w.walkable(c, 0) || w.portals[0].has(c) || buildingAt(x, z, 0.8) || waterDepth(x, z) >= 0.25) return false; const far = reach(x, z), edge = Math.abs(far - FENCE); if (far > EDGE - 3) return false; if (edge > 6 && !PEAKS.some((p) => Math.abs(p.x - x) < 70 && Math.abs(p.z - z) < 70)) return true; const g = slope(x, z); return Math.hypot(g[0], g[1]) < (edge > 6 ? 1.2 : STEEP); };
+export const roams = (w: World, x: number, z: number) => { const c = cellOf(x, z); if (!w.walkable(c, 0) || w.portals[0].has(c) || buildingAt(x, z, 0.8) || waterDepth(x, z) >= (shoreEdge(x, z) > 1 ? 0.6 : 0.25)) return false; /* They wade through creeks. */ const far = reach(x, z), edge = Math.abs(far - FENCE); if (far > EDGE - 3) return false; if (edge > 6 && !PEAKS.some((p) => Math.abs(p.x - x) < 70 && Math.abs(p.z - z) < 70)) return true; const g = slope(x, z); return Math.hypot(g[0], g[1]) < (edge > 6 ? 1.2 : STEEP); };
 
 export class Wild {
   list: Beast[] = []; private r: Rng; private nextId = 1; /** Seconds until the next look at who should be out, until coyotes may come back, and until something calls. */ private rosterT = 4; private packT = 0; private callT = 20;
@@ -171,7 +171,7 @@ export class Wild {
   private stroll(sim: Sim, b: Beast) {
     if (b.leaving) { const p = sim.living().filter((q) => !q.lvl).sort((q, w) => flat(b, q) - flat(b, w))[0]; if (p) { const a = this.steer(sim.world, b, toward(b, p.x, p.z) + Math.PI, 6); if (a !== null) { b.s = 1; b.tx = b.x - Math.sin(a) * 6; b.tz = b.z - Math.cos(a) * 6; b.t = 8; b.head = a; return; } } }
     // Now and then one goes down to the lake and drinks.
-    { const e = pondEdge(b.x, b.z); if (e < 55 && e > 1.5 && this.r.chance(0.16)) { const [x, z] = shoreAt(b.x, b.z, this.r.range(0.3, 0.7)); if (roams(sim.world, x, z)) { b.s = 1; b.tx = x; b.tz = z; b.t = e / BEASTS[b.kind].walk * 1.5 + 4; b.head = b.yaw; return; } } }
+    { const e = lakeEdge(b.x, b.z); if (e < 55 && e > 1.5 && this.r.chance(0.16)) { const [x, z] = shoreAt(b.x, b.z, this.r.range(0.3, 0.7)); if (roams(sim.world, x, z)) { b.s = 1; b.tx = x; b.tz = z; b.t = e / BEASTS[b.kind].walk * 1.5 + 4; b.head = b.yaw; return; } } }
     const B = BEASTS[b.kind], back = flat(b, b.home) > b.home.r, a = back ? Math.atan2(b.home.z - b.z, b.home.x - b.x) + this.r.range(-0.6, 0.6) : this.r.range(0, 6.283), d = this.r.range(3, back ? 16 : 9), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (!roams(sim.world, x, z)) { b.t = this.r.range(0.5, 2); return; }
     b.s = 1; b.tx = x; b.tz = z; b.t = d / BEASTS[b.kind].walk + 3; b.head = b.yaw; if (b.far < 35 && this.r.chance(0.3)) sim.sound('rustle', b.x, b.y + 0.3, b.z, B.size < 0.3 ? 0.6 : 0.9, 0);
   }

@@ -1,5 +1,5 @@
 /** Finds the one thing the Use button would act on, and where a new piece would go. */
-import { HEATED, plugs, POND, waterDepth } from '../sim/layout';
+import { HEATED, plugs, POND, shoreEdge, waterDepth, waterY } from '../sim/layout';
 import { BUNKER, DROPBOX, EXITS, benches, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, ladderAt, TUNNEL_Y, openings, piles, plots, treeSize, trees, woodIn } from '../sim/layout';
 import { STOVES, stoves, type Cmd } from '../sim/run';
 import { BEASTS, DRESS, FIRE_LOW, FISHING, FOOD, GEAR, MAKERS, canCook, JUNK, JUNKING, PIECES, PLAYER, TIERS, WORK, type GearId, type MatId, type Mats, type WorkId, UPGRADES, WALL_H, costOf, costText, type PieceKind, type Tier } from '../data/balance';
@@ -65,8 +65,8 @@ export function findTarget(c: Client, yaw: number, pitch: number, row = 0, /** W
   // The lake: a line that is out comes first, then a drink at your feet, then a cast further out.
   if (!me.lvl && !best) {
     const line = s.lines.find((q) => q.id === c.id); if (line) return { key: 'reel' + line.b, kind: line.b ? 'bite' : 'reel', text: line.b ? 'Pull!' : 'Reel it in', hold: 0, cmd: { c: 'reel' }, x: line.x, y: POND.y, z: line.z };
-    const t = dy < -0.02 ? (POND.y - ey) / dy : -1, x = ex + dx * t, z = ez + dz * t, d = Math.hypot(dx, dz) * t; if (t > 0 && d < FISHING.far && waterDepth(x, z) > 0.03 && c.world.sees(ex, ey, ez, x, POND.y + 0.1, z, 0)) {
-      if (d > FISHING.near && me.gear.rod > 0 && waterDepth(x, z) > 0.3) return { key: 'cast', kind: 'cast', text: me.gear.fish >= GEAR.fish.max ? 'You cannot carry more fish' : 'Cast the line', hold: 0.35, cmd: { c: 'cast', x, z }, x, y: POND.y, z };
+    const near = waterY(ex + dx * 1.4, ez + dz * 1.4), lv = near > -50 ? near : POND.y, t = dy < -0.02 ? (lv - ey) / dy : -1, x = ex + dx * t, z = ez + dz * t, d = Math.hypot(dx, dz) * t; if (t > 0 && d < FISHING.far && waterDepth(x, z) > 0.03 && c.world.sees(ex, ey, ez, x, lv + 0.1, z, 0)) {
+      if (d > FISHING.near && me.gear.rod > 0 && shoreEdge(x, z) < 0 && waterDepth(x, z) > 0.3) return { key: 'cast', kind: 'cast', text: me.gear.fish >= GEAR.fish.max ? 'You cannot carry more fish' : 'Cast the line', hold: 0.35, cmd: { c: 'cast', x, z }, x, y: POND.y, z };
       if (d < FISHING.near) return { key: 'drink', kind: 'drink', text: 'Drink', hold: 1.1, cmd: { c: 'drink' }, x, y: POND.y, z }; }
   }
   return best;

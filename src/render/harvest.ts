@@ -1,6 +1,6 @@
 /** Trees that come down, boulders that break, and soil that gets dug up. */
 import * as THREE from 'three';
-import { boulders, digs, groundY, treeSize, trees } from '../sim/layout';
+import { boulders, digs, groundY, treeSize, trees, woodIn } from '../sim/layout';
 import type { Felled } from '../sim/run';
 import { TREE, WORK } from '../data/balance';
 import { Rng, clamp, noise2, smooth } from '../core/rng';
@@ -43,7 +43,7 @@ export class Harvest {
     root.position.set(t.x, t.y, t.z); const stump = new THREE.Mesh(clip(wood, false), this.bark); stump.rotation.y = t.r; stump.scale.set(sx, sy, sx); const top = new THREE.Mesh(face, this.ring); top.rotation.x = -Math.PI / 2; top.position.y = CUT + 0.004; root.add(stump, top);
     // The trunk turns about the cut. Its own spin is kept so the branches do not jump.
     const spin = new THREE.Group(); spin.rotation.y = t.r - f.a; const trunk = new THREE.Mesh(clip(wood, true), this.bark); trunk.scale.set(sx, sy, sx); const end = new THREE.Mesh(face, this.ring); end.rotation.x = Math.PI / 2; end.position.y = -0.004; spin.add(trunk, end); const needles = new THREE.Group(); if (green) { const m = new THREE.Mesh(green, this.leaf); m.scale.set(sx, sy, sx); m.position.y = -CUT; needles.add(m); } spin.add(needles); tree.add(spin); tree.position.y = CUT; const yaw = new THREE.Group(); yaw.rotation.y = f.a; yaw.add(tree); root.add(yaw); root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !this.low; o.receiveShadow = true; } }); this.group.add(root);
-    const L = 6.5 * sy, gx = t.x + Math.sin(f.a) * L, gz = t.z + Math.cos(f.a) * L; return { f, root, tree, green: needles, t: done ? 99 : 0, end: Math.PI / 2 + Math.atan2(t.y + CUT - groundY(gx, gz) - 0.24, L), x: t.x + Math.sin(f.a) * 4, z: t.z + Math.cos(f.a) * 4, left: f.left, full: Math.max(1, f.left) };
+    const L = 6.5 * sy, gx = t.x + Math.sin(f.a) * L, gz = t.z + Math.cos(f.a) * L; return { f, root, tree, green: needles, t: done ? 99 : 0, end: Math.PI / 2 + Math.atan2(t.y + CUT - groundY(gx, gz) - 0.24, L), x: t.x + Math.sin(f.a) * 4, z: t.z + Math.cos(f.a) * 4, left: f.left, full: Math.max(1, f.left, woodIn(t)) };
   }
   private dust(l: Log, light: number) { const t = trees[l.f.i], k = 0.015 + light * 0.22, sx = Math.sin(l.f.a), cz = Math.cos(l.f.a); for (let i = 0; i < (this.low ? 10 : 26); i++) { const d = 1 + Math.random() * 8 * t.s, s = (Math.random() - 0.5) * 2, x = t.x + sx * d + cz * s, z = t.z + cz * d - sx * s; this.fx.puff(V(x, groundY(x, z) + 0.15, z), V((Math.random() - 0.5) * 2.2, 0.4 + Math.random() * 0.9, (Math.random() - 0.5) * 2.2), 1.4 + Math.random() * 1.6, 0.25, 1.1 + Math.random(), 0.22, new THREE.Color(k * 0.62, k * 0.56, k * 0.46)); } }
   /** Bits that fly off with each stroke. */

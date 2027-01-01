@@ -126,10 +126,17 @@ const rawHeight = (x: number, z: number) => {
   return y;
 };
 const OPEN = CLEARINGS.map((c) => ({ ...c, y: rawHeight(c.x, c.z) }));
+/** Rooms between huge boulders, big enough to crawl out of the weather in. The mouth looks along (mx, mz). */
+export const CAVES = [{ x: 60, z: -140, name: 'Sawyer cave', mx: 0, mz: 1 }, { x: -115, z: 121, name: 'Creek cave', mx: 1, mz: 0 }, { x: -140, z: -130, name: 'Timber cave', mx: 0, mz: -1 }];
+/** Groups of standing rock that can be seen from a long way off. s is how big the largest stone is. */
+export const TORS = [{ x: -20, z: -110, name: 'Crow Rocks', s: 4.6 }, { x: 65, z: -30, name: 'Anvil Rock', s: 3.8 }, { x: 15, z: 120, name: 'Split Rock', s: 4.2 }, { x: -65, z: 117, name: 'The Choir', s: 4 }, { x: -140, z: -30, name: 'Old Tooth', s: 5.4 }, { x: 0, z: -140, name: 'Cut Rocks', s: 5 }, { x: 170, z: 80, name: 'The Sisters', s: 5.2 }, { x: 50, z: 160, name: 'Table Rock', s: 5.6 }, { x: 165, z: 5, name: 'Hollow Rock', s: 4.8 }, { x: -45, z: -130, name: 'Lone Stones', s: 4.4 }];
+/** Whether a spot is among those rocks. */
+export const rocky = (x: number, z: number, m: number) => CAVES.some((c) => Math.hypot(x - c.x, z - c.z) < 9 + m) || TORS.some((t) => Math.hypot(x - t.x, z - t.z) < t.s * 1.35 + m);
 const PADS = [...BUILDINGS.map((b) => ({ x: b.x, z: b.z, w: b.w / 2 + 2, d: b.d / 2 + 2, y: rawHeight(b.x, b.z) * 0.6 })),
   { x: WELL.x, z: WELL.z, w: 3, d: 3, y: rawHeight(WELL.x, WELL.z) }, { x: TOWER.x, z: TOWER.z, w: 4, d: 4, y: rawHeight(TOWER.x, TOWER.z) }, { x: GATE.x, z: GATE.z - 4, w: 8, d: 8, y: rawHeight(0, 143) }];
 for (const c of [{ x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }]) PADS.push({ x: c.x, z: c.z, w: 3.4, d: 3, y: rawHeight(c.x, c.z) });
 PADS.push({ x: TRUCK.x, z: TRUCK.z, w: 5, d: 2.6, y: rawHeight(TRUCK.x, TRUCK.z) }, { x: MINE.x, z: MINE.z, w: 3.4, d: 3.6, y: rawHeight(MINE.x, MINE.z + 3) }, { x: -74.5, z: 164.6, w: 8, d: 4.4, y: rawHeight(-74, 154) * 0.6 });
+for (const c of CAVES) PADS.push({ x: c.x, z: c.z, w: 5, d: 5, y: rawHeight(c.x, c.z) });
 PADS.push({ x: BUNKER.dx - 1.4, z: BUNKER.z, w: 2, d: 3, y: rawHeight(BUNKER.dx - 4, BUNKER.z) });
 /** The earth heaped over the bunker. It starts right behind the front wall, on the line where two pieces of ground meet, so it stays behind that wall however roughly the ground is drawn. */
 export const heap = (x: number, z: number) => x <= 150 || x > 160 || Math.abs(z - BUNKER.z) > 7.4 ? 0 : (BUNKER.h + 0.2) * smooth(150, 151, x) * (1 - smooth(2.6, 7.2, Math.abs(z - BUNKER.z))) * (1 + 0.1 * (noise2(x / 2.3, z / 2.3, 733) - 0.5));
@@ -138,8 +145,8 @@ for (const g of [GARDEN, FIELD]) PADS.push({ x: g.x, z: g.z, w: g.w / 2 + 0.6, d
 export const POND = { x: 60, z: 79, r: 38, y: 0, deep: 1.1 }, /** A low island with a few trees on it. */ ISLE = { x: 76, z: 72, r: 7.5 }; const WIDE = 1.2, LAKE = 66;
 /** Meters outside the shoreline of the lake, as if it had no island. */
 export function shoreEdge(x: number, z: number) { const dx = (x - POND.x) / WIDE, dz = z - POND.z, d = Math.hypot(dx, dz); if (d > 62) return d - POND.r; const a = Math.atan2(dz, dx); return d - POND.r * (1 + 0.05 * Math.sin(a * 2 - 2.4) + 0.06 * Math.sin(a * 3 + 2.3) + 0.045 * Math.sin(a * 5 + 0.4) + 0.028 * Math.sin(a * 8 + 1.1) + 0.016 * Math.sin(a * 13 + 2.7) + 0.008 * Math.sin(a * 21)); }
-/** Meters outside the water. Negative is in it. */
-export function pondEdge(x: number, z: number) { const e = shoreEdge(x, z); if (e > 0) return e; const dx = x - ISLE.x, dz = z - ISLE.z, d = Math.hypot(dx, dz); if (d > 20) return e; const a = Math.atan2(dz, dx); return Math.max(e, ISLE.r * (1 + 0.16 * Math.sin(a * 2 + 1) + 0.1 * Math.sin(a * 3)) - d); }
+/** Meters outside the water of the lake. Negative is in it. */
+export function lakeEdge(x: number, z: number) { const e = shoreEdge(x, z); if (e > 0) return e; const dx = x - ISLE.x, dz = z - ISLE.z, d = Math.hypot(dx, dz); if (d > 20) return e; const a = Math.atan2(dz, dx); return Math.max(e, ISLE.r * (1 + 0.16 * Math.sin(a * 2 + 1) + 0.1 * Math.sin(a * 3)) - d); }
 let BUNKER_Y = -99;
 function dryY(x: number, z: number): number {
   let y = rawHeight(x, z);
@@ -156,13 +163,35 @@ function dryY(x: number, z: number): number {
 }
 { let lo = 1e9; for (let i = 0; i < 72; i++) for (let k = 0; k < 6; k++) { const a = i / 72 * 6.2832, R = POND.r * 0.95 + k * 2; lo = Math.min(lo, dryY(POND.x + Math.cos(a) * R * WIDE, POND.z + Math.sin(a) * R)); } POND.y = lo - 0.12; }
 BUNKER_Y = dryY(BUNKER.dx - 0.8, BUNKER.z);
+/** Creeks that run down to the lake. Each point has its own water level, which only ever falls. */
+export interface Creek { p: [number, number][]; y: number[]; w: number[] }
+const COURSES: [number, number][][] = [[[108, -104], [110, -78], [116, -48], [124, -20], [117, 8], [106, 30], [95, 50], [84, 66]], [[-122, 108], [-100, 99], [-78, 104], [-58, 98], [-38, 110], [-18, 103], [-4, 104], [14, 98], [30, 92], [42, 86]]];
+export const CREEKS: Creek[] = COURSES.map((l, n) => {
+  const q = wind(l, 40 + n), p: [number, number][] = [q[0]]; for (let i = 1; i < q.length; i++) { const [a, b] = [q[i - 1], q[i]], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); for (let k = 1; k <= m; k++) p.push([a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m]); }
+  let y = 1e9; const ys = p.map(([x, z]) => { let lo = 1e9; if (lakeEdge(x, z) > 3) for (const [a, b] of [[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) lo = Math.min(lo, lakeBed(x + a, z + b)); else lo = POND.y; return y = Math.max(POND.y, Math.min(y, lo - 0.14)); }); return { p, y: ys, w: p.map((_, i) => 0.8 + 0.75 * smooth(0, 22, i) + 0.4 * noise2(i / 5, n, 61) + 0.5 * smooth(0.7, 1, i / p.length)) };
+});
+const REACHES = CREEKS.flatMap((c) => Array.from({ length: Math.ceil((c.p.length - 1) / 8) }, (_, k) => { const a = k * 8, b = Math.min(c.p.length - 1, a + 8), l = c.p.slice(a, b + 1); return { c, a, b, x0: Math.min(...l.map((q) => q[0])) - 16, x1: Math.max(...l.map((q) => q[0])) + 16, z0: Math.min(...l.map((q) => q[1])) - 16, z1: Math.max(...l.map((q) => q[1])) + 16 }; }));
+/** The nearest creek: meters from its edge, its water level, and how far the middle is. Far away from all of them it is nothing. */
+export function creekAt(x: number, z: number): { e: number; y: number; d: number; w: number } | null {
+  let best = 16, y = 0, w = 1, hit = false; for (const r of REACHES) { if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue; for (let i = r.a; i < r.b; i++) { const [ax, az] = r.c.p[i], [bx, bz] = r.c.p[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < best) { best = d; hit = true; y = r.c.y[i] + (r.c.y[i + 1] - r.c.y[i]) * t; w = r.c.w[i] + (r.c.w[i + 1] - r.c.w[i]) * t; } } }
+  return hit ? { e: best - w, y, d: best, w } : null;
+}
+/** Where a creek goes under the road through a pipe, the ground stays. 1 is open water. */
+const unpiped = (x: number, z: number) => Math.abs(x) > 24 ? 1 : smooth(2.6, 3.6, segDist(x, z, ROAD));
+/** Meters outside any water, lake or creek. Negative is in it. */
+export function pondEdge(x: number, z: number) { const e = lakeEdge(x, z), c = creekAt(x, z); return c ? Math.min(e, c.e) : e; }
 export function groundY(x: number, z: number): number {
-  const e = Math.abs(x - POND.x) < LAKE && Math.abs(z - POND.z) < LAKE ? pondEdge(x, z) : 99; if (e < 0) return POND.y - POND.deep * smooth(0, 6.5, -e) - Math.min(0.12, -e * 0.09); if (e < 9 && Math.hypot(x - ISLE.x, z - ISLE.z) < 12) return POND.y + Math.min(e * 0.05 + e * e * 0.022, 0.9); const y = dryY(x, z); return e < 15 ? POND.y + e * 0.05 + (y - POND.y - e * 0.05) * smooth(0, 15, e) : y;
+  const y = lakeBed(x, z), c = creekAt(x, z); if (!c || lakeEdge(x, z) < 0) return y; const bank = 2.6 + Math.max(0, y - c.y) * 1.7; if (c.e > bank) return y; const k = c.d / c.w, bed = c.e < 0 ? c.y - 0.05 - 0.33 * (1 - k * k) : c.y - 0.05 + (y - c.y + 0.05) * smooth(0, bank, c.e); return y + (bed - y) * unpiped(x, z);
+}
+function lakeBed(x: number, z: number): number {
+  const e = Math.abs(x - POND.x) < LAKE && Math.abs(z - POND.z) < LAKE ? lakeEdge(x, z) : 99; if (e < 0) return POND.y - POND.deep * smooth(0, 6.5, -e) - Math.min(0.12, -e * 0.09); if (e < 9 && Math.hypot(x - ISLE.x, z - ISLE.z) < 12) return POND.y + Math.min(e * 0.05 + e * e * 0.022, 0.9); const y = dryY(x, z); return e < 15 ? POND.y + e * 0.05 + (y - POND.y - e * 0.05) * smooth(0, 15, e) : y;
 }
 /** How deep the water is over the ground here. */
-export const waterDepth = (x: number, z: number) => Math.abs(x - POND.x) < LAKE && Math.abs(z - POND.z) < LAKE ? Math.max(0, POND.y - groundY(x, z)) : 0;
+export const waterDepth = (x: number, z: number) => { const l = waterY(x, z); return l < -50 ? 0 : Math.max(0, l - groundY(x, z)); };
+/** The level of the water at a spot, whether or not the ground is above it. -99 far from any. */
+export function waterY(x: number, z: number) { if (Math.abs(x - POND.x) < LAKE && Math.abs(z - POND.z) < LAKE && shoreEdge(x, z) < 0.6) return POND.y; const c = creekAt(x, z); return c && c.e < 0 && unpiped(x, z) > 0.5 ? c.y : -99; }
 /** How deep somebody stands in it. Nothing on the dock. */
-export const wetAt = (x: number, y: number, z: number) => y > POND.y + 0.02 ? 0 : Math.min(waterDepth(x, z), POND.y - y + 0.06);
+export const wetAt = (x: number, y: number, z: number) => { const l = waterY(x, z); return y > l + 0.02 ? 0 : Math.min(waterDepth(x, z), l - y + 0.06); };
 /** The dock: a walkway from the west bank and a wider end. x0 is on land. */
 export const DOCK = { x0: 0, x1: 0, z: 0, w: 1.7, y: 0, end: [3, 3.2] as [number, number] };
 /** The nearest place on the shore, on the line to the middle of the lake. */
@@ -294,10 +323,25 @@ outside(0.05);
 boxes.push({ x0: DROPBOX.x - 0.45, x1: DROPBOX.x + 0.45, z0: DROPBOX.z - 0.35, z1: DROPBOX.z + 0.35, y0: groundY(DROPBOX.x, DROPBOX.z), y1: groundY(DROPBOX.x, DROPBOX.z) + 1.15, lvl: 0, mat: 'dropbox', see: true });
 note(-3.9, 143, 1.25); pile('wood', -9, 120, 14); pile('scrap', 10, 112, 14);
 /** Unfinished camps left by people who came before. */
-export const CAMPS = [{ x: -96, z: 66 }, { x: 121, z: 55 }, { x: 104, z: -14 }, { x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }];
+export const CAMPS = [{ x: -96, z: 66 }, { x: 121, z: 55 }, { x: 104, z: -14 }, { x: 186, z: -190 }, { x: -190, z: 182 }, { x: 206, z: 52 }, { x: -105, z: -80 }, { x: 40, z: -100 }, { x: 114, z: 120 }, { x: -150, z: -61 }];
 for (const [i, c] of CAMPS.entries()) { outside(i > 2 ? 0.75 : 0.3); put('wooden_crate_01', c.x + 1.5, c.z + 0.6, 0, { loot: true }); put('barrel_03', c.x - 1.8, c.z - 0.6); note(c.x + 1.5, c.z + 0.6, 0.37); pile('scrap', c.x - 2.4, c.z + 1.8, 16); pile('wood', c.x + 2.6, c.z - 1.6, 14); const y = groundY(c.x, c.z) + 0.1; boxes.push({ x0: c.x - 1, x1: c.x + 1, z0: c.z - 2.28, z1: c.z - 2.12, y0: y - 0.4, y1: y + 2.4, lvl: 0, mat: 'ruin' }, { x0: c.x - 3.08, x1: c.x - 2.92, z0: c.z - 2.2, z1: c.z - 0.2, y0: y - 0.4, y1: y + 1.5, lvl: 0, mat: 'ruin' }); }
 // Somebody kept a box out on the island, where nothing could reach it without getting wet.
 outside(0.6); put('wooden_crate_01', ISLE.x - 0.6, ISLE.z + 0.4, 0, { loot: true }); note(ISLE.x - 0.6, ISLE.z + 0.4, 0.37);
+/** One huge stone: its middle, the lowest point of it, and its size. */
+export interface Stone { x: number; y: number; z: number; w: number; h: number; d: number; r: number; /** Only to look at. */ small?: boolean }
+/** Every group of stones, caves first. */
+export const ROCKS: { x: number; z: number; y: number; stones: Stone[] }[] = [];
+for (const [n, c] of CAVES.entries()) {
+  const r = new Rng(8100 + n), y = groundY(c.x, c.z), stones: Stone[] = [], turn = c.mx !== 0, at = (u: number, v: number): [number, number] => [c.x + (turn ? 0 : u) - c.mx * v, c.z + (turn ? u : 0) - c.mz * v];
+  const put1 = (u: number, v: number, w: number, h: number, d: number, up: number, solid: boolean, small = false) => { const [x, z] = at(u, v), [W, D] = turn ? [d, w] : [w, d]; stones.push({ x, z, y: small ? groundY(x, z) + up : y + up, w: W, h, d: D, r: r.range(-0.12, 0.12) + (r.chance(0.5) ? Math.PI : 0), small }); if (solid) boxes.push({ x0: x - W * 0.42, x1: x + W * 0.42, z0: z - D * 0.42, z1: z + D * 0.42, y0: up > 1 ? y + up + 0.15 : y - 1, y1: y + up + h * 0.86, lvl: 0, mat: 'boulder' }); };
+  for (const s of [-1, 1]) { put1(s * 3.9, -0.6, 4, r.range(3.6, 4.3), 5, -0.7, true); put1(s * 3.7, 2.9, 4, r.range(3.8, 4.6), 4.6, -0.7, true); put1(s * r.range(5.6, 6.4), r.range(-2.6, -1), 2.2, 1.5, 2.4, -0.35, false, true); }
+  put1(0, 5.6, 7.6, 4.8, 4.2, -0.7, true); put1(0.3, 0.2, 8, 3.1, 5.6, 2.2, true); put1(-0.3, 3.9, 8.2, 3.7, 5.8, 2.15, true); put1(r.range(-1.6, 1.6), 2.6, 5.2, 3.2, 4.6, 3.9, true); for (const s of [-1, 1]) { put1(s * 5.7, 2.2, 4.4, r.range(4.2, 5.2), 6, -0.8, true); put1(s * 3.3, 0.9, 3, 1.9, 6.4, 2.3, false); } for (let i = 0; i < 5; i++) put1(r.range(3, 7) * (i % 2 ? 1 : -1), r.range(-6.5, -3.6), r.range(0.6, 1.3), r.range(0.45, 0.9), r.range(0.6, 1.3), -0.15, false, true);
+  ROCKS.push({ x: c.x, z: c.z, y, stones }); outside(0.85); const spot = (u: number, v: number) => at(u, v); { const [x, z] = spot(-1, 2.7); put('wooden_crate_01', x, z, 0, { loot: true }); note(x, z, 0.37); } { const [x, z] = spot(1, 2.5); put(n === 1 ? 'metal_tool_chest' : 'cardboard_box_01', x, z, turn ? 1 : 0, { loot: true }); } { const [x, z] = spot(1.1, 0.4); put('vintage_oil_lamp', x, z, 0, { solid: false }); } { const [x, z] = spot(-1, 0.6); pile(n === 2 ? 'metal' : 'scrap', x, z, 18); }
+}
+for (const [n, t] of TORS.entries()) {
+  const r = new Rng(8200 + n), stones: Stone[] = [], big = 3 + Math.floor(r.next() * 3); for (let i = 0; i < big + 7; i++) { const small = i >= big, a = i * 2.4 + r.range(-0.4, 0.4), s = small ? r.range(0.5, 1.3) : t.s * (i ? r.range(0.42, 0.78) : 1), q = i ? small ? t.s * r.range(0.75, 1.25) : t.s * r.range(0.45, 0.72) : 0, x = t.x + Math.cos(a) * q, z = t.z + Math.sin(a) * q, w = s * r.range(0.8, 1), d = s * r.range(0.8, 1), h = s * (small ? r.range(0.55, 0.9) : r.range(0.85, 1.35)), y = groundY(x, z) - h * 0.17; stones.push({ x, z, y, w, h, d, r: Math.floor(r.next() * 2) * Math.PI + r.range(-0.15, 0.15), small }); if (!small) boxes.push({ x0: x - w * 0.42, x1: x + w * 0.42, z0: z - d * 0.42, z1: z + d * 0.42, y0: y - 1, y1: y + h * 0.88, lvl: 0, mat: 'boulder', see: h < 2.4 }); }
+  ROCKS.push({ x: t.x, z: t.z, y: groundY(t.x, t.z), stones });
+}
 /** Something solid out in the open. */
 const block = (x0: number, z0: number, x1: number, z1: number, h: number, mat = 'prop', see = h < 1.3) => { const y = groundY((x0 + x1) / 2, (z0 + z1) / 2); boxes.push({ x0, x1, z0, z1, y0: y - 1, y1: y + h, lvl: 0, mat, see }); };
 // Chapel: the pews were dragged against the door, and only one side of the room was slept in.
@@ -361,7 +405,7 @@ export const FENCES: [number, number][][] = [];
 }
 for (const l of FENCES) for (let i = 0; i + 1 < l.length; i++) { const [x0, z0] = l[i], [x1, z1] = l[i + 1]; boxes.push({ x0: Math.min(x0, x1) - 0.1, x1: Math.max(x0, x1) + 0.1, z0: Math.min(z0, z1) - 0.1, z1: Math.max(z0, z1) + 0.1, y0: -30, y1: 40, lvl: 0, mat: 'fence', see: true, seg: [x0, z0, x1, z1] }); }
 /** Whether a spot belongs to one of the places outside the fence, where nothing else may stand. */
-export const taken = (x: number, z: number, m: number) => !!buildingAt(x, z, m + 2.5) || Math.abs(x - TRUCK.x) < 6 + m && Math.abs(z - TRUCK.z) < 3.4 + m || Math.abs(x - MINE.x) < 4.6 + m && z > MINE.z - 6 - m && z < MINE.z + 6 + m || x > -82 - m && x < -66 + m && z > 157 - m && z < 170 + m || x > 36 - m && x < 62 + m && z > -168 && z < -161 + m || x > 144.5 - m && x < BUNKER.x + 5 + m && Math.abs(z - BUNKER.z) < 5.6 + m;
+export const taken = (x: number, z: number, m: number) => !!buildingAt(x, z, m + 2.5) || rocky(x, z, m) || Math.abs(x - TRUCK.x) < 6 + m && Math.abs(z - TRUCK.z) < 3.4 + m || Math.abs(x - MINE.x) < 4.6 + m && z > MINE.z - 6 - m && z < MINE.z + 6 + m || x > -82 - m && x < -66 + m && z > 157 - m && z < 170 + m || x > 36 - m && x < 62 + m && z > -168 && z < -161 + m || x > 144.5 - m && x < BUNKER.x + 5 + m && Math.abs(z - BUNKER.z) < 5.6 + m;
 const inBed = (x: number, z: number, m: number) => [GARDEN, FIELD].some((g) => Math.abs(x - g.x) < g.w / 2 + m && Math.abs(z - g.z) < g.d / 2 + m);
 /** How thick the woods are here outside the fence, 0 to 1. Deepest in the north and west. */
 export function woods(x: number, z: number) { let w = (0.5 + 0.5 * smooth(0.36, 0.6, fbm(x / 52 + 3, z / 52 + 60, 140, 3)) + 0.2 * smooth(60, -120, x + z * 0.6)) * trait(x, z, 'trees'); for (const c of CLEARINGS) w *= smooth(c.r * 0.82, c.r + 7, Math.hypot(x - c.x, z - c.z)); for (const p of PEAKS) { const h = 1 - Math.hypot(x - p.x, z - p.z) / 46; if (h > 0) w *= 1 - smooth(0, 0.5, h) * 0.86; } return clamp(w, 0, 1); }
@@ -378,7 +422,7 @@ export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 
   const r = new Rng(77123), cell = new Map<string, Tree[]>();
   const add = (x: number, z: number, gap: number, s: number, k: number) => {
     const cx = Math.floor(x / 5), cz = Math.floor(z / 5); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const t of cell.get(`${cx + a},${cz + c}`) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) return;
-    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s, r: r.range(0, 6.283), k }; s = (grown(t), t.s); trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
+    const t: Tree = { x, z, y: groundY(x, z) - 0.15, s, r: r.range(0, 6.283), k }; s = (grown(t), t.s); if (pondEdge(x, z) < 1.2 && lakeEdge(x, z) > 2 || rocky(x, z, 0.5) || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 5.5)) return; trees.push(t); const key = `${cx},${cz}`; if (!cell.has(key)) cell.set(key, []); cell.get(key)!.push(t);
     if (reach(x, z) < EDGE + 2) boxes.push(t.box = { x0: x - 0.22 * s, x1: x + 0.22 * s, z0: z - 0.22 * s, z1: z + 0.22 * s, y0: t.y - 1, y1: t.y + 12, lvl: 0, mat: 'tree', see: true });
   };
   for (let i = 0; i < 4200; i++) {
@@ -386,7 +430,7 @@ export function treeSize(t: Tree): [number, number] { const a = (t.r * 7.919) % 
     const grove = fbm(x / 38, z / 38, 40, 3);
     const p = (smooth(92, 146, far) * 0.55 + (grove > 0.56 ? 0.6 : 0.012)) * (Math.hypot(x + 96, z + 52) < 13 ? 0 : 1);
     if (!r.chance(p) || roadDist(x, z) < 5 || Math.hypot(x - EXITS[1].x, z - EXITS[1].z) < 9 || (Math.abs(x) < 9 && z > 128) || inBed(x, z, 3) || Math.abs(far - F) < 1.6) continue;
-    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || pondEdge(x, z) < 2 || cluttered(x, z, 1)) continue;
+    if (buildingAt(x, z, 6) || Math.hypot(x - TOWER.x, z - TOWER.z) < 8 || Math.hypot(x - WELL.x, z - WELL.z) < 6 || CAMPS.some((c) => Math.hypot(x - c.x, z - c.z) < 6) || lakeEdge(x, z) < 2 || cluttered(x, z, 1)) continue;
     add(x, z, grove > 0.56 ? 2.9 : 3.4, r.range(0.75, 1.3), r.chance(0.07) ? 2 : r.int(0, 1));
   }
   // The deep woods outside. Old trees stand among thin young ones, close enough that you cannot see far.
@@ -477,4 +521,9 @@ export const relics: { k: RelicKind; x: number; z: number; y: number; ry: number
   for (let i = 0; i < 2600; i++) { const x = r.range(-EDGE + 8, EDGE - 8), z = r.range(-EDGE + 8, EDGE - 8); const out = reach(x, z); if (out > EDGE - 6 || roadDist(x, z) < 4.5 || (Math.abs(x) < 12 && z > 118)) continue; let d = 16; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of near.get(sq(x, z) + a * 1000 + b) ?? []) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); if (d > (out < FENCE ? 6 : 4) && clear(x, z, 1.7)) spots.push({ x, z, d }); }
   spots.sort((a, b) => b.d - a.d); const many = REGIONS.map(() => 0); for (const q of spots) { if (relics.length >= 28) break; const g = regionAt(q.x, q.z); if (many[g] >= (g ? 3 : 9) || Math.hypot(q.x - HOME[0], q.z - HOME[1]) < 46 || relics.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 24)) continue; many[g]++; const k = r.pick<RelicKind>(g === 0 ? ['posts', 'bones', 'rocks', 'trunk'] : g === 3 ? ['bones', 'posts', 'rocks'] : g === 7 || g === 6 ? ['rocks', 'rocks', 'bones'] : ['trunk', 'rocks', 'trunk']), s = r.range(0.85, 1.2), ry = r.range(0, Math.PI); relics.push({ k, x: q.x, z: q.z, y: groundY(q.x, q.z), ry, s }); }
   for (const o of relics) { const y = o.y, c = Math.cos(o.ry), n = Math.sin(o.ry), add = (u: number, v: number, w: number, h: number) => { const x = o.x + c * u + n * v, z = o.z - n * u + c * v; boxes.push({ x0: x - w, x1: x + w, z0: z - w, z1: z + w, y0: y - 1, y1: groundY(x, z) + h, lvl: 0, mat: 'prop', see: true }); }; if (o.k === 'rocks') { add(0, 0, 0.75 * o.s, 1 * o.s); add(1.15 * o.s, 0.35, 0.5 * o.s, 0.6 * o.s); } else if (o.k === 'trunk') for (let u = -2.2; u <= 2.3; u += 0.75) add(u * o.s, 0, 0.3, 0.55); else if (o.k === 'posts') for (const u of [-2.6, 0, 2.6]) add(u, 0, 0.09, 1.1); }
+}
+/** Trees that were down before anybody came: some lie where the wind left them, and near the camps and the sawmill only stumps are left. Different every run. */
+export function fallen(r: Rng): { i: number; a: number; left: number }[] {
+  const out: { i: number; a: number; left: number }[] = [], ok = trees.map((t, i) => ({ t, i })).filter(({ t }) => t.box && t.s > 0.7 && t.s < 1.7 && !buildingAt(t.x, t.z, 4)), pick = (l: typeof ok, n: number, gap: number, log: boolean) => { for (let k = 0, got = 0; k < 400 && got < n && l.length; k++) { const { t, i } = l[Math.floor(r.next() * l.length)]; if (out.some((o) => o.i === i || Math.hypot(trees[o.i].x - t.x, trees[o.i].z - t.z) < gap)) continue; const a = r.range(0, 6.283); if (log && [3, 6, 9].some((d) => { const x = t.x + Math.sin(a) * d, z = t.z + Math.cos(a) * d; return buildingAt(x, z, 2) || rocky(x, z, 0) || roadDist(x, z) < 2.4 || Math.abs(groundY(x, z) - t.y) > 1.6; })) continue; out.push({ i, a, left: log ? Math.max(3, Math.round(woodIn(t) * r.range(0.35, 0.58))) : 0 }); got++; } };
+  pick(ok, 26, 26, true); for (const c of [...CAMPS, { x: BUILDINGS[7].x, z: BUILDINGS[7].z }]) pick(ok.filter(({ t }) => Math.hypot(t.x - c.x, t.z - c.z) < 19), 4, 2.5, false); return out;
 }

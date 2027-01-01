@@ -8,7 +8,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as BGU from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUILDINGS, CAMPS, HALF, buildingAt, dug, groundY, openings, roadDist, trees } from '../sim/layout';
+import { BUILDINGS, CAMPS, CAVES, HALF, creekAt, buildingAt, dug, groundY, openings, roadDist, trees } from '../sim/layout';
 import { clamp, hash, smooth } from '../core/rng';
 import { RISE, SIZE, SPOTS, STEP } from '../data/bake';
 
@@ -31,11 +31,13 @@ export function makeMap(land: Land) {
   const d = new Uint8Array(MAP * MAP * 4), M = (HALF * 2) / MAP;
   const cover = new Float32Array(MAP * MAP); for (const t of trees) { if (Math.abs(t.x) > HALF + 3 || Math.abs(t.z) > HALF + 3 || t.k === 2) continue; const R = 3 * t.s, cx = (t.x + HALF) / M, cz = (t.z + HALF) / M, r = R / M; for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(MAP, cz + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(MAP, cx + r); i++) { const q = Math.hypot(i - cx, j - cz) / r; if (q < 1) cover[j * MAP + i] = Math.min(0.8, cover[j * MAP + i] + (1 - q) * 0.62); } }
   const WQ = MAP >> 3, ways = new Uint8Array(WQ * WQ); for (let j = 0; j < WQ; j++) for (let i = 0; i < WQ; i++) ways[j * WQ + i] = roadDist((i + 0.5) * 8 * M - HALF, (j + 0.5) * 8 * M - HALF) < 5.5 ? 1 : 0;
+  const creeks = new Uint8Array(WQ * WQ); for (let j = 0; j < WQ; j++) for (let i = 0; i < WQ; i++) creeks[j * WQ + i] = (creekAt((i + 0.5) * 8 * M - HALF, (j + 0.5) * 8 * M - HALF)?.e ?? 99) < 4 ? 1 : 0;
   for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
     const x = (i + 0.5) * M - HALF, z = (j + 0.5) * M - HALF, k = (j * MAP + i) * 4; let sky = 1 - cover[j * MAP + i], id = 0, ceil = 255; const b = buildingAt(x, z, 0);
     if (b) { id = mapId(b.i); ceil = Math.ceil((b.y + b.h + 6) * 8); sky = 0.13; for (const o of openings) if (o.b === b.i && !o.inner) { const dx = x - o.x, dz = z - o.z, q = Math.hypot(dx, dz) + 0.35, face = Math.abs(dx * o.out[0] + dz * o.out[1]) / q; sky += (o.kind === 'barn' ? 1.9 : o.kind === 'door' ? 0.3 : 1.15) * o.w * face / (q * q + 1.2); } sky = Math.min(0.75, sky); if (b.airy) sky = 0.3 + 0.45 * smooth(-b.d / 2, b.d / 2, z - b.z); }
-    else { const n = buildingAt(x, z, 1.4); if (n) sky *= 0.62; /* Under the edge of a roof or on the porch: dry, but as open as before. A 4 is too small to count as a building. */ const lid = n || LIDS.some((l) => x > l.x0 - 1 && x < l.x1 + 1 && z > l.z0 - 1 && z < l.z1 + 1) ? roofAt(x, z) : -99; if (lid > -50) { id = 4; ceil = Math.floor((lid + 6) * 8); const l = LIDS.find((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1); if (l) sky = Math.min(sky, 0.42 + 0.3 * (1 - smooth(0, 0.7, Math.min(x - l.x0, l.x1 - x, l.z1 - z)))); } }
-    d[k] = sky * 255; d[k + 1] = id; d[k + 2] = ways[(j >> 3) * WQ + (i >> 3)] ? (1 - smooth(0.9, 2.9, roadDist(x, z) + (Math.sin(x * 1.7) + Math.sin(z * 1.3 + x)) * 0.22)) * 255 : 0; d[k + 3] = ceil;
+    else { const n = buildingAt(x, z, 1.4); if (n) sky *= 0.62; /* Under the edge of a roof or on the porch: dry, but as open as before. A 4 is too small to count as a building. */ const lid = n || LIDS.some((l) => x > l.x0 - 1 && x < l.x1 + 1 && z > l.z0 - 1 && z < l.z1 + 1) ? roofAt(x, z) : -99; if (lid > -50) { id = 4; ceil = Math.floor((lid + 6) * 8); const l = LIDS.find((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1); if (l?.cave) { const q = (x - (l.x0 + l.x1) / 2) * l.cave[0] + (z - (l.z0 + l.z1) / 2) * l.cave[1]; sky = Math.min(sky, 0.035 + 0.5 * smooth(-2.5, 4.6, q)); } else if (l) sky = Math.min(sky, 0.42 + 0.3 * (1 - smooth(0, 0.7, Math.min(x - l.x0, l.x1 - x, l.z1 - z)))); } }
+    const wetland = creeks[(j >> 3) * WQ + (i >> 3)] ? 1 - smooth(-0.15, 0.75, (creekAt(x, z)?.e ?? 9) + (Math.sin(x * 2.3) + Math.sin(z * 1.9 + x)) * 0.16) : 0, den = CAVES.some((c) => Math.abs(c.x - x) < 3.6 && Math.abs(c.z - z) < 5) ? 1 - smooth(2.6, 4.6, Math.min(...CAVES.map((c) => Math.hypot(c.x - x, c.z - z)))) : 0;
+    d[k] = sky * 255; d[k + 1] = id; d[k + 2] = Math.max(wetland * 250, den * 250, ways[(j >> 3) * WQ + (i >> 3)] ? (1 - smooth(0.9, 2.9, roadDist(x, z) + (Math.sin(x * 1.7) + Math.sin(z * 1.3 + x)) * 0.22)) * 255 : 0); d[k + 3] = ceil;
   }
   for (const c of CAMPS) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const q = Math.hypot(i, j) / 5, k = ((Math.floor((c.z + 1.6 + HALF) / M) + j) * MAP + Math.floor((c.x + 0.2 + HALF) / M) + i) * 4; d[k + 2] = Math.max(d[k + 2], (1 - smooth(0.55, 1, q)) * 235); }
   const t = new THREE.DataTexture(d, MAP, MAP, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;

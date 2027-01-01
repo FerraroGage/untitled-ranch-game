@@ -3,7 +3,7 @@ import { Sim } from '../src/sim/run';
 import { TREE, WORK, NO_GEAR, NO_UPGRADES } from '../src/data/balance';
 import { boulders, boxes, buildingAt, digs, roadDist, trees, woodIn } from '../src/sim/layout';
 import { fromClient } from '../src/net/protocol';
-const make = (gear = {}) => { const s = new Sim(5), p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR, ...gear }, up: { ...NO_UPGRADES } }); return { s, p }; };
+const make = (gear = {}) => { const s = new Sim(5); s.felled = []; const p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR, ...gear }, up: { ...NO_UPGRADES } }); return { s, p }; };
 const go = (s: Sim, t: number) => { for (let i = 0; i < t * 30; i++) s.update(1 / 30); };
 const cut = trees.findIndex((t) => t.box && Math.abs(t.x) < 130 && Math.abs(t.z) < 130);
 const stand = (p: { x: number; z: number }, q: { x: number; z: number }) => { p.x = q.x + 1.2; p.z = q.z; };

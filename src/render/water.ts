@@ -1,6 +1,6 @@
 /** The stock pond. Ripples run with the wind, build up toward the far shore, and gusts cross it as dark ruffled patches, the way they do on real water. */
 import * as THREE from 'three';
-import { POND, shoreEdge } from '../sim/layout';
+import { CREEKS, POND, lakeEdge, shoreEdge } from '../sim/layout';
 import { type Kit, patch } from './kit';
 import { SKY } from './sky';
 export function makeWater(kit: Kit, sky: Record<string, THREE.IUniform>) {
@@ -33,4 +33,25 @@ export function makeWater(kit: Kit, sky: Record<string, THREE.IUniform>) {
       totalEmissiveRadiance+=sk*(1.-wFoam*.8)*wFres*gSky_(vWP.xz); diffuseColor.a=max(diffuseColor.a,min(1.,wFres*1.6)*smoothstep(0.,.05,wDeep));`.replace('*gSky_(vWP.xz)', '') });
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.name = 'pond';
   return { mesh, update(feet: THREE.Vector3 | null, moving: number, rake: THREE.Vector3 | null, rakeMoving: number) { const P = push.value; if (feet) P[0].set(feet.x, feet.y, feet.z, moving); else P[0].w = 0; if (rake) P[1].set(rake.x, rake.y, rake.z, rakeMoving); else P[1].w = 0; } };
+}
+/** The creeks: one narrow sheet each that runs downhill. Ripples move with the water, faster and whiter where the ground drops. */
+export function makeCreeks(kit: Kit, sky: Record<string, THREE.IUniform>) {
+  const group = new THREE.Group(), low = kit.q.level === 'low'; group.name = 'creeks';
+  const m = patch(new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.1, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), { key: 'creek' + kit.q.level, wet: false, wind: true, uniforms: { ...sky }, vertPars: 'attribute vec4 run; varying vec4 vRun; attribute vec2 way; varying vec2 vWay;', vert: 'vRun=run; vWay=way;', fragPars: `uniform float uRain; varying vec4 vRun; varying vec2 vWay; float cFoam,cFres; vec2 cS; ${SKY}`,
+    frag: `float across=vRun.x,along=vRun.y,drop=vRun.z; float px=max(length(dFdx(vWP.xz)),length(dFdy(vWP.xz))); vec2 q=vec2(across*vRun.w,along); float sp=.55+drop*3.2; cS=vec2(0.); float soft=1.-smoothstep(.05,.3,px);
+      for(int i=0;i<${low ? 2 : 4};i++){ float f=4.1*pow(1.75,float(i)),am=.3/(1.+float(i)*.45)*(.55+drop*2.); vec2 d_=normalize(vec2(sin(float(i)*2.4+.7)*.9,1.)); vec2 w_=vec2(vn_(q*(.7+float(i)*.45)+float(i)*7.3-vec2(0.,uTime*sp*.55)),vn_(q*(.9+float(i)*.5)+19.-vec2(0.,uTime*sp*.7)))*2.6; float ph=dot(q+w_*.55,d_)*f-uTime*sp*f*.55; cS+=d_*cos(ph)*am*soft*(.35+w_.x*.4); }
+      float edge=1.-smoothstep(.72,1.02,abs(across)+(vn_(vWP.xz*1.7)-.5)*.22); if(edge<.01) discard; float n=vn_(vec2(q.x*2.6,q.y*1.3-uTime*sp*1.5))*.6+vn_(vec2(q.x*7.,q.y*3.4-uTime*sp*3.))*.4;
+      float fine=vn_(vec2(q.x*17.,q.y*9.-uTime*sp*5.)); cFoam=smoothstep(.78-drop*.42,1.02-drop*.3,n*.72+fine*.3+.1*abs(across))*smoothstep(.1,.42,drop)*.75*soft; float deep=(1.-across*across)*edge; diffuseColor.rgb=mix(mix(vec3(.034,.03,.018),vec3(.007,.011,.009),deep),vec3(.4,.42,.41),cFoam); diffuseColor.a=max(mix(.12,.78,smoothstep(0.,.9,deep))*smoothstep(0.,.4,edge),cFoam*edge);`,
+    normalFrag: `vec2 dw=cS.x*vec2(-vWay.y,vWay.x)+cS.y*vWay; vec3 wn=normalize(vec3(-dw.x,1.,-dw.y)),ev=normalize(cameraPosition-vWP); roughnessFactor=.16; normal=normalize((viewMatrix*vec4(wn,0.)).xyz); float cs=clamp(dot(wn,ev),0.,1.); cFres=(.025+.9*pow(1.-cs,4.))*.9; vec3 rf=reflect(-ev,wn); rf.y=abs(rf.y); vec3 sk=skyLow_(normalize(rf),3.5); float az=atan(rf.z,rf.x)*7.; float top=.2+.3*vn_(vec2(az,3.))+.12*vn_(vec2(az*4.,9.)); sk=mix(sk,uFogC*.22,(1.-smoothstep(top-.2,top+.22,rf.y))*.85); totalEmissiveRadiance+=sk*(1.-cFoam*.8)*cFres*edge; diffuseColor.a=max(diffuseColor.a,min(1.,cFres*1.5)*edge);` });
+  for (const c of CREEKS) {
+    // Cut into lengths, so only those in view are drawn. Each ends a little way into the lake.
+    let end = c.p.findIndex(([x, z]) => lakeEdge(x, z) < -2.5); if (end < 0) end = c.p.length - 1; const A = 6, L = 16;
+    for (let from = 0; from < end; from += L) {
+      const to = Math.min(end, from + L), pos: number[] = [], run: number[] = [], way: number[] = [], nor: number[] = [], idx: number[] = [];
+      for (let i = from; i <= to; i++) { const a = c.p[Math.max(0, i - 1)], b = c.p[Math.min(c.p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, w = c.w[i] * 1.12 * Math.min(1, 0.35 + i / 6), fall = Math.min(1, (c.y[Math.max(0, i - 1)] - c.y[Math.min(c.y.length - 1, i + 1)]) / l * 3); for (let k = 0; k <= A; k++) { const u = k / A * 2 - 1; pos.push(c.p[i][0] - dz * u * w, c.y[i] + 0.012, c.p[i][1] + dx * u * w); run.push(u * 1.12, i * 2, fall, w); way.push(dx, dz); nor.push(0, 1, 0); } }
+      for (let i = 0; i < to - from; i++) for (let k = 0; k < A; k++) { const a = i * (A + 1) + k, b = a + A + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('run', new THREE.Float32BufferAttribute(run, 4)); g.setAttribute('way', new THREE.Float32BufferAttribute(way, 2)); g.setIndex(idx); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 3; mesh.matrixAutoUpdate = false; group.add(mesh);
+    }
+  }
+  return { group, update(far: number, cam: THREE.Vector3, sees: (x: number, y: number, z: number, r: number) => boolean) { for (const o of group.children as THREE.Mesh[]) { const s = o.geometry.boundingSphere!, c = s.center; o.visible = Math.hypot(c.x - cam.x, c.z - cam.z) - s.radius < far && sees(c.x, c.y, c.z, s.radius); } } };
 }

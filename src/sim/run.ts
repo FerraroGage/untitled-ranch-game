@@ -4,7 +4,7 @@ import { mendCost, RISE, fullHealth, benchFor, makeTime, perk, priceOf, workTime
 import { BASH, GRID, WALL_H, HEAT, breath, HALF_BAR, halves, GEAR, GUNS, LOOT, NOISE, RECIPES, BARREL, COOKING, canCook, MAKERS, STOVE, BEASTS, BOOST, BULL, DRESS, FARM, FOOD, GUN_IDS, HURTS, JUNKING, MAT_IDS, SHOT_CLOSE, reloadTime, type BoostId, type GunId, type JunkId, type Mats, type RecipeId, NO_GEAR, NO_MATS, NO_UPGRADES, PIECES, PLAYER, TRAPS, TREE, WORK, type WorkId, REFUND, UNDO, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, costOf, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { placesOn } from './finds';
-import { type Box, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, HEATED, plugs, hatches, hides, ladderAt, lamps, openings, piles, props, trees, wetAt, woodIn } from './layout';
+import { type Box, fallen, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, HEATED, plugs, hatches, hides, ladderAt, lamps, openings, piles, props, trees, wetAt, woodIn } from './layout';
 import { Vector3 } from 'three';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
@@ -60,6 +60,7 @@ export class Sim {
   constructor(public seed: number) {
     this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed))); this.wild = new Wild(seed); this.fishing = new Fishing(seed);
     const r = new Rng(hash('setup', seed));
+    for (const f of fallen(new Rng(hash('fallen', seed)))) { this.felled.push(f); this.world.clear(trees[f.i].box!); }
     this.doors = openings.map((o) => ({ open: o.kind === 'window' ? false : o.kind === 'barn' ? r.chance(0.35) : r.chance(o.inner ? 0.5 : 0.2), locked: false, hp: doorHp[o.kind], barr: 0, barrT: 0 as Tier }));
     for (const o of openings) if (o.kind === 'door' && !o.inner && o.b > 0 && r.chance(0.45)) { this.doors[o.id].locked = true; this.doors[o.id].open = false; }
     openings.forEach((o) => this.syncDoor(o.id));

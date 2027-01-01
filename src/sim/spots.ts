@@ -1,6 +1,6 @@
 /** Everything on the map that has a name. A spot is only drawn in ink, with its name, once somebody in the group has been there. */
-import { BUILDINGS, BUNKER, CAMPS, DROPBOX, EXITS, FENCE, FIELD, GARDEN, GATE, MINE, PEAKS, POND, REGIONS, TOWER, TRUCK, WELL, reach, regionAt } from './layout';
-export type SpotKind = 'gate' | 'out' | 'house' | 'barn' | 'bunk' | 'shed' | 'pump' | 'chapel' | 'cabin' | 'mill' | 'cellar' | 'mine' | 'truck' | 'tower' | 'well' | 'pond' | 'garden' | 'camp' | 'peak' | 'box' | 'bunker' | 'region';
+import { BUILDINGS, BUNKER, CAMPS, CAVES, TORS, DROPBOX, EXITS, FENCE, FIELD, GARDEN, GATE, MINE, PEAKS, POND, REGIONS, TOWER, TRUCK, WELL, reach, regionAt } from './layout';
+export type SpotKind = 'gate' | 'out' | 'house' | 'barn' | 'bunk' | 'shed' | 'pump' | 'chapel' | 'cabin' | 'mill' | 'cellar' | 'mine' | 'truck' | 'tower' | 'well' | 'pond' | 'garden' | 'camp' | 'cave' | 'rocks' | 'peak' | 'box' | 'bunker' | 'region';
 /** r: how close counts as having been there. rank: who gets the room when names are in each other's way, 0 first. */
 export interface Spot { id: number; k: SpotKind; name: string; x: number; z: number; r: number; rank: number; /** Known from the start, so nobody gets lost. */ known?: boolean; /** Which building, or which part of the valley. */ i?: number }
 const KIND: SpotKind[] = ['house', 'barn', 'bunk', 'shed', 'pump', 'chapel', 'cabin', 'mill', 'cellar', 'cabin'], list: Omit<Spot, 'id'>[] = [
@@ -10,6 +10,7 @@ const KIND: SpotKind[] = ['house', 'barn', 'bunk', 'shed', 'pump', 'chapel', 'ca
   { k: 'tower', name: 'Water tower', x: TOWER.x, z: TOWER.z, r: 11, rank: 3 }, { k: 'well', name: 'Old well', x: WELL.x, z: WELL.z, r: 10, rank: 4 }, { k: 'mine', name: 'Old mine', x: MINE.x, z: MINE.z, r: 13, rank: 3 }, { k: 'truck', name: 'Wrecked truck', x: TRUCK.x, z: TRUCK.z, r: 13, rank: 3 },
   { k: 'pond', name: 'Stillwater', x: POND.x, z: POND.z, r: POND.r * 1.2 + 6, rank: 3 }, { k: 'garden', name: 'Garden', x: GARDEN.x, z: GARDEN.z, r: 9, rank: 6 }, { k: 'garden', name: 'Old field', x: FIELD.x, z: FIELD.z, r: 10, rank: 4 },
   ...CAMPS.map((c) => { const p = PEAKS.find((q) => Math.hypot(q.x - c.x, q.z - c.z) < 12); return { k: (p ? 'peak' : 'camp') as SpotKind, name: p ? (REGIONS.some((q) => q.name === p.name) ? 'Summit' : p.name) : 'Camp', x: c.x, z: c.z, r: 11, rank: p ? 4 : 5 }; }),
+  ...CAVES.map((c) => ({ k: 'cave' as SpotKind, name: c.name, x: c.x, z: c.z, r: 10, rank: 4 })), ...TORS.map((c) => ({ k: 'rocks' as SpotKind, name: c.name, x: c.x, z: c.z, r: 12, rank: 6 })),
   { k: 'bunker', name: 'Bunker', x: BUNKER.dx, z: BUNKER.dz, r: 13, rank: 2 },
   ...REGIONS.map((q, i) => ({ k: 'region' as SpotKind, name: q.name, x: q.x, z: q.z, r: 0, rank: 2, known: i === 0, i })),
 ];

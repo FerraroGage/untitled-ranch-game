@@ -3,7 +3,7 @@ import { Sim } from '../src/sim/run'; import { Host, goodRun, type Kept } from '
 const still = <T extends { rev: number }>(v: T) => ({ ...v, rev: 0 }); const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 /** A run with a bit of everything in it. */
 function lived() {
-  const s = new Sim(31), p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR, axe: 1, pistol: 1, pistolAmmo: 9 }, up: NO_UPGRADES, cls: 'hand' }); s.addPlayer(2, { name: 'B', color: 1, gear: NO_GEAR, up: NO_UPGRADES }); p.pouch.wood = 60;
+  const s = new Sim(31); s.felled = s.felled.slice(0, 0); const p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR, axe: 1, pistol: 1, pistolAmmo: 9 }, up: NO_UPGRADES, cls: 'hand' }); s.addPlayer(2, { name: 'B', color: 1, gear: NO_GEAR, up: NO_UPGRADES }); p.pouch.wood = 60;
   const f = s.build.check('foundation', 6, 30, 0, 0); expect(f.ok).toBe(true); if (f.ok) { const q = s.build.add(f.piece, 1); s.syncPiece(q, q.id); }
   const t = trees.findIndex((q) => q.box && q.k < 2); p.x = trees[t].x + 1; p.z = trees[t].z; for (let i = 0; i < 12; i++) { s.time += 5; s.command(1, { c: 'work', k: 'chop', id: t }); } expect(s.felled.length).toBe(1); s.rocks[0] = 0; s.world.clear(boulders[0].box);
   s.contents(3); s.contents(9).length = 0; s.pot.add(150); p.items.push('watch'); p.x = 10; p.z = 100; for (let i = 0; i < 30 * 5; i++) s.update(1 / 30); s.phaseT = TIME.day - 1; for (let i = 0; i < 30 * 40; i++) s.update(1 / 30); s.events = []; return s;

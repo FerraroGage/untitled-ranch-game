@@ -1,7 +1,7 @@
 /** The weather, worked out from the seed, the time and the place alone, so every device in a group sees the same without a word being sent. Fronts cross the valley: rain in the south can be snow in the north. */
 import { TIME, WEATHER } from '../data/balance';
 import { Rng, clamp, hash, noise2, smooth } from '../core/rng';
-import { BUILDINGS, HALF, TOWER, WELL, buildingAt, groundY } from './layout';
+import { CAVES, BUILDINGS, HALF, TOWER, WELL, buildingAt, groundY } from './layout';
 import type { Phase } from './sky';
 /** rain and snow: how hard each is falling. dx, dz: which way the wind blows. temp: in Celsius. */
 export interface Weather { rain: number; snow: number; fog: number; wind: number; dx: number; dz: number; cloud: number; storm: boolean; temp: number }
@@ -68,7 +68,7 @@ export class Lying {
   /** All the snow that has fallen here so far. It only ever grows, which is how a trail knows how far it has filled. */ fell(x: number, z: number) { return onGrid(this.now, x, z, 3, 2); }
 }
 /** Roofs with nothing under them but posts: the farmhouse porch, the well and the water tower. y is the lowest point overhead. */
-export const LIDS: { x0: number; x1: number; z0: number; z1: number; y: number }[] = (() => { const h = BUILDINGS[0]; return [{ x0: h.x - 3.8, x1: h.x + 0.8, z0: h.z + h.d / 2, z1: h.z + h.d / 2 + 2.2, y: h.y + 2.3 }, { x0: WELL.x - 1.5, x1: WELL.x + 1.5, z0: WELL.z - 0.85, z1: WELL.z + 0.85, y: groundY(WELL.x, WELL.z) + 1.75 }, { x0: TOWER.x - 2.5, x1: TOWER.x + 2.5, z0: TOWER.z - 2.5, z1: TOWER.z + 2.5, y: groundY(TOWER.x, TOWER.z) + 8.8 }]; })();
+export const LIDS: { x0: number; x1: number; z0: number; z1: number; y: number; /** A cave: which way its mouth looks. */ cave?: [number, number] }[] = (() => { const h = BUILDINGS[0]; return [{ x0: h.x - 3.8, x1: h.x + 0.8, z0: h.z + h.d / 2, z1: h.z + h.d / 2 + 2.2, y: h.y + 2.3 }, { x0: WELL.x - 1.5, x1: WELL.x + 1.5, z0: WELL.z - 0.85, z1: WELL.z + 0.85, y: groundY(WELL.x, WELL.z) + 1.75 }, { x0: TOWER.x - 2.5, x1: TOWER.x + 2.5, z0: TOWER.z - 2.5, z1: TOWER.z + 2.5, y: groundY(TOWER.x, TOWER.z) + 8.8 }, ...CAVES.map((c) => ({ x0: c.x - (c.mx ? (c.mx > 0 ? 6.5 : 2.6) : 5), x1: c.x + (c.mx ? (c.mx > 0 ? 2.6 : 6.5) : 5), z0: c.z - (c.mz ? (c.mz > 0 ? 6.5 : 2.6) : 5), z1: c.z + (c.mz ? (c.mz > 0 ? 2.6 : 6.5) : 5), y: groundY(c.x, c.z) + 2.5, cave: [c.mx, c.mz] as [number, number] }))]; })();
 /** How far a roof reaches out over the walls. */
 const EAVE = 0.65;
 /** Below this height it is dry here, whatever falls. -99 is open sky. */

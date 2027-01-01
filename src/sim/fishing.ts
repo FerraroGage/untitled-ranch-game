@@ -1,6 +1,6 @@
 /** Lines in the water, and drinking from the lake. */
 import { DRINK, FISHING, GEAR, NOISE } from '../data/balance';
-import { POND, waterDepth } from './layout';
+import { POND, shoreEdge, waterDepth } from './layout';
 import { Rng, hash } from '../core/rng';
 import type { Player, Sim } from './run';
 /** One line: where the float is, where its owner stood, and how long until something happens. b: a fish has it right now. */
@@ -10,7 +10,7 @@ export class Fishing {
   lines: Cast[] = []; private r: Rng; constructor(seed: number) { this.r = new Rng(hash('fish', seed)); }
   private wait(s: Sim) { const [a, b] = FISHING.wait; return (a + this.r.next() * (b - a)) * (s.phase === 'night' ? FISHING.night : 1); }
   cast(s: Sim, p: Player, x: number, z: number) {
-    const d = Math.hypot(x - p.x, z - p.z); if (p.lvl || p.gear.rod <= 0 || p.hide >= 0 || p.carry || d < FISHING.near - 0.6 || d > FISHING.far + 1 || waterDepth(x, z) < 0.25) return;
+    const d = Math.hypot(x - p.x, z - p.z); if (p.lvl || p.gear.rod <= 0 || p.hide >= 0 || p.carry || d < FISHING.near - 0.6 || d > FISHING.far + 1 || shoreEdge(x, z) > 0 || waterDepth(x, z) < 0.25) return;
     if (p.gear.fish >= GEAR.fish.max) { s.say(p.id, 'You cannot carry more fish'); return; } this.drop(s, p.id); this.lines.push({ id: p.id, x, z, b: 0, px: p.x, pz: p.z, t: this.wait(s) }); s.sound('step_water', x, POND.y, z, 0.5, 0); s.rev++;
   }
   reel(s: Sim, p: Player) {
