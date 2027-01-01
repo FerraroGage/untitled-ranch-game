@@ -47,6 +47,7 @@ const has = (o: object, k: unknown): k is string => typeof k === 'string' && Obj
 const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook', 'chest', 'stow', 'scrap', 'lift', 'rack', 'mend'], plain = ['unhide', 'sell', 'trade', 'leave', 'reload', 'stop', 'close', 'unflag'];
 export function validCmd(v: unknown): Cmd | null {
   if (!obj(v) || typeof v.c !== 'string') return null; const c = v.c;
+  if (c === 'cook' && v.k !== undefined) return int(v.id) && has(GEAR, v.k) ? { c, id: v.id, k: v.k } as Cmd : null;
   if (withId.includes(c)) return int(v.id) ? { c, id: v.id } as Cmd : null; if (plain.includes(c)) return { c } as Cmd;
   if (c === 'light') return b(v.on) ? { c, on: v.on } : null; if (c === 'take') return int(v.id) && int(v.i, -1, 40) ? { c, id: v.id, i: v.i } : null; if (c === 'drop') return int(v.i, 0, 40) ? { c, i: v.i } : null; if (c === 'dropmat') return has(MATS, v.m) && int(v.n, 1, 999) ? { c, m: v.m as MatId, n: v.n } : null;
   if (c === 'dropgear') return has(GEAR, v.k) ? { c, k: v.k as GearId } : null; if (c === 'buy') return has(GEAR, v.k) && int(v.n, 1, 9) ? { c, k: v.k as GearId, n: v.n } : null; if (c === 'put') return n(v.x, -300, 300) && n(v.z, -300, 300) && int(v.r, 0, 3) ? { c, x: v.x, z: v.z, r: v.r } : null;

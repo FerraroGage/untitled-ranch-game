@@ -1,5 +1,5 @@
 /** What lies about, what is put away, and what things do when you use them. Only the host runs this, apart from the small checks at the end that the screen uses to explain. */
-import { ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, FOOD, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
+import { ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { BUILDINGS, CLEARINGS, DROPBOX, EXITS, FENCE, START, benches, buildingAt, containers, groundY, hatches, openings, pondEdge, reach, slope, waterDepth, type Box, type Level } from './layout';
 import { Vector3 } from 'three';
@@ -165,7 +165,7 @@ export function tickCamp(sim: Sim, dt: number) {
     // Meat smells. At night it brings something else.
     if (d.item === 'meat' && sim.phase === 'night' && !d.lvl) sim.rake.hear(sim, d.x, d.z, 0, 60, -1); if (d.item === 'meat' && R.active && R.lvl === d.lvl && Math.hypot(R.x - d.x, R.z - d.z) < 2.4) { sim.drops = sim.drops.filter((q) => q !== d); sim.sound('eat', d.x, d.y + 0.3, d.z, 1, d.lvl); sim.rev++; }
   }
-  for (const [id, k] of sim.racks) { if (k.raw <= 0) continue; const q = sim.build.pieces.get(id); if (!q) continue; const [x, z] = cellCenter(q.gx, q.gz); if ((k.t += dt * (sim.hush(x, z) > 0.3 ? 0.4 : 1)) < FOOD.dry) continue; k.t = 0; k.raw--; k.done++; q.on = k.raw + k.done * 10; sim.rev++; }
+  for (const [id, k] of sim.racks) { if (k.raw <= 0) continue; const q = sim.build.pieces.get(id), M = q && MAKERS[q.k]; if (!q || !M || k.done >= 9) continue; const [x, z] = cellCenter(q.gx, q.gz); if ((k.t += dt * (sim.hush(x, z) > 0.3 ? M.rain : 1)) < M.time) continue; k.t = 0; k.raw--; k.done++; q.on = k.raw + k.done * 10; sim.rev++; }
   const R = sim.rake; for (const q of sim.build.pieces.values()) {
     const crow = q.k === 'scarecrow'; if (!crow && q.k !== 'barrel') continue; const [x, z] = cellCenter(q.gx, q.gz); if (!crow && !sim.fires.some((f) => f.id === q.id + 100)) continue;
     for (const b of sim.wild.list) if (b.s < 2 && Math.hypot(b.x - x, b.z - z) < 13) sim.wild.bolt(sim, b, x, z, 3, false);

@@ -5,10 +5,10 @@ import { type Box, buildingAt, groundY, HALF, pondEdge } from './layout';
 /** r: 0 = the cell's north edge, 3 = its west edge, and the facing of stairs (0-3). gy: storey. */
 export interface Piece { id: number; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number; y: number; hp: number; open?: boolean; on?: number; /** What it cost whoever built it. */ paid?: Partial<Mats> }
 /** Pieces you can turn before they go down. */
-export const TURNS: readonly PieceKind[] = ['stairs', 'cans', 'spikes', 'workbench', 'chest', 'palisade', 'log', 'tripline', 'bell', 'flash', 'snare', 'scarecrow', 'rack', 'cot'];
-export const EDGE: readonly PieceKind[] = ['wall', 'half', 'doorway', 'window', 'door', 'barricade'];
+export const TURNS: readonly PieceKind[] = ['stairs', 'cans', 'spikes', 'workbench', 'chest', 'palisade', 'log', 'tripline', 'bell', 'flash', 'snare', 'scarecrow', 'rack', 'cot', 'gate', 'wire', 'planter'];
+export const EDGE: readonly PieceKind[] = ['wall', 'half', 'doorway', 'window', 'frame', 'rail', 'door', 'barricade'];
 export const isEdge = (k: PieceKind) => EDGE.includes(k);
-export const wallLike = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'doorway' || k === 'window';
+export const wallLike = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'doorway' || k === 'window' || k === 'frame' || k === 'rail';
 /** Whether two pieces share a place, so one can take over from the other. */
 export const swaps = (a: PieceKind, b: PieceKind) => a === b || (wallLike(a) && wallLike(b));
 export const isTrap = (k: PieceKind) => !!PIECES[k].trap;
@@ -62,7 +62,7 @@ export class Build {
     return best <= 2 ? best : -1;
   }
   /** A wall tall enough to hold something up. */
-  private bears(gx: number, gz: number, gy: number, r: number) { const q = this.at('wall', gx, gz, gy, r); return q && q.k !== 'half' ? q : undefined; }
+  private bears(gx: number, gz: number, gy: number, r: number) { const q = this.at('wall', gx, gz, gy, r); return q && q.k !== 'half' && q.k !== 'rail' ? q : undefined; }
   private roofDistance(q: Piece): number | undefined { return this.supported().get(q.id); }
   supported(): Map<number, number> {
     const held = new Map<number, number>(); let changed = true;
@@ -88,6 +88,8 @@ export function pieceBoxes(p: Piece): Box[] {
     case 'foundation': box(x, y - 1.8, z, x + GRID, y, z + GRID); break;
     case 'wall': edge(0, GRID, 0, WALL_H); break;
     case 'half': edge(0, GRID, 0, 1.15); break;
+    case 'rail': edge(0, GRID, 0, 0.95, true, 0.05); break;
+    case 'frame': edge(0, 0.14, 0, WALL_H); edge(GRID - 0.14, GRID, 0, WALL_H); edge(0.14, GRID - 0.14, WALL_H - 0.16, WALL_H); break;
     case 'doorway': edge(0, 0.42, 0, WALL_H); edge(1.58, GRID, 0, WALL_H); edge(0.42, 1.58, 2.08, WALL_H); break;
     case 'window': edge(0, 0.45, 0, WALL_H); edge(1.55, GRID, 0, WALL_H); edge(0.45, 1.55, 0, 1.0); edge(0.45, 1.55, 1.95, WALL_H); edge(0.45, 1.55, 1.0, 1.95, true, 0.04); break;
     case 'door': if (!p.open) edge(0.42, 1.58, 0, 2.08, false, 0.05); break;
@@ -98,6 +100,11 @@ export function pieceBoxes(p: Piece): Box[] {
     case 'spikes': if (p.r % 2 === 0) box(x + 0.1, y, z + 0.55, x + 1.9, y + 1.05, z + 1.45, true); else box(x + 0.55, y, z + 0.1, x + 1.45, y + 1.05, z + 1.9, true); break;
     case 'workbench': if (p.r % 2 === 0) box(x + 0.15, y, z + 0.6, x + 1.85, y + 0.92, z + 1.4, true); else box(x + 0.6, y, z + 0.15, x + 1.4, y + 0.92, z + 1.85, true); break;
     case 'palisade': if (p.r % 2 === 0) box(x, y - 0.3, z + 0.84, x + GRID, y + 2.15, z + 1.16); else box(x + 0.84, y - 0.3, z, x + 1.16, y + 2.15, z + GRID); break;
+    // Open, only the posts stand in the way.
+    case 'gate': { const a: [number, number][] = p.open ? [[0, 0.2], [1.8, 2]] : [[0, 2]]; for (const [s, e] of a) if (p.r % 2 === 0) box(x + s, y - 0.3, z + 0.84, x + e, y + 2.15, z + 1.16); else box(x + 0.84, y - 0.3, z + s, x + 1.16, y + 2.15, z + e); break; }
+    case 'stove': box(x + 0.68, y, z + 0.7, x + 1.32, y + 0.92, z + 1.3, true); break;
+    case 'rainbarrel': box(x + 0.64, y, z + 0.64, x + 1.36, y + 1.02, z + 1.36, true); break;
+    case 'planter': if (p.r % 2 === 0) box(x + 0.15, y, z + 0.5, x + 1.85, y + 0.44, z + 1.5, true); else box(x + 0.5, y, z + 0.15, x + 1.5, y + 0.44, z + 1.85, true); break;
     case 'chest': if (p.r % 2 === 0) box(x + 0.45, y, z + 0.65, x + 1.55, y + 0.66, z + 1.35, true); else box(x + 0.65, y, z + 0.45, x + 1.35, y + 0.66, z + 1.55, true); break;
     case 'barrel': box(x + 0.7, y, z + 0.7, x + 1.3, y + 0.9, z + 1.3, true); break;
     case 'scarecrow': box(x + 0.86, y, z + 0.86, x + 1.14, y + 1.8, z + 1.14, true); break;
@@ -109,4 +116,4 @@ export function pieceBoxes(p: Piece): Box[] {
   }
   return out;
 }
-export const blocksPath = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'spikes' || k === 'doorway' || k === 'window' || k === 'door' || k === 'barricade' || k === 'floodlight' || k === 'workbench' || k === 'chest' || k === 'palisade' || k === 'barrel' || k === 'scarecrow' || k === 'rack' || k === 'cot';
+export const blocksPath = (k: PieceKind) => k === 'wall' || k === 'half' || k === 'spikes' || k === 'doorway' || k === 'window' || k === 'door' || k === 'barricade' || k === 'floodlight' || k === 'workbench' || k === 'chest' || k === 'palisade' || k === 'barrel' || k === 'scarecrow' || k === 'rack' || k === 'cot' || k === 'frame' || k === 'rail' || k === 'gate' || k === 'stove' || k === 'rainbarrel' || k === 'planter';

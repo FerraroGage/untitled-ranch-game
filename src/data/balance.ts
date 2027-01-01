@@ -42,7 +42,7 @@ export type Mats = Record<MatId, number>;
 export const NO_MATS: Mats = { scrap: 0, wood: 0, metal: 0, fabric: 0, stone: 0 };
 export const POUCH_WEIGHT = 90;
 
-export type GearId = 'axe' | 'spade' | 'pick' | 'knife' | 'flashlight' | 'oldcell' | 'batteries' | 'longcell' | 'flare' | 'rag' | 'bandage' | 'medkit' | 'tablets' | 'painkiller' | 'patch' | 'beans' | 'peaches' | 'jerky' | 'crackers' | 'apple' | 'chocolate' | 'water' | 'cola' | 'coffee' | 'potato' | 'meat' | 'meal' | 'seeds' | 'scent' | 'call' | 'bait' | 'lure' | 'banger' | 'flashpot' | 'horn' | 'spear' | 'bow' | 'crossbow' | 'arrows' | 'pipegun' | 'boltgun' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
+export type GearId = 'axe' | 'spade' | 'pick' | 'knife' | 'flashlight' | 'oldcell' | 'batteries' | 'longcell' | 'flare' | 'rag' | 'bandage' | 'medkit' | 'tablets' | 'painkiller' | 'patch' | 'beans' | 'peaches' | 'jerky' | 'crackers' | 'apple' | 'chocolate' | 'water' | 'cola' | 'coffee' | 'potato' | 'meat' | 'meal' | 'soup' | 'honey' | 'berry' | 'baked' | 'stew' | 'tea' | 'seeds' | 'scent' | 'call' | 'bait' | 'lure' | 'banger' | 'flashpot' | 'horn' | 'spear' | 'bow' | 'crossbow' | 'arrows' | 'pipegun' | 'boltgun' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
 export type GearKind = 'tool' | 'light' | 'heal' | 'boost' | 'eat' | 'hunt' | 'throw' | 'gun';
 /** `made` things cannot be bought. You put them together on the ranch, or find them there. `stays` things are rough work: they fall apart before you are home, so only mended guns go with you. */
 export const GEAR: Record<GearId, { name: string; price: number; gives: number; max: number; note: string; kind: GearKind; made?: boolean; found?: boolean; stays?: boolean }> = {
@@ -70,9 +70,15 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   water: { name: 'Bottle of water', price: 8, gives: 1, max: 4, note: 'Your breath back, and it returns faster for a minute', kind: 'eat' },
   cola: { name: 'Can of cola', price: 0, gives: 1, max: 4, note: 'Your breath back, and a little food', kind: 'eat', made: true, found: true },
   coffee: { name: 'Flask of coffee', price: 18, gives: 1, max: 3, note: 'Warms you right through, and your breath returns faster', kind: 'eat' },
-  potato: { name: 'Potato', price: 0, gives: 1, max: 12, note: 'Two make a meal at a fire', kind: 'eat', made: true, found: true },
-  meat: { name: 'Raw meat', price: 0, gives: 1, max: 6, note: 'One makes a meal at a fire. Put down, it draws things that eat meat', kind: 'eat', made: true, found: true },
+  potato: { name: 'Potato', price: 0, gives: 1, max: 12, note: 'Better baked at a fire, or in a stew', kind: 'eat', made: true, found: true },
+  meat: { name: 'Raw meat', price: 0, gives: 1, max: 6, note: 'Cook it at a fire. Put down, it draws things that eat meat', kind: 'eat', made: true, found: true },
   meal: { name: 'Cooked meal', price: 0, gives: 1, max: 4, note: 'Fills you up and warms you', kind: 'eat', made: true },
+  soup: { name: 'Canned soup', price: 0, gives: 1, max: 4, note: 'Cold, but it goes down well', kind: 'eat', made: true, found: true },
+  honey: { name: 'Jar of honey', price: 0, gives: 1, max: 3, note: 'Sweet. Gives your breath back', kind: 'eat', made: true, found: true },
+  berry: { name: 'Berries', price: 0, gives: 1, max: 12, note: 'A mouthful. With water they make tea', kind: 'eat', made: true, found: true },
+  baked: { name: 'Baked potato', price: 0, gives: 1, max: 6, note: 'Hot, and it fills you up a good way', kind: 'eat', made: true },
+  stew: { name: 'Stew', price: 0, gives: 1, max: 3, note: 'The best thing you can eat out here', kind: 'eat', made: true },
+  tea: { name: 'Berry tea', price: 0, gives: 1, max: 3, note: 'Warms you, and your breath returns faster', kind: 'eat', made: true },
   seeds: { name: 'Seed potatoes', price: 10, gives: 4, max: 24, note: 'Plants 4 garden beds', kind: 'hunt' },
   scent: { name: 'Pine scent', price: 0, gives: 1, max: 4, note: 'For three minutes, animals notice you far later', kind: 'hunt', made: true },
   call: { name: 'Deer call', price: 0, gives: 1, max: 1, note: 'Blow it, crouch and wait. Deer come to look', kind: 'hunt', made: true },
@@ -225,11 +231,25 @@ export const DRESS = { time: 2.5, smell: 45, rot: 38 };
 /** grow: seconds from planting to ripe in dry weather. rain: how much faster it goes in heavy rain. */
 export const FARM = { grow: 390, rain: 1, least: 2, most: 3, seedBack: 0.45 };
 /** Food for one meal, how long cooking takes, and what berries are worth. */
-export const FOOD = { cook: 3, meat: 1, potatoes: 2, berries: 0.08, /** Seconds a rack needs to dry one piece of meat, and how many hang on it. */ dry: 95, rack: 4 };
+export const FOOD = { cook: 3, /** Handfuls on one bush. */ berries: 2 };
+/** What a fire can make, best first. */
+export const COOKING: { out: EatId; name: string; need: Partial<Record<GearId, number>> }[] = [
+  { out: 'stew', name: 'a stew', need: { meat: 1, potato: 1, water: 1 } }, { out: 'meal', name: 'the meat', need: { meat: 1 } }, { out: 'baked', name: 'a potato', need: { potato: 1 } }, { out: 'tea', name: 'berry tea', need: { berry: 2, water: 1 } },
+];
+/** Everything you could cook with what you carry. */
+export const canCook = (g: Gear) => COOKING.filter((c) => g[c.out] < GEAR[c.out].max && (Object.entries(c.need) as [GearId, number][]).every(([k, n]) => g[k] >= n));
+/** Built things that turn one thing into another by themselves. time: seconds for one. holds: how many at once. each: how many come out of one. rain: how much faster in heavy rain. Without `from` it fills up on its own. */
+export interface Maker { from?: GearId; out: GearId; time: number; holds: number; each: number; rain: number; put: string; wait: string; empty: string }
+export const MAKERS: Partial<Record<PieceKind, Maker>> = {
+  rack: { from: 'meat', out: 'jerky', time: 95, holds: 4, each: 1, rain: 0.4, put: 'Hang up', wait: 'drying', empty: 'Raw meat dries here' },
+  planter: { from: 'seeds', out: 'potato', time: 130, holds: 4, each: 2, rain: 1.8, put: 'Plant', wait: 'growing', empty: 'Seed potatoes grow here' },
+  rainbarrel: { out: 'water', time: 110, holds: 4, each: 1, rain: 4, put: '', wait: '', empty: 'Empty. It fills slowly, and fast in the rain' },
+};
 /** What eating and drinking does. There is no thirst: drinks give your breath back. stam: breath back at once. fresh: seconds in which it returns faster. */
-export type EatId = 'beans' | 'peaches' | 'jerky' | 'crackers' | 'apple' | 'chocolate' | 'water' | 'cola' | 'coffee' | 'potato' | 'meal';
+export type EatId = 'beans' | 'peaches' | 'jerky' | 'crackers' | 'apple' | 'chocolate' | 'water' | 'cola' | 'coffee' | 'potato' | 'meal' | 'soup' | 'honey' | 'berry' | 'baked' | 'stew' | 'tea';
 export const EAT: Record<EatId, { food: number; warm?: number; stam?: number; fresh?: number }> = {
   meal: { food: 0.85, warm: 0.35 }, beans: { food: 0.45 }, peaches: { food: 0.3, stam: 0.4 }, jerky: { food: 0.35 }, crackers: { food: 0.2 }, apple: { food: 0.14, stam: 0.15 }, chocolate: { food: 0.16, stam: 0.5 }, potato: { food: 0.12 },
+  soup: { food: 0.4 }, honey: { food: 0.18, stam: 0.6 }, berry: { food: 0.08 }, baked: { food: 0.42, warm: 0.2 }, stew: { food: 1, warm: 0.6, stam: 0.6, fresh: 60 }, tea: { food: 0.08, warm: 0.45, stam: 0.5, fresh: 90 },
   water: { food: 0, stam: 1, fresh: 60 }, cola: { food: 0.06, stam: 1, fresh: 25 }, coffee: { food: 0, warm: 0.5, stam: 0.5, fresh: 100 },
 };
 /** How much health each kind of dressing gives back, and how long putting it on takes. */
@@ -260,20 +280,20 @@ export const TIERS = [
   { name: 'Wood', mat: 'wood' as MatId, hp: 200 },
   { name: 'Metal', mat: 'metal' as MatId, hp: 420 },
 ];
-export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire' | 'workbench' | 'chest' | 'palisade' | 'pit' | 'log' | 'tripline' | 'flash' | 'bell' | 'snare' | 'scarecrow' | 'barrel' | 'rack' | 'cot';
+export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire' | 'workbench' | 'chest' | 'palisade' | 'pit' | 'log' | 'tripline' | 'flash' | 'bell' | 'snare' | 'scarecrow' | 'barrel' | 'rack' | 'cot' | 'frame' | 'rail' | 'gate' | 'wire' | 'stove' | 'rainbarrel' | 'planter';
 /** The pages of the building list. */
-export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs'] }, { name: 'Defense', list: ['barricade', 'palisade', 'spikes', 'scarecrow', 'barrel', 'lantern', 'floodlight'] }, { name: 'Traps', list: ['beartrap', 'pit', 'log', 'tripline', 'flash', 'cans', 'bell', 'snare'] }, { name: 'Camp', list: ['workbench', 'chest', 'campfire', 'rack', 'cot'] }];
+export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs', 'frame', 'rail'] }, { name: 'Defense', list: ['barricade', 'palisade', 'gate', 'spikes', 'scarecrow', 'barrel', 'lantern', 'floodlight'] }, { name: 'Traps', list: ['beartrap', 'pit', 'log', 'tripline', 'wire', 'flash', 'cans', 'bell', 'snare'] }, { name: 'Camp', list: ['workbench', 'chest', 'campfire', 'stove', 'rack', 'rainbarrel', 'planter', 'cot'] }];
 /** note: one line on what it does. more: what it takes besides the main material. */
 export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number; time: number; trap?: boolean; more?: Partial<Record<MatId, number>>; note?: string }> = {
-  foundation: { name: 'Floor', cost: 4, hp: 1.6, time: 1.1 },
-  wall: { name: 'Wall', cost: 4, hp: 1, time: 1.0 },
-  half: { name: 'Half wall', cost: 2, hp: 0.6, time: 0.6 },
-  doorway: { name: 'Doorway', cost: 3, hp: 1, time: 0.9 },
-  door: { name: 'Door', cost: 3, hp: 0.7, time: 0.8 },
-  window: { name: 'Window', cost: 3, hp: 0.75, time: 0.9 },
-  roof: { name: 'Roof', cost: 4, hp: 0.9, time: 1.1 },
-  stairs: { name: 'Stairs', cost: 5, hp: 0.9, time: 1.3 },
-  barricade: { name: 'Boards', cost: 2, hp: 0.6, time: 0.8 },
+  foundation: { name: 'Floor', cost: 4, hp: 1.6, time: 1.1, note: 'Everything else stands on this' },
+  wall: { name: 'Wall', cost: 4, hp: 1, time: 1.0, note: 'Keeps things out, and holds up a roof' },
+  half: { name: 'Half wall', cost: 2, hp: 0.6, time: 0.6, note: 'Something to duck behind and shoot over' },
+  doorway: { name: 'Doorway', cost: 3, hp: 1, time: 0.9, note: 'A way in. It wants a door' },
+  door: { name: 'Door', cost: 3, hp: 0.7, time: 0.8, note: 'Shut it behind you' },
+  window: { name: 'Window', cost: 3, hp: 0.75, time: 0.9, note: 'See what is out there. It can see you too' },
+  roof: { name: 'Roof', cost: 4, hp: 0.9, time: 1.1, note: 'Keeps the weather off you' },
+  stairs: { name: 'Stairs', cost: 5, hp: 0.9, time: 1.3, note: 'For getting up high' },
+  barricade: { name: 'Boards', cost: 2, hp: 0.6, time: 0.8, note: 'Buys you time at a window or a door' },
   spikes: { name: 'Stakes', cost: 4, hp: 0.8, time: 1.1, trap: true, note: 'It cuts itself pushing through' },
   cans: { name: 'Noise cans', cost: 2, hp: 0.1, time: 0.6, trap: true, note: 'Rattles when something walks in' },
   beartrap: { name: 'Bear trap', cost: 5, hp: 0.6, time: 0.9, trap: true, note: 'Holds it, and it limps for a while' },
@@ -290,21 +310,28 @@ export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number;
   barrel: { name: 'Fire barrel', cost: 4, hp: 1, time: 1, trap: true, note: 'Burns twice as long as a campfire, in the rain too' },
   rack: { name: 'Drying rack', cost: 4, hp: 0.4, time: 1, trap: true, more: { fabric: 1 }, note: 'Turns raw meat into dried meat' },
   cot: { name: 'Cot', cost: 6, hp: 0.5, time: 1.2, trap: true, more: { wood: 3 }, note: 'Rest beside it with a fire near, and you heal' },
-  lantern: { name: 'Lantern', cost: 3, hp: 0.2, time: 0.6, trap: true },
-  floodlight: { name: 'Floodlight', cost: 6, hp: 0.3, time: 1.2, trap: true },
-  campfire: { name: 'Campfire', cost: 4, hp: 0.4, time: 0.9, trap: true },
+  lantern: { name: 'Lantern', cost: 3, hp: 0.2, time: 0.6, trap: true, note: 'A little light that stays on' },
+  floodlight: { name: 'Floodlight', cost: 6, hp: 0.3, time: 1.2, trap: true, note: 'A lot of light, as long as there is power' },
+  campfire: { name: 'Campfire', cost: 4, hp: 0.4, time: 0.9, trap: true, note: 'Warms you, and cooks whatever you bring to it' },
+  stove: { name: 'Iron stove', cost: 6, hp: 1.2, time: 1.8, trap: true, more: { stone: 2 }, note: 'Cooks like a campfire, but burns far longer' },
+  rainbarrel: { name: 'Rain barrel', cost: 5, hp: 0.8, time: 1.2, trap: true, more: { scrap: 2 }, note: 'Catches water to drink and cook with' },
+  planter: { name: 'Garden box', cost: 6, hp: 0.6, time: 1.5, trap: true, note: 'Something to eat grows here, if you plant it' },
+  frame: { name: 'Open frame', cost: 2, hp: 0.9, time: 0.7, note: 'Holds up a roof and leaves the side open' },
+  rail: { name: 'Railing', cost: 1, hp: 0.4, time: 0.5, note: 'Keeps you from walking off an edge' },
+  gate: { name: 'Log gate', cost: 6, hp: 2, time: 1.8, trap: true, more: { metal: 1 }, note: 'A log fence that opens' },
+  wire: { name: 'Barbed wire', cost: 3, hp: 0.5, time: 0.9, trap: true, more: { wood: 1 }, note: 'It gets caught for a while, and limps after' },
 };
 /** Traps always use the same material, whatever tier is picked. */
-export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood', workbench: 'wood', chest: 'wood', palisade: 'wood', pit: 'wood', log: 'wood', tripline: 'fabric', flash: 'scrap', bell: 'scrap', snare: 'fabric', scarecrow: 'wood', barrel: 'metal', rack: 'wood', cot: 'fabric' };
+export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood', workbench: 'wood', chest: 'wood', palisade: 'wood', pit: 'wood', log: 'wood', tripline: 'fabric', flash: 'scrap', bell: 'scrap', snare: 'fabric', scarecrow: 'wood', barrel: 'metal', rack: 'wood', cot: 'fabric', gate: 'wood', wire: 'metal', stove: 'metal', rainbarrel: 'wood', planter: 'wood' };
 /** Everything a piece takes. `less` is for people who build with less. */
 export const costOf = (k: PieceKind, t: Tier, less = 1): Partial<Mats> => { const c: Partial<Mats> = { [TRAP_MAT[k] ?? TIERS[t].mat]: Math.ceil(PIECES[k].cost * less) }; for (const [m, n] of Object.entries(PIECES[k].more ?? {}) as [MatId, number][]) c[m] = (c[m] ?? 0) + Math.ceil(n * less); return c; };
 export const costText = (c: Partial<Mats>) => (Object.entries(c) as [MatId, number][]).map(([m, n]) => `${n} ${m}`).join(', ');
 /** trap: seconds each one holds the Rake, how long it limps after, and how long it stays away. */
-export const TRAPS = { pit: { hold: 6, limp: 70, drive: 34 }, log: { drive: 26, limp: 30, noise: 38 }, tripline: { stop: 1.5, limp: 14 }, bell: { noise: 20 }, flash: { limp: 0 }, snare: { chance: 0.55 }, scarecrow: { fooled: [0.9, 0.55, 0.25] } };
+export const TRAPS = { pit: { hold: 6, limp: 70, drive: 34 }, log: { drive: 26, limp: 30, noise: 38 }, tripline: { stop: 1.5, limp: 14 }, wire: { stop: 3, limp: 45 }, bell: { noise: 20 }, flash: { limp: 0 }, snare: { chance: 0.55 }, scarecrow: { fooled: [0.9, 0.55, 0.25] } };
 /** Everything stored within this many meters counts as if you carried it. A chest holds this much. */
 export const CHEST = { near: 12, slots: 24, weight: 260, each: 30 };
 /** Seconds a fire has left before it is worth a warning. */
-export const FIRE_LOW = 40, BARREL = 2;
+export const FIRE_LOW = 40, BARREL = 2, /** How much longer a stove somebody built burns. */ STOVE = 2.5;
 export type JunkId = 'tire' | 'pallet' | 'drum' | 'crate' | 'sheet' | 'sacks' | 'blocks' | 'chair' | 'rags' | 'bucket' | 'mattress' | 'pipes';
 /** Things lying about. Take one apart for what is in it, or lift it and put it where it is in the way. noise: how far taking it apart is heard. hp 0: too soft to be in anyone's way. size: width, height, depth. */
 export const JUNK: Record<JunkId, { name: string; gives: Partial<Mats>; hp: number; noise: number; weight: number; size: [number, number, number]; lift: boolean }> = {
@@ -341,7 +368,7 @@ export const boldness = (night: number) => Math.min(1, [0, 0.3, 0.48, 0.64, 0.78
 /** Where to look for things a recipe needs. */
 export const LOOT_FROM: Partial<Record<LootId, string>> = { copper: 'drawers, crates and shelves', tools: 'workshops, barns and sheds', radio: 'houses and cabins', rifle: 'the most dangerous places', oldpistol: 'houses and the bunkhouse', oldshot: 'the most dangerous places', watch: 'houses', gold: 'the tunnels' };
 /** What to pull out first when somebody just wants to eat, heal, change a battery or throw something. */
-export const EAT_FIRST: readonly EatId[] = ['meal', 'beans', 'jerky', 'peaches', 'crackers', 'chocolate', 'apple', 'potato', 'coffee', 'water', 'cola'];
+export const EAT_FIRST: readonly EatId[] = ['stew', 'meal', 'beans', 'baked', 'soup', 'jerky', 'peaches', 'crackers', 'chocolate', 'honey', 'apple', 'potato', 'berry', 'tea', 'coffee', 'water', 'cola'];
 export const THROWS: readonly GearId[] = ['lure', 'banger', 'flashpot', 'horn'];
 /** Food that fills without wasting much. */
 export function bestFood(g: Gear, food: number): EatId | '' { let best: EatId | '' = '', top = -9; for (const k of EAT_FIRST) { if (g[k] <= 0 || !EAT[k].food) continue; const room = 1 - food, v = Math.min(room, EAT[k].food) - Math.max(0, EAT[k].food - room) * 0.6; if (v > top) { top = v; best = k; } } return best; }

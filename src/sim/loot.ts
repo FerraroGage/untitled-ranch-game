@@ -8,7 +8,7 @@ export const LOOT_IDS = (Object.keys(LOOT) as LootId[]).filter((id) => LOOT[id].
 export type Find = LootId | MatId | 'fuel' | Exclude<GearId, 'rifle'>;
 export const isFind = (k: unknown): k is Find => typeof k === 'string' && (k === 'fuel' || Object.hasOwn(LOOT, k) || Object.hasOwn(MATS, k) || Object.hasOwn(GEAR, k));
 /** What a kitchen shelf holds, and how often. */
-const PANTRY: [Find, number][] = [['beans', 5], ['peaches', 3], ['crackers', 3], ['water', 4], ['cola', 2], ['jerky', 2], ['apple', 2], ['chocolate', 2], ['coffee', 1]];
+const PANTRY: [Find, number][] = [['beans', 5], ['peaches', 3], ['crackers', 3], ['water', 4], ['cola', 2], ['jerky', 2], ['apple', 2], ['chocolate', 2], ['coffee', 1], ['soup', 4], ['honey', 1]];
 export const lootOdds = (danger: number, night: number) => LOOT_IDS.map((id) => LOOT[id].weight * Math.max(0.05, 1 + LOOT[id].danger * (danger * 5 + Math.min(night, 10) * 0.35)));
 export const rollLoot = (r: Rng, danger: number, night: number): LootId => LOOT_IDS[r.weighted(lootOdds(danger, night))];
 
