@@ -24,7 +24,7 @@ function pattern(n: number) {
 /** From where to where each amount of detail is drawn, and over how many meters it trades places with the next. */
 export const RINGS = [0, 1, 2].map(() => ({ value: new THREE.Vector2(-99, 1e5) })), FADE = 9;
 export class Terrain {
-  group = new THREE.Group(); private list: { m: THREE.Mesh[]; x: number; z: number; y: number; r: number; parts: [number, number][] }[] = []; private sheet: THREE.Mesh; /** The far ground in squares. Only those in view are put in the list of triangles to draw. */ private far: { x: number; z: number; lo: number; hi: number; i: number[] }[] = []; private had = ''; private wide = 0; tris = 0;
+  group = new THREE.Group(); private list: { m: THREE.Mesh[]; x: number; z: number; y: number; r: number; parts: [number, number][] }[] = []; sheet: THREE.Mesh; /** The far ground in squares. Only those in view are put in the list of triangles to draw. */ private far: { x: number; z: number; lo: number; hi: number; i: number[] }[] = []; private had = ''; private wide = 0; tris = 0;
   constructor(land: Land, mats: THREE.Material[], far: THREE.Material, private near: number, coarse: number, /** Where full and half detail end, in meters. */ private ends: [number, number]) {
     this.group.name = 'ground'; const pat = new Map([...new Set(land.cells)].map((n) => [n, pattern(n)]));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {

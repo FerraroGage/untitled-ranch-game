@@ -1,0 +1,18 @@
+/** What the developer tools draw into the world: squares of forest, where you look from, and a camera that flies on its own. The game keeps deciding what to draw from your own eyes, so flying off shows exactly what it leaves out. */
+import * as THREE from 'three';
+import type { Forest } from './ground';
+const TONE = [[0.16, 0.18, 0.2], [0.9, 0.12, 0.06], [0.15, 0.85, 0.25]];
+export class DevView {
+  group = new THREE.Group(); /** The flying camera, while it is out. */ cam: THREE.PerspectiveCamera | null = null;
+  private lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); private eye = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: new THREE.Color(1.4, 0.95, 0.08), transparent: true, depthTest: false })); private had: unknown = null;
+  constructor() { this.group.visible = false; for (const l of [this.lines, this.eye]) { l.frustumCulled = false; l.renderOrder = 60; this.group.add(l); } this.eye.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(20 * 3), 3)); }
+  /** Lets the camera out where you stand, or calls it back. */
+  fly(on: boolean, from: THREE.PerspectiveCamera) { if (!on) { this.cam = null; return; } const c = this.cam = new THREE.PerspectiveCamera(70, from.aspect, 0.05, 1200); c.rotation.order = 'YXZ'; c.position.copy(from.position); c.rotation.set(from.rotation.x, from.rotation.y, 0); }
+  glide(look: { yaw: number; pitch: number }, x: number, z: number, fast: boolean, dt: number) { const c = this.cam; if (!c) return; c.rotation.y += look.yaw; c.rotation.x = Math.max(-1.55, Math.min(1.55, c.rotation.x + look.pitch)); c.updateMatrixWorld(); const v = new THREE.Vector3(x, 0, -z).multiplyScalar((fast ? 70 : 18) * dt).applyQuaternion(c.quaternion); c.position.add(v); const p = c.position; p.x = Math.max(-400, Math.min(400, p.x)); p.z = Math.max(-400, Math.min(400, p.z)); p.y = Math.max(-15, Math.min(260, p.y)); }
+  update(forest: Forest, from: THREE.PerspectiveCamera) {
+    const sq = forest.squares; this.lines.visible = !!sq; this.eye.visible = !!this.cam; this.group.visible = !!sq || !!this.cam;
+    if (this.cam) { this.cam.aspect = from.aspect; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); const a = this.eye.geometry.attributes.position as THREE.BufferAttribute, o = from.position, y = Math.tan(from.fov * Math.PI / 360), x = y * from.aspect, at = (i: number, sx: number, sy: number, d: number) => { const v = new THREE.Vector3(sx * x * d, sy * y * d, -d).applyQuaternion(from.quaternion).add(o); a.setXYZ(i, v.x, v.y, v.z); }; let i = 0; const c: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (const [sx, sy] of c) { a.setXYZ(i++, o.x, o.y, o.z); at(i++, sx, sy, 14); } c.forEach(([sx, sy], k) => { const n = c[(k + 1) % 4]; at(i++, sx, sy, 14); at(i++, n[0], n[1], 14); }); for (const s of [-1, 1]) { a.setXYZ(i++, o.x, o.y, o.z); at(i++, s, 0, 320); } a.needsUpdate = true; }
+    if (!sq || sq === this.had) return; this.had = sq; const P: number[] = [], C: number[] = []; for (const s of sq) { const t = TONE[s.s], e = 12.1, y0 = s.lo + 0.4, y1 = s.s === 2 ? s.hi : y0, q = [[-e, -e], [e, -e], [e, e], [-e, e]]; const line = (a: number[], b: number[], ya: number, yb: number) => { P.push(s.x + a[0], ya, s.z + a[1], s.x + b[0], yb, s.z + b[1]); C.push(...t, ...t); }; q.forEach((a, k) => { const b = q[(k + 1) % 4]; line(a, b, y0, y0); if (s.s === 2) { line(a, b, y1, y1); line(a, a, y0, y1); } }); }
+    const g = this.lines.geometry; g.dispose(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  }
+}

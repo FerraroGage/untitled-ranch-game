@@ -33,10 +33,10 @@ export class AutoScale {
 }
 /** Asks the graphics chip how long a frame took, on devices that can say. */
 export class GpuClock {
-  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; private free: WebGLQuery[] = []; private out: WebGLQuery[] = []; private on = false; ms = 0; private turn = 0;
+  private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; private free: WebGLQuery[] = []; private out: WebGLQuery[] = []; private on = false; ms = 0; /** The last one again, for showing. */ seen = 0; private turn = 0;
   constructor(private gl: WebGL2RenderingContext) { this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); }
   begin() { if (!this.ext || this.turn++ % 4 || this.out.length > 3) return; const q = this.free.pop() ?? this.gl.createQuery(); if (!q) return; this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q); this.out.push(q); this.on = true; }
-  end() { if (!this.ext) return; if (this.on) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.on = false; } const q = this.out[0]; if (q && this.gl.getQueryParameter(q, this.gl.QUERY_RESULT_AVAILABLE)) { if (!this.gl.getParameter(this.ext.GPU_DISJOINT_EXT)) this.ms = this.gl.getQueryParameter(q, this.gl.QUERY_RESULT) / 1e6; this.out.shift(); this.free.push(q); } }
+  end() { if (!this.ext) return; if (this.on) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.on = false; } const q = this.out[0]; if (q && this.gl.getQueryParameter(q, this.gl.QUERY_RESULT_AVAILABLE)) { if (!this.gl.getParameter(this.ext.GPU_DISJOINT_EXT)) this.ms = this.seen = this.gl.getQueryParameter(q, this.gl.QUERY_RESULT) / 1e6; this.out.shift(); this.free.push(q); } }
   /** The last measurement, once. */
   take() { const m = this.ms; this.ms = 0; return m; }
 }
