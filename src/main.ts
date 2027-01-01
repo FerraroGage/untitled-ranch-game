@@ -14,7 +14,7 @@ import { bestHost, cleanCode, makeCode, type Fast, type Self } from './net/proto
 import { advertise, findOpen, joinRoom, openRoom, relays, type OpenRoom } from './net/peer';
 import { OUTFITS, cleanClass, cleanLook, type Look, type Part } from './data/looks';
 import type { Cast, FilmKind } from './render/stage';
-import { aimPiece, buildTime, findGhost, findNext, findPut, type Plan, findTarget, type Ghost, type Target } from './game/target';
+import { aimPiece, buildTime, findGhost, findNext, findPut, type Plan, findTarget, spotOf, type Ghost, type Target } from './game/target';
 import { Teach } from './game/teach';
 import { LiveMarks, type Live } from './ui/live';
 import { SPOTS } from './sim/spots';
@@ -32,7 +32,7 @@ import { darkness } from './sim/sky';
 import { atBench as atBenchOf } from './sim/run';
 import { nameOf, useProblem } from './sim/goods';
 import { CLASSES } from './data/looks';
-import { BUILDINGS, BUNKER, DROPBOX, EXITS, MINE, REGIONS, TRUCK, regionAt, buildingAt, groundY, props, trees, digs, boulders, containers } from './sim/layout';
+import { BUILDINGS, BUNKER, DROPBOX, EXITS, MINE, REGIONS, TRUCK, regionAt, buildingAt, groundY, props, trees, digs, boulders, containers, openings } from './sim/layout';
 import { containerAt, openSounds } from './render/openables';
 import { RAKE_STATES } from './sim/rake';
 import { PLAYER } from './data/balance';
@@ -386,7 +386,7 @@ function runFrame(c: Client, dt: number, look: { yaw: number; pitch: number }) {
   const watching = out && !ui.overKind && !view.playing && others().length > 0 && performance.now() > showT; if (!settled) { if (me.st === 'down') ui.dead(me.rise > 0 ? `<div>You are getting back up. ${Math.ceil(me.rise)}</div>` : `<div>You are down. ${Math.ceil(me.downT)} seconds.</div>`); else ui.dead(''); if (me.st === 'left' || me.st === 'dead') { settle(me.st); showT = performance.now() + 2600; } else if (c.ended !== null) settle('lost'); } else ui.dead(watching ? `<div>${me.st === 'dead' ? 'You are out of this one.' : `You are home with ${money(me.payout)}.`} Watching the others.</div><button data-a="spec">Next person</button><button data-a="tostore">To the store</button><button data-a="golater">Leave the group</button>` : ''); if (watching && document.pointerLockElement) input.unlock(); input.freeLook = watching; if (input.loose > 1.2 && !view.playing) { if (!looseSaid) { looseSaid = true; ui.warn('Click the game to look around'); } } else if (looseSaid) { looseSaid = false; ui.warn(''); }
   if (!host && !settled) { if (f.n !== heardN) { heardN = f.n; heard = 0; } else if (!reconnect && (heard += dt) > 5) { uplink?.close(); lostLink(); } }
   if (reconnect > 0) { reconnect -= dt; if (reconnect <= 0) { ui.warn(''); settle(me.st === 'left' ? 'left' : 'lost'); } }
-  const dark = darkness(f.phase, f.pt); Object.assign(fr, { yaw, pitch, crouch, sprint: input.sprint, watch: watch && !building, build: ghost?.piece ?? null, aim2: aim?.piece ?? null, apart, building, motion: s.motion, tunnel: s.tunnel, gamma: s.gamma, grain: s.grain, fade, color: f.players.find((p) => p.id === c.id)?.color ?? s.look.coat, menu: false, spectate, mag: me.held ? Math.max(0, me.mag - fired) : 0, aim: aiming && free && !building }); view.update(c, fr, dt); sound.tick(c, dt, view.cam.position, yaw, pitch, view.w, dark, view.gust); { const tip = teach && s && !view.playing ? teach.update(c, dt, input.device, !!ui.overKind || settled) : null; ui.teach(tip && input.words(tip)); } if (params.has('debug')) (window as unknown as { G: unknown }).G = { c, host, view, ui, input, sound, code: () => code, save: () => save, layout: { trees, digs, boulders, groundY }, set: (y: number, p: number) => { yaw = y; pitch = p; } };
+  const dark = darkness(f.phase, f.pt); Object.assign(fr, { pick: building || me.carry || spectate ? null : spotOf(c, target), yaw, pitch, crouch, sprint: input.sprint, watch: watch && !building, build: ghost?.piece ?? null, aim2: aim?.piece ?? null, apart, building, motion: s.motion, tunnel: s.tunnel, gamma: s.gamma, grain: s.grain, fade, color: f.players.find((p) => p.id === c.id)?.color ?? s.look.coat, menu: false, spectate, mag: me.held ? Math.max(0, me.mag - fired) : 0, aim: aiming && free && !building }); view.update(c, fr, dt); sound.fuzz = view.fuzz; sound.tick(c, dt, view.cam.position, yaw, pitch, view.w, dark, view.gust); { const tip = teach && s && !view.playing ? teach.update(c, dt, input.device, !!ui.overKind || settled) : null; ui.teach(tip && input.words(tip)); } if (params.has('debug')) (window as unknown as { G: unknown }).G = { c, host, view, ui, input, sound, code: () => code, save: () => save, layout: { trees, digs, boulders, groundY, openings, containers }, set: (y: number, p: number) => { yaw = y; pitch = p; } };
 }
 
 async function main() {

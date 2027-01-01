@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FENCE, LAND, buildingAt, groundY, reach, woods } from '../sim/layout';
 import { clamp, fbm, noise2, smooth } from '../core/rng';
 import type { Culler } from './cull';
-export const PIECE = 50; const N = LAND * 2 / PIECE;
+export const PIECE = 50; /** Which square of ground a point is on. */ export const standing = (x: number, z: number) => Math.floor((x + LAND) / PIECE) * 1000 + Math.floor((z + LAND) / PIECE); const N = LAND * 2 / PIECE;
 /** Heights of every piece, a little smoother than the real ground on phones. Grass stands on these, or short blades would sink out of sight. */
 export class Land {
   private h = new Map<number, Float32Array>();
@@ -39,11 +39,11 @@ export class Terrain {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('blend', new THREE.BufferAttribute(col, 4, true)); g.setIndex(idx); this.sheet = new THREE.Mesh(g, far); this.sheet.frustumCulled = false; this.sheet.renderOrder = 3; this.group.add(this.sheet);
   }
   /** cut: how much sooner detail should go. */
-  update(c: Culler, cut: number) {
-    { let key = ''; const on = this.far.filter((f, k) => { const s = c.post(f.x, f.lo, f.z, f.hi - f.lo, this.wide); if (s) key += k + ','; return s; }); if (key !== this.had) { this.had = key; const ix = this.sheet.geometry.index!, a = ix.array; let n = 0; for (const f of on) { a.set(f.i, n); n += f.i.length; } ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true; this.sheet.geometry.setDrawRange(0, n); this.sheet.visible = n > 0; } }
+  update(c: Culler, cut: number, stood?: Set<number>) {
+    { let key = ''; const on = this.far.filter((f, k) => { const s = c.post(f.x, f.lo, f.z, f.hi - f.lo, this.wide + 4 + Math.hypot(f.x - c.x, f.z - c.z) * 0.07); /* As wide as the forest looks, or trees at the edge would stand on nothing. */ if (s) key += k + ','; return s; }); if (key !== this.had) { this.had = key; const ix = this.sheet.geometry.index!, a = ix.array; let n = 0; for (const f of on) { a.set(f.i, n); n += f.i.length; } ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true; this.sheet.geometry.setDrawRange(0, n); this.sheet.visible = n > 0; } }
 const k = Math.max(1, Math.min(1.5, cut)), R = this.near / k, a = this.ends[0] / k, b = this.ends[1] / k; RINGS[0].value.set(-99, a); RINGS[1].value.set(a, b); RINGS[2].value.set(b, 1e5); this.tris = 0;
     // A piece is drawn once for every ring it reaches into. Where two rings meet, each pixel picks one of them.
-    for (const p of this.list) { const ex = Math.abs(p.x - c.x), ez = Math.abs(p.z - c.z), d = Math.hypot(Math.max(0, ex - PIECE / 2), Math.max(0, ez - PIECE / 2)), most = Math.hypot(ex + PIECE / 2, ez + PIECE / 2), on = d < R + 14 && c.sees(p.x, p.y, p.z, p.r); p.m.forEach((m, l) => { m.visible = on && d < RINGS[l].value.y + FADE && most > RINGS[l].value.x; if (m.visible) this.tris += p.parts[l][1] / 3; }); }
+    for (const p of this.list) { const ex = Math.abs(p.x - c.x), ez = Math.abs(p.z - c.z), d = Math.hypot(Math.max(0, ex - PIECE / 2), Math.max(0, ez - PIECE / 2)), most = Math.hypot(ex + PIECE / 2, ez + PIECE / 2), on = d < R + 14 && (c.sees(p.x, p.y, p.z, p.r) || !!stood?.has(standing(p.x, p.z))); p.m.forEach((m, l) => { m.visible = on && d < RINGS[l].value.y + FADE && most > RINGS[l].value.x; if (m.visible) this.tris += p.parts[l][1] / 3; }); }
   }
 }
 const hash = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
