@@ -1,4 +1,5 @@
 /** What lies about, what is put away, and what things do when you use them. Only the host runs this, apart from the small checks at the end that the screen uses to explain. */
+import { fullHealth } from '../data/perks';
 import { breath, ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { BUILDINGS, CLEARINGS, DROPBOX, EXITS, FENCE, START, benches, buildingAt, containers, groundY, hatches, openings, pondEdge, reach, slope, waterDepth, type Box, type Level } from './layout';
@@ -118,21 +119,21 @@ export function takeFind(sim: Sim, p: Player, f: Find[], i: number): [string, nu
 /** What would change if you ate or drank it, each from 0 to 1. */
 export function eatEffect(p: { food: number; warm: number; stam: number }, k: EatId) { const e = EAT[k]; return { food: Math.min(1, p.food + e.food), warm: Math.min(1, p.warm + (e.warm ?? 0)), stam: Math.max(p.stam, Math.min(1, p.stam + (e.stam ?? 0))), fresh: e.fresh ?? 0 }; }
 /** Why using it now would be a waste, or nothing. */
-export function useProblem(p: { hp: number; food: number; warm: number; stam: number; bat: number; gear: Gear; boost?: Partial<Record<BoostId, number>> }, k: GearId): string {
+export function useProblem(p: { hp: number; food: number; warm: number; stam: number; bat: number; gear: Gear; boost?: Partial<Record<BoostId, number>> }, k: GearId, /** All the health there is to have. */ full: number = PLAYER.health): string {
   if (p.gear[k] <= 0) return 'You have none left'; if (k in EAT) { const e = EAT[k as EatId], a = eatEffect(p, k as EatId); return e.fresh || a.food - p.food > 0.02 || a.warm - p.warm > 0.05 || a.stam - p.stam > 0.05 ? '' : 'You are not hungry'; }
-  if (k in HEAL) return p.hp >= PLAYER.health ? 'You are not hurt' : ''; if (k === 'patch') return p.hp >= PLAYER.health ? 'You are not hurt' : p.boost?.mend ? 'One is already working' : ''; if (k in CELLS) return p.bat > (k === 'oldcell' ? CELLS.oldcell.fill - 0.05 : 0.9) ? 'Your light has enough' : ''; if (k === 'meat') return ''; return '';
+  if (k in HEAL) return p.hp >= full ? 'You are not hurt' : ''; if (k === 'patch') return p.hp >= full ? 'You are not hurt' : p.boost?.mend ? 'One is already working' : ''; if (k in CELLS) return p.bat > (k === 'oldcell' ? CELLS.oldcell.fill - 0.05 : 0.9) ? 'Your light has enough' : ''; if (k === 'meat') return ''; return '';
 }
 export const USABLE = (k: GearId) => k in EAT || k in HEAL || k in CELLS || ['patch', 'tablets', 'painkiller', 'scent', 'flare', 'lure', 'banger', 'flashpot', 'horn', 'call', 'bait', 'meat'].includes(k);
 /** What can be used from inside a hiding place. */
 const QUIET = (k: GearId) => k in EAT || k in HEAL || k in CELLS || k === 'patch' || k === 'tablets' || k === 'painkiller' || k === 'scent';
 export function useGear(sim: Sim, p: Player, k: GearId, yaw: number, pitch: number) {
-  if (!USABLE(k) || (p.hide >= 0 && !QUIET(k)) || p.gear[k] <= 0 || sim.time < p.nextUse) return; const why = useProblem(p, k); if (why) { say(sim, p, why); return; }
+  if (!USABLE(k) || (p.hide >= 0 && !QUIET(k)) || p.gear[k] <= 0 || sim.time < p.nextUse) return; const why = useProblem(p, k, fullHealth(p.mods, p.boost)); if (why) { say(sim, p, why); return; }
   p.nextUse = sim.time + 0.3; p.gear[k]--; p.make = null; const snd = (e: string, v = 0.8, h = 1.2) => sim.sound(e, p.x, p.y + h, p.z, v, p.lvl), on = (b: BoostId, t: number = BOOSTS[b].t) => { p.boost[b] = Math.max(p.boost[b] ?? 0, t); };
   if (k in EAT) { const a = eatEffect(p, k as EatId); p.food = a.food; p.warm = a.warm; p.stam = Math.max(p.stam, a.stam); if (a.stam >= 0.22) p.tired = false; if (a.fresh) on('fresh', a.fresh); snd('eat', 0.8, 1.4); return; }
-  if (k in HEAL) { p.hp = Math.min(PLAYER.health, p.hp + HEAL[k as keyof typeof HEAL] * p.mods.heal); snd('bandage', 0.8, 1); return; }
+  if (k in HEAL) { p.hp = Math.min(fullHealth(p.mods, p.boost), p.hp + HEAL[k as keyof typeof HEAL] * p.mods.heal); snd('bandage', 0.8, 1); return; }
   if (k in CELLS) { const c = CELLS[k as keyof typeof CELLS]; p.bat = c.fill; p.cell = c.last; snd('click'); return; }
   switch (k) {
-    case 'patch': on('mend'); snd('bandage', 0.6); return; case 'tablets': on('run'); snd('eat', 0.5, 1.4); return; case 'painkiller': on('tough'); snd('eat', 0.5, 1.4); return; case 'scent': on('scent'); snd('rustle', 0.7); return;
+    case 'patch': on('mend'); snd('bandage', 0.6); return; case 'tablets': on('run'); snd('eat', 0.5, 1.4); return; case 'painkiller': if (!p.boost.tough) p.hp += PLAYER.health / 3; on('tough'); snd('eat', 0.5, 1.4); return; case 'scent': on('scent'); snd('rustle', 0.7); return;
     case 'flare': sim.fires.push({ id: 5000 + sim.newId(), x: p.x - Math.sin(p.yaw) * 1.6, y: p.y, z: p.z - Math.cos(p.yaw) * 1.6, lvl: p.lvl, t: SURVIVAL.flareBurn, kind: 'flare' }); sim.rev++; snd('flare', 1, 0.3); frighten(sim, 'flare', p.x, p.z, p.lvl, p.id); return;
     case 'horn': sim.sound('horn', p.x, p.y + 1.4, p.z, 1, p.lvl); frighten(sim, 'horn', p.x, p.z, p.lvl, p.id); return;
     case 'call': p.gear.call++; p.nextUse = sim.time + 6; sim.sound('deer_call', p.x, p.y + 1.4, p.z, 0.8, p.lvl); sim.noise(p.x, p.z, p.lvl, NOISE.call, p.id); callDeer(sim, p); return;
@@ -179,7 +180,7 @@ export function tickCamp(sim: Sim, dt: number) {
 export function checkSnares(sim: Sim) { const r = new Rng(hash('snares', sim.seed, sim.night)); for (const q of sim.build.pieces.values()) if (q.k === 'snare' && !q.open && r.chance(TRAPS.snare.chance)) { q.open = true; q.on = 1; sim.rev++; } }
 /** Everything that is working on somebody right now. */
 export function tickBoosts(sim: Sim, p: Player, dt: number) {
-  if (p.boost.mend) p.hp = Math.min(PLAYER.health, p.hp + BOOST.mend / BOOSTS.mend.t * dt); for (const k of Object.keys(p.boost) as BoostId[]) if ((p.boost[k] = p.boost[k]! - dt) <= 0) delete p.boost[k]; p.rest = breath(p.warm, p.hot, !!p.boost.fresh); p.ease = p.boost.run ? BOOST.run : 1; p.laden = !!p.carry;
+  if (p.boost.mend) p.hp = Math.min(fullHealth(p.mods, p.boost), p.hp + BOOST.mend / BOOSTS.mend.t * dt); for (const k of Object.keys(p.boost) as BoostId[]) if ((p.boost[k] = p.boost[k]! - dt) <= 0) delete p.boost[k]; p.hp = Math.min(p.hp, fullHealth(p.mods, p.boost)); p.rest = breath(p.warm, p.hot, !!p.boost.fresh); p.ease = p.boost.run ? BOOST.run : 1; p.laden = !!p.carry;
   // A cot with a fire beside it.
   if (!p.lvl && p.speed < 0.2 && p.hp < PLAYER.health * 0.67 && p.hide < 0) { const gx = Math.floor(p.x / 2), gz = Math.floor(p.z / 2); let bed = false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) bed ||= sim.build.at('cot', gx + i, gz + j, 0)?.k === 'cot'; if (bed && sim.fires.some((f) => !f.lvl && f.kind !== 'flare' && Math.hypot(f.x - p.x, f.z - p.z) < 6)) p.hp = Math.min(PLAYER.health * 0.67, p.hp + HALF_BAR / 28 * dt); }
 }

@@ -7,7 +7,7 @@ const q = (s: string) => doc.querySelector(s), open = (seen: number[], flag: (at
 describe('the map page', () => {
   it('says how much has been found, and opens at a size that can be read', () => { open(SPOTS.filter((s) => s.known).map((s) => s.id), () => {}); expect(q('.legend .count').textContent).toMatch(/^0 of \d\d places found/); expect(doc.body.classList.contains('paged')).toBe(true); ui.closeOver(); expect(ui.atlas).toBeNull(); expect(doc.body.classList.contains('paged')).toBe(false); });
   it('puts a flag where it is tapped, not where it is dragged, and takes it back', () => {
-    const got: ({ x: number; z: number } | null)[] = [], c = open([0], (at) => got.push(at)); c.fire('pointerdown', { clientX: 450, clientY: 300 }); c.fire('pointerup', { clientX: 450, clientY: 300 }); expect(got.length).toBe(1); expect(got[0]!.x).toBe(0); expect(got[0]!.z).toBeCloseTo(29.8, 0);
+    const got: ({ x: number; z: number } | null)[] = [], c = open([0], (at) => got.push(at)); c.fire('pointerdown', { clientX: 450, clientY: 300 }); c.fire('pointerup', { clientX: 450, clientY: 300 }); expect(got.length).toBe(1); expect(got[0]!.x).toBe(0); expect(got[0]!.z).toBeCloseTo(0, 0);
     c.fire('pointerdown', { clientX: 100, clientY: 300 }); c.fire('pointermove', { clientX: 200, clientY: 340 }); c.fire('pointerup', { clientX: 200, clientY: 340 }); expect(got.length).toBe(1);
     ui.atlas!.mine = 1; ui.atlas!.update({ x: 0, z: 100, yaw: 0 }, [{ k: 'flag', id: 1, x: 0, y: 0, z: 0, lvl: 0, color: '#fff', w: '', p: 1, far: 0, a: 0, hurt: false }], [0], 1); ui.atlas!.tool('out'); c.fire('pointerdown', { clientX: 450, clientY: 292 }); c.fire('pointerup', { clientX: 450, clientY: 292 }); expect(got.at(-1)).toBeNull(); ui.closeOver();
   });

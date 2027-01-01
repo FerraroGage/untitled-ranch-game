@@ -20,7 +20,7 @@ export const CLASS_IDS = ['caretaker', 'hand', 'scout', 'medic', 'mechanic', 'hu
 /** One line each for what only this class can do, what it is better at, and what it cannot do. The numbers behind them are in perks.ts. */
 export const CLASSES: Record<ClassId, { name: string; can: string; plus: string; but: string }> = {
   caretaker: { name: 'Caretaker', can: 'Opens locked doors quietly, without breaking them', plus: '2 more backpack spaces', but: 'No help in a chase' },
-  hand: { name: 'Ranch hand', can: 'Builds with 25% less material', plus: 'Chops, digs and mines 40% faster', but: 'Pieces are not stronger' },
+  hand: { name: 'Ranch hand', can: 'Builds with 25% less material', plus: 'One more bandage of health, and chops, digs and mines 40% faster', but: 'Pieces are not stronger' },
   scout: { name: 'Scout', can: 'Runs 5% faster', plus: 'Searches 40% faster', but: 'Normal stamina, and a hunting creature is still faster' },
   medic: { name: 'Medic', can: 'Gets up alone once per run, even with nobody around', plus: 'Helps people up twice as fast, bandages heal 50% more', but: 'Getting up takes 12 seconds and uses a bandage' },
   mechanic: { name: 'Mechanic', can: 'Repairs seized generators for 4 metal', plus: 'Makes workbench items anywhere', but: 'Repairs are loud, and work without a bench takes 50% longer' },

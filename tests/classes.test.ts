@@ -1,3 +1,4 @@
+import { POND, shoreAt } from '../src/sim/layout';
 import { describe, expect, it } from 'vitest';
 import { MEND, PERKS, RISE, benchFor, makeTime, perk, priceOf, workTime } from '../src/data/perks';
 import { CLASS_IDS, type ClassId } from '../src/data/looks';
@@ -13,7 +14,7 @@ const go = (s: Sim, sec: number) => { for (let i = 0; i < sec * 20; i++) s.updat
 /** How far each noise went, as the creature would hear it. */
 const listen = (s: Sim) => { const l: number[] = [], n = s.noise.bind(s); s.noise = (x, z, lvl, r, id) => { l.push(r); n(x, z, lvl, r, id); }; return l; };
 describe('classes', () => {
-  it('start with nothing extra in their hands', () => { for (const c of CLASS_IDS) { const { p } = game(c); expect(p.gear).toEqual(NO_GEAR); expect(p.fuel + p.items.length).toBe(0); expect(p.hp).toBe(100); } });
+  it('start with nothing extra in their hands', () => { for (const c of CLASS_IDS) { const { p } = game(c); expect(p.gear).toEqual(NO_GEAR); expect(p.fuel + p.items.length).toBe(0); expect(p.hp).toBeCloseTo(c === 'hand' ? 400 / 3 : 100); } });
   it('are worth the same when two people pick the same one', () => { for (const c of CLASS_IDS) { const { s, p } = game(c, [c, c]); expect(p.mods).toEqual(PERKS[c]); for (const q of s.players.values()) expect(q.mods).toBe(p.mods); } });
   it('fall back to the caretaker for anything unknown', () => { expect(perk(undefined)).toBe(PERKS.caretaker); expect(perk('wizard' as ClassId)).toBe(PERKS.caretaker); });
 });
@@ -27,9 +28,9 @@ describe('ranch hand', () => {
   it('chops, digs and mines 40% faster, and turns soil like anyone else', () => { for (const k of ['chop', 'dig', 'mine'] as const) { expect(workTime(PERKS.hand, k)).toBe(0.6); expect(workTime(PERKS.medic, k)).toBe(1); } expect(workTime(PERKS.hand, 'till')).toBe(1); });
   // Every way there is to put something up and take it down again, for everyone who could do either half of it.
   it('cannot make material out of nothing by building and taking apart', () => {
-    const X = 6, Z = 30, sum = (m: Partial<Mats>) => Object.values(m).reduce((a, b) => a + b, 0), all = (p: { pouch: Mats }) => sum(p.pouch);
+    const [wx, wz] = shoreAt(POND.x, POND.z + 80, -2), sum = (m: Partial<Mats>) => Object.values(m).reduce((a, b) => a + b, 0), all = (p: { pouch: Mats }) => sum(p.pouch);
     const seen = new Set<string>(); for (const [builder, breaker] of [[1, 1], [1, 2], [2, 1]]) for (const k of Object.keys(PIECES) as PieceKind[]) for (const t of [0, 1, 2] as const) for (const wait of [1, UNDO + 2]) {
-      if (k === 'barricade') continue; const { s, p } = game('hand', ['scout']), q = s.players.get(2)!, [cx, cz] = cellCenter(X, Z); for (const w of [p, q]) { w.pouch = { wood: 12, scrap: 12, metal: 6, fabric: 8, stone: 4 }; w.x = cx; w.z = cz + 4; } const hand = [p, q][builder - 1], other = [p, q][breaker - 1];
+      if (k === 'barricade') continue; const X = k === 'fishtrap' ? Math.floor(wx / 2) : 6, Z = k === 'fishtrap' ? Math.floor(wz / 2) : 30; const { s, p } = game('hand', ['scout']), q = s.players.get(2)!, [cx, cz] = cellCenter(X, Z); for (const w of [p, q]) { w.pouch = { wood: 12, scrap: 12, metal: 6, fabric: 8, stone: 4 }; w.x = cx; w.z = cz + 4; } const hand = [p, q][builder - 1], other = [p, q][breaker - 1];
       const base = (kind: PieceKind, gy = 0, r = 0) => { const c = s.build.check(kind, X, Z, gy, r); return c.ok ? s.build.add(c.piece, 1) : null; }; if (!s.build.check(k, X, Z, 0, 0).ok) { base('foundation'); if (!s.build.check(k, X, Z, 0, 0).ok) base('doorway'); if (!s.build.check(k, X, Z, 0, 0).ok) { s.build.load([]); base('foundation'); base('wall'); } }
       const was = all(p) + all(q), n = s.build.pieces.size; s.command(builder, { c: 'build', k, t, gx: X, gz: Z, gy: 0, r: 0 }); if (s.build.pieces.size === n) continue; seen.add(k); const made = [...s.build.pieces.values()].pop()!, paid = made.paid!; expect(paid).toEqual(costOf(k, t, hand.mods.build)); expect(sum(paid)).toBeLessThanOrEqual(sum(costOf(k, t))); expect(all(p) + all(q)).toBe(was - sum(paid));
       s.time += wait; const had = { ...other.pouch }; s.command(breaker, { c: 'unbuild', id: 10000 + made.id }); for (const [mat, n] of Object.entries(paid) as [MatId, number][]) expect(other.pouch[mat] - had[mat], `${k} ${mat} after ${wait}`).toBe(wait < UNDO ? n : Math.floor(n * REFUND)); expect(all(p) + all(q)).toBeLessThanOrEqual(was);

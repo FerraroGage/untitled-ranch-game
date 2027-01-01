@@ -35,7 +35,7 @@ export class Build {
     const near = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([a, b]) => this.at('foundation', gx + a, gz + b, 0)).find(Boolean);
     const [lo, hi] = cornersY(gx, gz); let y = near ? near.y : hi + 0.12;
     if (!isTrap(k) && buildingAt(cx, cz, 0.6)) return no('Too close to a building');
-    if (gy === 0 && pondEdge(cx, cz) < 1.6) return no('Too wet here');
+    if (k === 'fishtrap') { const e = pondEdge(cx, cz); if (e > -0.6) return no('This goes in the water'); if (e < -5.5) return no('Too deep here'); } else if (gy === 0 && pondEdge(cx, cz) < 1.6) return no('Too wet here');
     if (k === 'foundation') { if (gy) return no('Floors go on the ground'); if (y - lo > 1.6 || y < hi) { if (near && y < hi) return no('Ground is too high here'); return no('Ground is too steep'); } }
     if (k === 'pit' && (this.at('foundation', gx, gz, 0) || buildingAt(cx, cz))) return no('Needs bare ground to dig');
     if (isTrap(k)) { if (gy) return no('That goes on the ground'); y = this.at('foundation', gx, gz, 0)?.y ?? (buildingAt(cx, cz)?.y ?? groundY(cx, cz)); }
@@ -103,6 +103,7 @@ export function pieceBoxes(p: Piece): Box[] {
     // Open, only the posts stand in the way.
     case 'gate': { const a: [number, number][] = p.open ? [[0, 0.2], [1.8, 2]] : [[0, 2]]; for (const [s, e] of a) if (p.r % 2 === 0) box(x + s, y - 0.3, z + 0.84, x + e, y + 2.15, z + 1.16); else box(x + 0.84, y - 0.3, z + s, x + 1.16, y + 2.15, z + e); break; }
     case 'stove': box(x + 0.68, y, z + 0.7, x + 1.32, y + 0.92, z + 1.3, true); break;
+    case 'fishtrap': box(x + 0.45, y, z + 0.6, x + 1.55, y + 0.5, z + 1.4, true); break;
     case 'rainbarrel': box(x + 0.64, y, z + 0.64, x + 1.36, y + 1.02, z + 1.36, true); break;
     case 'planter': if (p.r % 2 === 0) box(x + 0.15, y, z + 0.5, x + 1.85, y + 0.44, z + 1.5, true); else box(x + 0.5, y, z + 0.15, x + 1.5, y + 0.44, z + 1.85, true); break;
     case 'chest': if (p.r % 2 === 0) box(x + 0.45, y, z + 0.65, x + 1.55, y + 0.66, z + 1.35, true); else box(x + 0.65, y, z + 0.45, x + 1.35, y + 0.66, z + 1.55, true); break;

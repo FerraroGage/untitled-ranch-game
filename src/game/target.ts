@@ -1,7 +1,8 @@
 /** Finds the one thing the Use button would act on, and where a new piece would go. */
+import { POND, waterDepth } from '../sim/layout';
 import { BUNKER, DROPBOX, EXITS, benches, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, ladderAt, TUNNEL_Y, openings, piles, plots, treeSize, trees, woodIn } from '../sim/layout';
 import { stoves, type Cmd } from '../sim/run';
-import { BEASTS, DRESS, FIRE_LOW, FOOD, GEAR, MAKERS, canCook, JUNK, JUNKING, PIECES, PLAYER, TIERS, WORK, type GearId, type MatId, type Mats, type WorkId, UPGRADES, WALL_H, costOf, costText, type PieceKind, type Tier } from '../data/balance';
+import { BEASTS, DRESS, FIRE_LOW, FISHING, FOOD, GEAR, MAKERS, canCook, JUNK, JUNKING, PIECES, PLAYER, TIERS, WORK, type GearId, type MatId, type Mats, type WorkId, UPGRADES, WALL_H, costOf, costText, type PieceKind, type Tier } from '../data/balance';
 import { LOOT, type LootId } from '../data/balance';
 import { MEND, priceOf, workTime } from '../data/perks';
 import { nearShop } from '../sim/bunker';
@@ -58,6 +59,13 @@ export function findTarget(c: Client, yaw: number, pitch: number, row = 0, /** W
       else if (p.k === 'chest') add(x, p.y + 0.5, z, 2.7, 0.6, () => ({ key: 'ch' + p.id, kind: 'chest', text: 'Open the chest', hold: 0, cmd: { c: 'chest', id: p.id } }));
       else if (MAKERS[p.k]) add(x, p.y + (p.k === 'rack' ? 1.1 : 0.6), z, 2.7, 0.7, () => { const M = MAKERS[p.k]!, on = p.on ?? 0, raw = on % 10, done = Math.floor(on / 10), have = M.from ? me.gear[M.from] : 0, n = Math.min(have, M.holds - raw); return done ? { key: 'rk' + p.id + 'd', kind: 'rack', text: `Take ${done * M.each} ${GEAR[M.out].name.toLowerCase()}`, hold: 0.5, cmd: { c: 'rack', id: p.id } } : M.from && n > 0 ? { key: 'rk' + p.id + 'h', kind: 'rack', text: `${M.put} ${n} ${GEAR[M.from].name.toLowerCase()}`, hold: 0.7, cmd: { c: 'rack', id: p.id } } : { key: 'rk' + p.id, kind: 'look', text: M.from && raw ? `${raw} ${GEAR[M.from].name.toLowerCase()}, ${M.wait}` : M.empty, hold: 0, cmd: { c: 'stop' } }; });
       else if (p.open && AGAIN[p.k]) add(x, p.y + (p.k === 'log' ? 1.2 : 0.2), z, 2.7, 0.7, () => ({ key: 't' + p.id + (p.on ?? 0), kind: 'trap', text: p.k === 'snare' && p.on ? 'Take the hare' : AGAIN[p.k]!, hold: p.k === 'pit' ? 2 : 0.9, cmd: { c: 'disarm', id: p.id } })); }
+  }
+  // The lake: a line that is out comes first, then a drink at your feet, then a cast further out.
+  if (!me.lvl && !best) {
+    const line = s.lines.find((q) => q.id === c.id); if (line) return { key: 'reel' + line.b, kind: line.b ? 'bite' : 'reel', text: line.b ? 'Pull!' : 'Reel it in', hold: 0, cmd: { c: 'reel' }, x: line.x, y: POND.y, z: line.z };
+    const t = dy < -0.02 ? (POND.y - ey) / dy : -1, x = ex + dx * t, z = ez + dz * t, d = Math.hypot(dx, dz) * t; if (t > 0 && d < FISHING.far && waterDepth(x, z) > 0.03 && c.world.sees(ex, ey, ez, x, POND.y + 0.1, z, 0)) {
+      if (d > FISHING.near && me.gear.rod > 0 && waterDepth(x, z) > 0.3) return { key: 'cast', kind: 'cast', text: me.gear.fish >= GEAR.fish.max ? 'You cannot carry more fish' : 'Cast the line', hold: 0.35, cmd: { c: 'cast', x, z }, x, y: POND.y, z };
+      if (d < FISHING.near) return { key: 'drink', kind: 'drink', text: 'Drink', hold: 1.1, cmd: { c: 'drink' }, x, y: POND.y, z }; }
   }
   return best;
 }

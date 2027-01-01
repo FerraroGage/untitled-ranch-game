@@ -1,10 +1,10 @@
 /** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
 import type { ClassId } from '../data/looks';
-import { MEND, RISE, benchFor, makeTime, perk, priceOf, workTime, type Perk } from '../data/perks';
+import { MEND, RISE, fullHealth, benchFor, makeTime, perk, priceOf, workTime, type Perk } from '../data/perks';
 import { BASH, GRID, WALL_H, HEAT, breath, HALF_BAR, halves, GEAR, GUNS, LOOT, NOISE, RECIPES, BARREL, COOKING, canCook, MAKERS, STOVE, BEASTS, BOOST, BULL, DRESS, FARM, FOOD, GUN_IDS, HURTS, JUNKING, MAT_IDS, SHOT_CLOSE, reloadTime, type BoostId, type GunId, type JunkId, type Mats, type RecipeId, NO_GEAR, NO_MATS, NO_UPGRADES, PIECES, PLAYER, TRAPS, TREE, WORK, type WorkId, REFUND, UNDO, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, costOf, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { placesOn } from './finds';
-import { type Box, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, hatches, hides, ladderAt, lamps, openings, piles, props, trees, waterDepth, woodIn } from './layout';
+import { type Box, DROPBOX, EXITS, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, hatches, hides, ladderAt, lamps, openings, piles, props, trees, wetAt, woodIn } from './layout';
 import { Vector3 } from 'three';
 import { World } from './world';
 import { Build, type Piece, blocksPath, cellCenter, isTrap, maxHp, pieceBoxes } from './building';
@@ -18,6 +18,7 @@ import { Rake } from './rake';
 import { Wild, type Dead } from './wildlife';
 import { type Input, type Mover, stepMover } from './move';
 import { Board } from './board';
+import { Fishing, drink } from './fishing';
 import { type Phase, strangeEvents, type StrangeEvent } from './sky';
 import { calm, frozen, roofAt, weatherAt, type Weather } from './weather';
 
@@ -38,7 +39,7 @@ export type Cmd =
   | { c: 'hide'; id: number } | { c: 'unhide' } | { c: 'gen'; id: number } | { c: 'sell' } | { c: 'buy'; k: GearId; n: number } | { c: 'trade' } | { c: 'mend'; id: number } | { c: 'leave' } | { c: 'note'; id: number } | { c: 'revive'; id: number } | { c: 'fire'; id: number } | { c: 'reload' } | { c: 'make'; k: RecipeId } | { c: 'stop' }
   | { c: 'build'; k: PieceKind; t: Tier; gx: number; gz: number; gy: number; r: number } | { c: 'board'; id: number; t: Tier } | { c: 'repair'; id: number } | { c: 'swap'; id: number; k: PieceKind; t: Tier } | { c: 'unbuild'; id: number } | { c: 'pdoor'; id: number } | { c: 'disarm'; id: number } | { c: 'hold'; h: 0 | GunId } | { c: 'shoot'; yaw: number; pitch: number } | { c: 'pickup'; id: number } | { c: 'work'; k: WorkId; id: number }
   | { c: 'mark'; yaw: number; pitch: number } | { c: 'flag'; x: number; z: number } | { c: 'unflag' }
-  | { c: 'dress'; id: number } | { c: 'plant'; id: number } | { c: 'harvest'; id: number } | { c: 'berries'; id: number } | { c: 'cook'; id: number; /** Which dish. Left out, the best there is. */ k?: GearId };
+  | { c: 'dress'; id: number } | { c: 'plant'; id: number } | { c: 'harvest'; id: number } | { c: 'drink' } | { c: 'reel' } | { c: 'cast'; x: number; z: number } | { c: 'berries'; id: number } | { c: 'cook'; id: number; /** Which dish. Left out, the best there is. */ k?: GearId };
 /** A tree on the ground: which one, the way it fell, and the wood still in it. */
 export interface Felled { i: number; a: number; left: number }
 export const stoves = props.map((p, i) => ({ p, i })).filter((q) => q.p.m === 'barrel_stove').map(({ p }, i) => ({ id: i, x: p.x, y: p.y, z: p.z }));
@@ -52,15 +53,15 @@ export class Sim {
   doors: DoorState[]; filled = new Map<number, Find[]>(); pilesLeft: number[]; genOk: boolean[]; genFuel: number[]; fires: Fire[] = []; drops: Drop[] = []; junk: Junk[] = []; /** What is in each chest, and what hangs on each rack, by piece. */ stores = new Map<number, Store>(); racks = new Map<number, Rack>(); private campT = 0; notes: { id: number; note: string; x: number; y: number; z: number; lvl: Level }[] = []; snares: { id: number; x: number; z: number }[] = []; lures: { t: number; n: number; x: number; y: number; z: number; lvl: Level; k?: 'lure' | 'banger' | 'flashpot'; p?: number }[] = [];
   felled: Felled[] = []; rocks: number[] = boulders.map(() => WORK.mine.hits); soil: number[] = digs.map(() => 0); private bark = new Map<number, number>(); private falling: { i: number; a: number; t: number; p: number }[] = [];
   wild: Wild; dead: (Dead & { at: number })[] = []; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: number[] = plots.map(() => 0); bushes: number[] = bushes.map(() => 1); private turned = new Map<number, number>(); private smellT = 20;
-  events: SimEvent[] = []; strange: StrangeEvent[] = []; carcass: { x: number; z: number } | null = null; quiet = 0; /** For checks: weather set by hand. */ forced: Partial<Weather> | null = null; private air = calm(); private r: Rng; private nextId = 1; private genNoise = 0; private slowT = 0; nightsSurvived = 0;
+  fishing: Fishing; events: SimEvent[] = []; strange: StrangeEvent[] = []; carcass: { x: number; z: number } | null = null; quiet = 0; /** For checks: weather set by hand. */ forced: Partial<Weather> | null = null; private air = calm(); private r: Rng; private nextId = 1; private genNoise = 0; private slowT = 0; nightsSurvived = 0;
   /** What the group knows of the map, and the marks on it. */ board = new Board();
   constructor(public seed: number) {
-    this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed))); this.wild = new Wild(seed);
+    this.r = new Rng(hash('sim', seed)); this.rake = new Rake(new Rng(hash('rake', seed))); this.wild = new Wild(seed); this.fishing = new Fishing(seed);
     const r = new Rng(hash('setup', seed));
     this.doors = openings.map((o) => ({ open: o.kind === 'window' ? false : o.kind === 'barn' ? r.chance(0.35) : r.chance(o.inner ? 0.5 : 0.2), locked: false, hp: doorHp[o.kind], barr: 0, barrT: 0 as Tier }));
     for (const o of openings) if (o.kind === 'door' && !o.inner && o.b > 0 && r.chance(0.45)) { this.doors[o.id].locked = true; this.doors[o.id].open = false; }
     openings.forEach((o) => this.syncDoor(o.id));
-    this.pilesLeft = piles.map((p) => Math.round(p.amount * r.range(0.6, 1.25))); this.genOk = generators.map(() => false); r.shuffle([0, 1, 2, 3]).slice(0, r.chance(0.35) ? 2 : 1).forEach((i) => { this.genOk[i] = true; }); this.genFuel = generators.map(() => 0);
+    this.pilesLeft = piles.map((p) => Math.round(p.amount * r.range(0.6, 1.25))); this.genOk = generators.map(() => true); /* One or two have seized up. Never the one at the house. */ r.shuffle([1, 2, 3, 4]).slice(0, r.chance(0.5) ? 2 : 1).forEach((i) => { this.genOk[i] = false; }); this.genFuel = generators.map(() => 0);
     this.turnSoil();
     this.wild.morning(this); this.lay(); layJunk(this, JUNKING.start);
   }
@@ -83,7 +84,7 @@ export class Sim {
   contents(id: number): Find[] { let f = this.filled.get(id); if (!f) this.filled.set(id, f = fillContainer(this.seed, id, this.night - 1)); return f; }
   addPlayer(id: number, j: Joiner): Player {
     const n = this.players.size, [sx, sz] = SPOTS_AT_GATE[n % SPOTS_AT_GATE.length], x = START.x + sx, z = START.z + sz;
-    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, dash: 0, thudT: 0, tired: false, speed: 0, staminaLevel: j.up.stamina, pace: perk(j.cls).pace, mods: perk(j.cls), rise: 0, risen: false, cls: j.cls ?? 'caretaker', hp: PLAYER.health, warm: 1, hot: 0, bat: 1, light: false, items: [], pouch: { ...NO_MATS }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: GUN_IDS.map(() => 0).concat(0), life: GUN_IDS.reduce<number[]>((l, g) => { l[g] = GUNS[g].life; return l; }, [0]), boost: {}, cell: 1, carry: '', carryHp: 0, open: null, nextUse: 0, loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, loud: 0, loudT: 0, gone: false, goneT: 0, peak: -99, starve: 0, freeze: 0, sheltered: false, reviveBy: 0, reloadT: 0, tool: 0, toolT: 0, nextWork: 0, nextHand: 0 };
+    const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, dash: 0, thudT: 0, tired: false, speed: 0, staminaLevel: j.up.stamina, pace: perk(j.cls).pace, mods: perk(j.cls), rise: 0, risen: false, cls: j.cls ?? 'caretaker', hp: fullHealth(perk(j.cls), {}), warm: 1, hot: 0, bat: 1, light: false, items: [], pouch: { ...NO_MATS }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: GUN_IDS.map(() => 0).concat(0), life: GUN_IDS.reduce<number[]>((l, g) => { l[g] = GUNS[g].life; return l; }, [0]), boost: {}, cell: 1, carry: '', carryHp: 0, open: null, nextUse: 0, loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, loud: 0, loudT: 0, gone: false, goneT: 0, peak: -99, starve: 0, freeze: 0, sheltered: false, reviveBy: 0, reloadT: 0, tool: 0, toolT: 0, nextWork: 0, nextHand: 0 };
     for (const g of GUN_IDS) if (p.gear[GUNS[g].gear]) p.mags[g] = Math.min(GUNS[g].cap, p.gear[GUNS[g].ammo || 'arrows']); this.steady(p); this.players.set(id, p); return p;
   }
   /** Somebody joins while the others are already here. By day they come in at the gate. At night they start beside a friend, because alone out there they would not last. */
@@ -116,7 +117,7 @@ export class Sim {
     const p = this.players.get(id); if (!p || i.s <= p.ack) return; p.ack = i.s; i.dt = clamp(i.dt, 0, 0.1); if (p.budget < i.dt) return; p.budget -= i.dt;
     if (p.state !== 'alive') { p.yaw = i.yaw; p.pitch = i.pitch; return; }
     if (p.hide >= 0) { p.yaw = i.yaw; p.pitch = i.pitch; p.speed = 0; p.stam = Math.min(1, p.stam + PLAYER.staminaRegen * i.dt); return; }
-    this.ram(p, i, id); const ran = stepMover(this.world, p, i); p.dash = ran && p.speed > PLAYER.sprint * 0.55 ? Math.min(1.5, p.dash + i.dt) : Math.max(0, p.dash - i.dt * 4); if (p.speed > 0.4) { p.stepT -= i.dt * p.speed; if (p.stepT <= 0) { p.stepT = ran ? 2.1 : 1.5; const base = ran ? NOISE.sprint : p.stance ? NOISE.crouch : NOISE.walk, splash = !p.lvl && waterDepth(p.x, p.z) > 0.1 ? 1.5 : 1; this.noise(p.x, p.z, p.lvl, base * splash * (1 - UPGRADES.quiet.per * p.up.quiet), id); } }
+    this.ram(p, i, id); const ran = stepMover(this.world, p, i); p.dash = ran && p.speed > PLAYER.sprint * 0.55 ? Math.min(1.5, p.dash + i.dt) : Math.max(0, p.dash - i.dt * 4); if (p.speed > 0.4) { p.stepT -= i.dt * p.speed; if (p.stepT <= 0) { p.stepT = ran ? 2.1 : 1.5; const base = ran ? NOISE.sprint : p.stance ? NOISE.crouch : NOISE.walk, splash = !p.lvl && wetAt(p.x, p.y, p.z) > 0.1 ? 1.5 : 1; this.noise(p.x, p.z, p.lvl, base * splash * (1 - UPGRADES.quiet.per * p.up.quiet), id); } }
     this.checkTraps(p, p.lvl, id);
   }
   /** Running into a shut door with some speed throws it open. A locked one takes a longer run, and boards hold. */
@@ -168,7 +169,7 @@ export class Sim {
 
   // ---- harm ----------------------------------------------------------------------------------------------------
   hurt(p: Player, n: number, byRake: boolean) {
-    if (p.state !== 'alive') return; p.make = null; if (p.boost.tough) n *= BOOST.tough; p.hp -= n; this.emit({ e: byRake ? 'clawed' : 'hurt', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: n / 40, l: p.lvl });
+    if (p.state !== 'alive') return; p.make = null; p.hp -= n; this.emit({ e: byRake ? 'clawed' : 'hurt', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: n / 40, l: p.lvl });
     if (p.hp > 0) return; p.hp = 0; p.hide = -1; p.light = false; p.open = null; letGo(this, p);
     // A medic gets up again by themselves, once, if there is a bandage to do it with.
     if (p.mods.rises && !p.risen && p.gear.bandage > 0) { p.risen = true; p.rise = RISE.time; }
@@ -218,6 +219,7 @@ export class Sim {
       case 'dress': this.dress(p, m.id); break; case 'cook': this.cook(p, m.id, m.k); break;
       case 'plant': { const q = plots[m.id]; if (!q || p.lvl || !close(q.x, q.z) || this.plots[m.id] !== 1) break; if (p.gear.seeds < 1) { this.say(id, 'You have no seed potatoes'); break; } p.gear.seeds--; this.plots[m.id] = 2; this.rev++; this.sound('plant', q.x, q.y + 0.1, q.z, 0.9, 0); loud(NOISE.search); break; }
       case 'harvest': { const q = plots[m.id]; if (!q || p.lvl || !close(q.x, q.z) || this.plots[m.id] < 3) break; if (p.gear.potato >= GEAR.potato.max) { this.say(id, 'You cannot carry more potatoes'); break; } const r = new Rng(hash('crop', this.seed, this.night, m.id, Math.floor(this.time))), n = Math.min(r.int(FARM.least, FARM.most), GEAR.potato.max - p.gear.potato), back = r.chance(FARM.seedBack) && p.gear.seeds < GEAR.seeds.max; p.gear.potato += n; if (back) p.gear.seeds++; this.plots[m.id] = 1; this.rev++; this.sound('harvest', q.x, q.y + 0.1, q.z, 1, 0); loud(NOISE.search); break; }
+      case 'drink': drink(this, p); break; case 'cast': this.fishing.cast(this, p, m.x, m.z); break; case 'reel': this.fishing.reel(this, p); break;
       case 'berries': { const q = bushes[m.id]; if (!q || p.lvl || !close(q.x, q.z) || !this.bushes[m.id]) break; const n = Math.min(FOOD.berries, GEAR.berry.max - p.gear.berry); if (n <= 0) { this.say(id, 'You cannot carry more berries'); break; } this.bushes[m.id] = 0; this.rev++; p.gear.berry += n; this.sound('pick_berries', q.x, q.y + 0.6, q.z, 0.9, 0); loud(NOISE.search); break; }
       case 'log': { const f = this.felled.find((q) => q.i === m.id), t = trees[m.id]; if (!f || p.lvl || f.left <= 0 || this.falling.some((q) => q.i === m.id)) break; const d = clamp((p.x - t.x) * Math.sin(f.a) + (p.z - t.z) * Math.cos(f.a), 0, 8), x = t.x + Math.sin(f.a) * d, z = t.z + Math.cos(f.a) * d; if (!close(x, z, 3.4)) break; const got = addMaterial(p.pouch, 'wood', Math.min(5, f.left)); if (!got) { this.say(id, 'Your pouch is as heavy as you can carry'); break; } f.left -= got; this.rev++; this.sound('gather_wood', x, t.y + 0.4, z, 0.9, 0); loud(NOISE.search); break; }
       case 'hatch': { const h = hatches[m.id]; if (!h) break; const down = p.lvl === 0; const L = ladderAt(h); if (!close(down ? h.ax : L.x, down ? h.az : L.z)) break; p.lvl = down ? 1 : 0; const f = this.world.nearestFree(down ? h.bx : h.ax, down ? h.bz : h.az, p.lvl) ?? [h.bx, h.bz]; p.x = f[0]; p.z = f[1]; p.y = this.world.floorAt(p.x, p.z, down ? TUNNEL_Y : groundY(p.x, p.z) + 1, p.lvl); this.sound('hatch', p.x, p.y + 1, p.z, 1, p.lvl); loud(NOISE.door); break; }
@@ -360,7 +362,7 @@ export class Sim {
     for (const s of [...timers.get(this) ?? []]) { s.t -= dt; if (s.t <= 0) { s.p.open = false; timers.get(this)!.delete(s); } }
     for (const l of this.lures) { l.t -= dt; if (l.t <= 0 && l.n > 0) { l.n--; if (l.k && l.k !== 'lure') { this.emit({ e: l.k, x: l.x, y: l.y + 0.1, z: l.z, v: 1, l: l.lvl }); frighten(this, l.k, l.x, l.z, l.lvl, l.p ?? -1); continue; } l.t = this.r.range(1.1, 2.4); this.sound('cans', l.x, l.y + 0.1, l.z, l.n === 4 ? 1 : 0.7, l.lvl); this.noise(l.x, l.z, l.lvl, NOISE.lure, -1); this.rake.lured(this); } } this.lures = this.lures.filter((l) => l.n > 0);
     this.quiet = Math.max(0, this.quiet - dt); while (this.phase === 'night' && this.strange.length && this.phaseT > this.strange[0].t) this.happen(this.strange.shift()!);
-    this.board.update(this, dt); this.grow(dt); if (this.dead.length) this.tickBlood(dt); this.rake.update(this, dt); this.wild.update(this, dt); if (this.rake.active && this.rake.state !== 'trapped') this.checkTraps(this.rake, this.rake.lvl, -1);
+    this.board.update(this, dt); this.grow(dt); if (this.dead.length) this.tickBlood(dt); this.rake.update(this, dt); this.wild.update(this, dt); this.fishing.update(this, dt); if (this.rake.active && this.rake.state !== 'trapped') this.checkTraps(this.rake, this.rake.lvl, -1);
     if ((this.campT -= dt) <= 0) { this.campT = 0.5; tickCamp(this, 0.5); }
     { const was = this.shut > 0; this.shut = scared(this) ? 14 : Math.max(0, this.shut - dt); if (was !== this.shut > 0) this.rev++; }
     this.slowT -= dt; if (this.slowT <= 0) { this.slowT = 1; if (this.rake.clawing >= 0) this.rev++; }
@@ -381,7 +383,7 @@ export class Sim {
     if (p.state === 'down') { if (p.rise > 0 && (p.rise -= dt) <= 0) { this.getUp(p); return; } p.downT -= dt; if (p.downT <= 0) { this.die(p); this.lastOnes(); } return; } if (p.state !== 'alive') return;
     const hardy = 1 - UPGRADES.hardy.per * p.up.hardy, inside = p.lvl === 1 || !!buildingAt(p.x, p.z) || !!this.build.at('roof', Math.floor(p.x / 2), Math.floor(p.z / 2), 0); p.sheltered = inside;
     let fire = 0; for (const f of this.fires) if (f.lvl === p.lvl) fire = Math.max(fire, 1 - Math.hypot(f.x - p.x, f.z - p.z) / 5.5);
-    const w = this.sky(p.x, p.z); let cold = (this.phase === 'night' ? SURVIVAL.coldNight : 0) * (inside ? 0.4 : 1) + (inside ? 0 : (p.y + 1 < roofAt(p.x, p.z) ? 0 : w.rain * SURVIVAL.coldRain * 1.6 + w.snow * SURVIVAL.coldSnow) + frozen(w.temp + 1.5) * SURVIVAL.coldNorth); if (this.phase === 'day' && w.rain + w.snow < 0.15) cold -= SURVIVAL.warmShelter; const deep = p.lvl ? 0 : Math.min(1, waterDepth(p.x, p.z) * 2.2), wet = inside || p.y + 1 < roofAt(p.x, p.z) ? 0 : w.rain + w.snow * 0.6, runs = p.speed > PLAYER.walk * 1.3 && !p.tired; cold += deep * HEAT.chill - (runs ? HEAT.glow : 0); p.warm = clamp(p.warm - cold * hardy * dt + fire * SURVIVAL.warmFire * dt, 0, 1);
+    const w = this.sky(p.x, p.z); let cold = (this.phase === 'night' ? SURVIVAL.coldNight : 0) * (inside ? 0.4 : 1) + (inside ? 0 : (p.y + 1 < roofAt(p.x, p.z) ? 0 : w.rain * SURVIVAL.coldRain * 1.6 + w.snow * SURVIVAL.coldSnow) + frozen(w.temp + 1.5) * SURVIVAL.coldNorth); if (this.phase === 'day' && w.rain + w.snow < 0.15) cold -= SURVIVAL.warmShelter; const deep = p.lvl ? 0 : Math.min(1, wetAt(p.x, p.y, p.z) * 2.2), wet = inside || p.y + 1 < roofAt(p.x, p.z) ? 0 : w.rain + w.snow * 0.6, runs = p.speed > PLAYER.walk * 1.3 && !p.tired; cold += deep * HEAT.chill - (runs ? HEAT.glow : 0); p.warm = clamp(p.warm - cold * hardy * dt + fire * SURVIVAL.warmFire * dt, 0, 1);
     p.hot = p.warm < 0.9 ? Math.max(0, p.hot - HEAT.rain * dt) : clamp(p.hot + ((runs ? HEAT.run : -HEAT.ease) + Math.max(0, fire - 0.6) * 2.5 * HEAT.fire - wet * HEAT.rain - deep * HEAT.wade - Math.max(0, -w.temp) * 0.0006) * dt, 0, 1); p.rest = breath(p.warm, p.hot, !!p.boost.fresh);
     if (p.warm > 0 && p.hot < 1) p.freeze = 0; else if ((p.freeze += dt) > SURVIVAL.freeze) { p.freeze = 0; this.say(p.id, p.hot >= 1 ? 'You are overheating. Rest, or cool off in water.' : 'You are freezing. Get to a fire.'); this.hurt(p, HALF_BAR, false); if (p.state !== 'alive') return; }
     if (p.food > 0) p.starve = 0; else if ((p.starve += dt) > SURVIVAL.starve) { p.starve = 0; if (halves(p.hp) > 1) { this.say(p.id, 'You are starving. Eat something.'); this.hurt(p, HALF_BAR, false); } }

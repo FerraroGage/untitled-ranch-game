@@ -1,17 +1,17 @@
 /** The valley as somebody would survey it, worked out once from the real ground: lines of equal height, light and shade, woods, and which part of the valley each belongs to. */
-import { EDGE, HALF, POND, REGIONS, TRACKS, groundY, pondEdge, reach, regionAt, trees } from '../sim/layout';
-import { Rng, clamp, smooth } from '../core/rng';
+import { EDGE, HALF, ISLE, POND, pondEdge, TRACKS, groundY, shoreEdge, reach, regionAt, trees } from '../sim/layout';
+import { clamp, smooth } from '../core/rng';
 export type P2 = [number, number];
 /** A line of one height. seg[i] is the part of the valley its i-th piece lies in. */
 export interface Contour { pts: Float32Array; reg: Uint8Array; bold: boolean; x0: number; x1: number; z0: number; z1: number }
-export interface Survey { contours: Contour[]; /** Size of the wash picture, and for every dot of it: how dark the slope is, how thick the woods, and the part of the valley (255 is outside). */ n: number; shade: Float32Array; wood: Float32Array; reg: Uint8Array; /** Trees in an order that stays fair however few are drawn: x, z, kind, part. */ trees: Float32Array; shore: P2[]; /** Which tracks a cart could use. */ lanes: Set<number>; /** Which part each piece of a track lies in. */ tracks: Uint8Array[] }
+export interface Survey { contours: Contour[]; /** Size of the wash picture, and for every dot of it: how dark the slope is, how thick the woods, and the part of the valley (255 is outside). */ n: number; shade: Float32Array; wood: Float32Array; reg: Uint8Array; shore: P2[]; /** The island in the lake. */ isle: P2[]; /** Which tracks a cart could use. */ lanes: Set<number>; /** Which part each piece of a track lies in. */ tracks: Uint8Array[] }
 /** Meters between lines of equal height. Every fourth is bold. */
 export const STEP = 3;
 const G = 4, N = HALF * 2 / G;
 let made: Survey | null = null;
 export function survey(): Survey {
   if (made) return made; const H = new Float32Array((N + 1) ** 2), O = new Float32Array((N + 1) ** 2), at = (i: number, j: number) => j * (N + 1) + i; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = i * G - HALF, z = j * G - HALF; O[at(i, j)] = reach(x, z); H[at(i, j)] = O[at(i, j)] < EDGE + 14 ? groundY(x, z) : 0; }
-  return made = { contours: lines(H, O, at), ...wash(H), trees: stand(), shore: shoreline(), lanes: new Set([0, 1, 2, 17]), tracks: TRACKS.map((t) => Uint8Array.from(t, ([x, z]) => regionAt(x, z))) };
+  return made = { contours: lines(H, O, at), ...wash(H), shore: shoreline(), isle: island(), lanes: new Set([0, 1, 2, 17]), tracks: TRACKS.map((t) => Uint8Array.from(t, ([x, z]) => regionAt(x, z))) };
 }
 /** Joins the crossings of each height into long lines, so they bend smoothly and are quick to draw. */
 function lines(H: Float32Array, O: Float32Array, at: (i: number, j: number) => number): Contour[] {
@@ -36,5 +36,5 @@ function wash(H: Float32Array) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * 2 - HALF, z = (j + 0.5) * 2 - HALF, k = j * n + i; if (reach(x, z) > EDGE) { reg[k] = 255; continue; } reg[k] = regionAt(x, z); const u = (x + HALF) / G, v = (z + HALF) / G, gx = look(H, N + 1, u + 0.6, v) - look(H, N + 1, u - 0.6, v), gz = look(H, N + 1, u, v + 0.6) - look(H, N + 1, u, v - 0.6); shade[k] = clamp((gx * 0.75 + gz * 0.75) / (1.2 * G) * -1, -0.7, 0.7); wood[k] = smooth(0.12, 0.85, look(soft, N, u - 0.5, v - 0.5)); }
   return { n, shade, wood, reg };
 }
-function stand() { const l = trees.filter((t) => reach(t.x, t.z) < EDGE - 1), r = new Rng(77), out = new Float32Array(l.length * 4); r.shuffle(l).forEach((t, i) => { const g = regionAt(t.x, t.z); out.set([t.x, t.z, t.k === 2 ? 2 : REGIONS[g].young > 0.6 ? 1 : 0, g], i * 4); }); return out; }
-function shoreline(): P2[] { return Array.from({ length: 40 }, (_, i): P2 => { const a = i / 40 * Math.PI * 2; let d = 6; while (d < 30 && pondEdge(POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d) < 0) d += 0.25; return [POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d]; }); }
+function island(): P2[] { return Array.from({ length: 40 }, (_, i): P2 => { const a = i / 40 * Math.PI * 2; let d = 1; while (d < 16 && pondEdge(ISLE.x + Math.cos(a) * d, ISLE.z + Math.sin(a) * d) > 0) d += 0.25; return [ISLE.x + Math.cos(a) * d, ISLE.z + Math.sin(a) * d]; }); }
+function shoreline(): P2[] { return Array.from({ length: 150 }, (_, i): P2 => { const a = i / 150 * Math.PI * 2; let d = 6; while (d < 66 && shoreEdge(POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d) < 0) d += 0.25; return [POND.x + Math.cos(a) * d, POND.z + Math.sin(a) * d]; }); }

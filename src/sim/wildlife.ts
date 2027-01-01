@@ -2,7 +2,7 @@
  *  Most of them only want to get away. A bull elk stands its ground, and coyotes come to look at what is weak or left lying about. */
 import { BEASTS, BOOST, BULL, HERDS, PACK, TIME, type GunId, GUNS, type Kind, PLAYER, UPGRADES, antlered } from '../data/balance';
 import { Rng, angDiff, clamp, hash } from '../core/rng';
-import { CLEARINGS, EDGE, FENCE, PEAKS, type Level, STEEP, buildingAt, groundY, reach, slope, waterDepth } from './layout';
+import { CLEARINGS, EDGE, FENCE, PEAKS, type Level, STEEP, buildingAt, groundY, pondEdge, reach, shoreAt, slope, waterDepth } from './layout';
 import { type Body, type World, cellOf } from './world';
 import type { Player, Sim } from './run';
 
@@ -170,6 +170,8 @@ export class Wild {
   }
   private stroll(sim: Sim, b: Beast) {
     if (b.leaving) { const p = sim.living().filter((q) => !q.lvl).sort((q, w) => flat(b, q) - flat(b, w))[0]; if (p) { const a = this.steer(sim.world, b, toward(b, p.x, p.z) + Math.PI, 6); if (a !== null) { b.s = 1; b.tx = b.x - Math.sin(a) * 6; b.tz = b.z - Math.cos(a) * 6; b.t = 8; b.head = a; return; } } }
+    // Now and then one goes down to the lake and drinks.
+    { const e = pondEdge(b.x, b.z); if (e < 55 && e > 1.5 && this.r.chance(0.16)) { const [x, z] = shoreAt(b.x, b.z, this.r.range(0.3, 0.7)); if (roams(sim.world, x, z)) { b.s = 1; b.tx = x; b.tz = z; b.t = e / BEASTS[b.kind].walk * 1.5 + 4; b.head = b.yaw; return; } } }
     const B = BEASTS[b.kind], back = flat(b, b.home) > b.home.r, a = back ? Math.atan2(b.home.z - b.z, b.home.x - b.x) + this.r.range(-0.6, 0.6) : this.r.range(0, 6.283), d = this.r.range(3, back ? 16 : 9), x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d; if (!roams(sim.world, x, z)) { b.t = this.r.range(0.5, 2); return; }
     b.s = 1; b.tx = x; b.tz = z; b.t = d / BEASTS[b.kind].walk + 3; b.head = b.yaw; if (b.far < 35 && this.r.chance(0.3)) sim.sound('rustle', b.x, b.y + 0.3, b.z, B.size < 0.3 ? 0.6 : 0.9, 0);
   }

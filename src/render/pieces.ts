@@ -8,7 +8,7 @@ import { GRID, MAKERS, WALL_H, type PieceKind, type Tier } from '../data/balance
 import { cellCenter, maxHp, pieceBoxes, TURNS, type Piece } from '../sim/building';
 import { hash, Rng } from '../core/rng';
 import { Builder, type Kit, mergeGeos, patch } from './kit';
-const SMALL: PieceKind[] = ['cans', 'beartrap', 'floodlight', 'campfire', 'spikes', 'lantern', 'workbench', 'chest', 'palisade', 'pit', 'log', 'tripline', 'flash', 'bell', 'snare', 'scarecrow', 'barrel', 'rack', 'cot', 'gate', 'wire', 'stove', 'rainbarrel', 'planter'];
+const SMALL: PieceKind[] = ['cans', 'beartrap', 'floodlight', 'campfire', 'spikes', 'lantern', 'workbench', 'chest', 'palisade', 'pit', 'log', 'tripline', 'flash', 'bell', 'snare', 'scarecrow', 'barrel', 'rack', 'cot', 'gate', 'wire', 'stove', 'rainbarrel', 'planter', 'fishtrap'];
 /** How wide the soft shadow under each of them is. */
 const UNDER: Partial<Record<PieceKind, [number, number]>> = { campfire: [1, 1], spikes: [2, 1.1], workbench: [1.8, 0.9], chest: [1.15, 0.75], palisade: [2, 0.45], barrel: [0.7, 0.7], rack: [1.7, 0.5], cot: [1.95, 0.85], gate: [2, 0.4], stove: [0.7, 0.7], rainbarrel: [0.75, 0.75], planter: [1.8, 1.1], lantern: [0.3, 0.3], floodlight: [0.8, 0.8], scarecrow: [0.4, 0.4] };
 /** The part of a gate that swings. Its hinge is at 0. */

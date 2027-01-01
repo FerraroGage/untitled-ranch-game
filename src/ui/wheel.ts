@@ -4,7 +4,7 @@ import { esc } from './text';
 export interface Spoke { k: string; name: string; note: string; n: number }
 const ORDER = ['heal', 'eat', 'light', 'throw', 'boost', 'hunt'];
 /** What goes on it. The gear table says what each thing is used for, so new things turn up here by themselves. */
-export function spokes(gear: Gear): Spoke[] { return (Object.keys(GEAR) as GearId[]).filter((k) => gear[k] > 0 && ORDER.includes(GEAR[k].kind) && !['meat', 'seeds', 'knife'].includes(k)).map((k) => ({ k: k as string, name: GEAR[k].name, note: GEAR[k].note, n: gear[k], at: ORDER.indexOf(GEAR[k].kind) })).sort((a, b) => a.at - b.at).slice(0, 14).map(({ k, name, note, n }) => ({ k, name, note, n })); }
+export function spokes(gear: Gear): Spoke[] { return (Object.keys(GEAR) as GearId[]).filter((k) => gear[k] > 0 && ORDER.includes(GEAR[k].kind) && !['meat', 'seeds', 'knife', 'rod', 'fish'].includes(k)).map((k) => ({ k: k as string, name: GEAR[k].name, note: GEAR[k].note, n: gear[k], at: ORDER.indexOf(GEAR[k].kind) })).sort((a, b) => a.at - b.at).slice(0, 14).map(({ k, name, note, n }) => ({ k, name, note, n })); }
 /** The one a direction points at. Up is the first, then clockwise. */
 export const towards = (x: number, y: number, n: number) => n < 1 || Math.hypot(x, y) < 0.32 ? -1 : (Math.round(Math.atan2(x, -y) / (Math.PI * 2) * n) + n) % n;
 export class Wheel {
