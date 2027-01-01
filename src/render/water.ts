@@ -4,8 +4,8 @@ import { CREEKS, POND, lakeEdge, shoreEdge } from '../sim/layout';
 import { type Kit, patch } from './kit';
 import { SKY } from './sky';
 export function makeWater(kit: Kit, sky: Record<string, THREE.IUniform>) {
-  // A sheet that follows the shoreline, finer near the edge.
-  const N = 160, M = 30, pos: number[] = [], idx: number[] = []; for (let i = 0; i < N; i++) { const a = i / N * 6.28318; let R = 6; while (shoreEdge(POND.x + Math.cos(a) * R, POND.z + Math.sin(a) * R) < 0.7) R += 0.1; for (let k = 0; k <= M; k++) { const f = 1 - (1 - k / M) ** 1.3; pos.push(POND.x + Math.cos(a) * R * f, POND.y, POND.z + Math.sin(a) * R * f); } }
+  // A sheet that follows the shoreline. It is flat, and everything on it is worked out per pixel, so a few triangles do.
+  const N = 160, M = 3, pos: number[] = [], idx: number[] = []; for (let i = 0; i < N; i++) { const a = i / N * 6.28318; let R = 6; while (shoreEdge(POND.x + Math.cos(a) * R, POND.z + Math.sin(a) * R) < 0.7) R += 0.1; for (let k = 0; k <= M; k++) { const f = 1 - (1 - k / M) ** 1.3; pos.push(POND.x + Math.cos(a) * R * f, POND.y, POND.z + Math.sin(a) * R * f); } }
   for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const a = i * (M + 1) + k, b = ((i + 1) % N) * (M + 1) + k; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); g.computeBoundingSphere();
   const push = { value: [new THREE.Vector4(0, -99, 0, 0), new THREE.Vector4(0, -99, 0, 0)] }, low = kit.q.level === 'low';
