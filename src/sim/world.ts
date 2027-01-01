@@ -26,7 +26,9 @@ function sightMesh(list: Box[]) {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setIndex(new BufferAttribute(idx, 1));
   return new MeshBVH(g);
 }
-let shared: { bvh: MeshBVH; nav: [Uint8Array, Uint8Array] } | null = null;
+/** What a hand cannot get through. Furniture, trunks and fences can be reached past. */
+const SOFT = new Set(['prop', 'metal', 'floor', 'boulder', 'bank', 'concrete', 'tower']);
+let shared: { bvh: MeshBVH; walls: MeshBVH; nav: [Uint8Array, Uint8Array] } | null = null;
 export const NAV = 0.5, NW = (HALF * 2) / NAV;
 export const cellOf = (x: number, z: number) => { const cx = Math.floor((x + HALF) / NAV), cz = Math.floor((z + HALF) / NAV); return cx < 0 || cz < 0 || cx >= NW || cz >= NW ? -1 : cz * NW + cx; };
 export const cellX = (c: number) => ((c % NW) + 0.5) * NAV - HALF, cellZ = (c: number) => (Math.floor(c / NW) + 0.5) * NAV - HALF;
@@ -44,19 +46,19 @@ function build() {
   // Too steep to climb. Worked out on a coarse grid, since hills are smooth.
   { const S = 2, n = HALF * 2 / S, h = new Float32Array((n + 1) ** 2); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i * S - HALF, z = j * S - HALF; h[j * (n + 1) + i] = reach(x, z) > FENCE - 6 ? groundY(x, z) : 0; }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i, x = i * S - HALF, z = j * S - HALF; const far = reach(x + 1, z + 1); if (far < FENCE) continue; if (far > EDGE) { stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); continue; } const a = h[k], b = h[k + 1], c = h[k + n + 1], d = h[k + n + 2]; if (Math.hypot(b + d - a - c, c + d - a - b) / (2 * S) > STEEP * 0.94) stamp(nav[0], { x0: x, x1: x + S, z0: z, z1: z + S } as Box, 1, 0); } }
-  return { bvh: sightMesh(boxes.filter((b) => !b.see && b.mat !== 'floor')), nav };
+  return { bvh: sightMesh(boxes.filter((b) => !b.see && b.mat !== 'floor')), walls: sightMesh(boxes.filter((b) => !b.see && !SOFT.has(b.mat))), nav };
 }
 
 export interface Body { x: number; y: number; z: number; vy: number; lvl: Level; ground: boolean }
 const tmp: Box[] = [];
 export class World {
   private hash = new Hash();
-  private bvh: MeshBVH; baseNav: [Uint8Array, Uint8Array];
+  private bvh: MeshBVH; private walls: MeshBVH; baseNav: [Uint8Array, Uint8Array];
   /** Doors and player-built pieces, by reference number. */
   solids = new Map<number, Box[]>();
   /** Cells that can be entered only by opening or breaking something: cell -> reference number. */
   portals = [new Map<number, number>(), new Map<number, number>()];
-  constructor() { shared ??= build(); this.bvh = shared.bvh; this.baseNav = shared.nav; for (const b of boxes) this.hash.add(b); this.gate(false); }
+  constructor() { shared ??= build(); this.bvh = shared.bvh; this.walls = shared.walls; this.baseNav = shared.nav; for (const b of boxes) this.hash.add(b); this.gate(false); }
   setSolid(ref: number, list: Box[] | null, blocksPath = true) {
     for (const b of this.solids.get(ref) ?? []) { this.hash.remove(b); for (const [c, r] of this.portals[b.lvl]) if (r === ref) this.portals[b.lvl].delete(c); }
     this.solids.delete(ref);
@@ -114,6 +116,12 @@ export class World {
   sees(ax: number, ay: number, az: number, bx: number, by: number, bz: number, lvl: Level) {
     const o = new Vector3(ax, ay, az), d = new Vector3(bx - ax, by - ay, bz - az), l = d.length(); if (l < 0.01) return true;
     return this.ray(o, d.multiplyScalar(1 / l), l - 0.05, lvl) === Infinity;
+  }
+  /** Whether a wall, a shut door or a built piece stands between an eye and a thing. The last bit of the way, as deep as the thing is, does not count. */
+  walled(ax: number, ay: number, az: number, bx: number, by: number, bz: number, lvl: Level, deep = 0.12) {
+    const o = new Vector3(ax, ay, az), d = new Vector3(bx - ax, by - ay, bz - az), l = d.length(), max = l - deep; if (max <= 0) return false; const ray = new Ray(o, d.multiplyScalar(1 / l)), hit = this.walls.raycastFirst(ray, DoubleSide); if (hit && hit.distance < max) return true;
+    const b3 = new Box3(), at = new Vector3(); for (const list of this.solids.values()) for (const b of list) { if (b.lvl !== lvl || (b.mat !== 'door' && (b.mat !== 'piece' || b.see))) continue; b3.min.set(b.x0, b.y0, b.z0); b3.max.set(b.x1, b.y1, b.z1); if (ray.intersectBox(b3, at) && at.distanceTo(o) < max) return true; }
+    return false;
   }
   walkable(c: number, lvl: Level) { return c >= 0 && !this.baseNav[lvl][c]; }
   clearLine(ax: number, az: number, bx: number, bz: number, lvl: Level) {
