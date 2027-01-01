@@ -23,7 +23,7 @@ export class Harvest {
   /** Past this, a boulder is a picture. */
   private get flat() { return Math.max(9, (this.low ? 24 : 40) / U.uCut.value); }
   async build() {
-    this.forest.extra.push((cam, c) => { const R = this.flat, far = U.uTree.value.y * 0.75; boulders.forEach((b, i) => { const d = Math.hypot(b.x - cam.x, b.z - cam.z), r = this.rocks[i]; if (r && r.left > 0 && d > R * 0.93 - 2.2 && d < far && c.sees(b.x, b.y, b.z, 1.6 * b.s)) this.forest.pics.put(4, b.x, b.y, b.z, r.mesh.rotation.y, r.mesh.scale.z * 0.88, r.mesh.scale.y, R); }); });
+    this.forest.extra.push((cam, c) => { const R = this.flat, far = U.uTree.value.y * 0.75; boulders.forEach((b, i) => { const d = Math.hypot(b.x - cam.x, b.z - cam.z), r = this.rocks[i]; if (r && r.left > 0 && d > R * 0.93 - 2.2 && d < far && c.sees(b.x, b.y, b.z, 1.6 * b.s)) this.forest.pics.put(4, b.x, b.y, b.z, r.mesh.rotation.y, r.mesh.scale.z * 0.88, r.mesh.scale.y, R, d); }); });
     const kit = this.kit, [mc, mn] = await Promise.all([kit.tex('brown_mud_03_color', true), kit.tex('brown_mud_03_normal'), kit.model('namaqualand_boulder_05'), kit.model('hatchet'), kit.model('rusted_spade_01')]);
     this.bark = patch(kit.mat('bark').clone(), { desat: 0.5, key: 'felled', frag: 'diffuseColor.rgb*=.5;' }); this.leaf = this.forest.still; this.ring = patch(new THREE.MeshStandardMaterial({ map: ringTexture(), roughness: 0.9 }), { key: 'ring' });
     // Rust runs down out of the cracks, so these stand out from ordinary stone.

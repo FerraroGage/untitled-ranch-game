@@ -23,7 +23,7 @@ export class Sky {
       c+=vec3(.9,.95,1.)*ufo.w*(smoothstep(.99992,.99998,dot(v,normalize(ufo.xyz)))+.05*smoothstep(.9985,1.,dot(v,normalize(ufo.xyz)))); c=mix(air_(fogC,v),c,smoothstep(-.02+fog*.2,.1+fog*.75,v.y)*(1.-fog*.55)*(1.-thick)); gl_FragColor=vec4(c,1.); }` });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.pm = new THREE.PMREMGenerator(r); const e = new THREE.Mesh(this.dome.geometry, this.mat); e.frustumCulled = false; this.envScene.add(e);
     const g = new THREE.Mesh(new THREE.CircleGeometry(40, 24).rotateX(-Math.PI / 2).translate(0, -1.2, 0), new THREE.MeshBasicMaterial({ color: 0x000000 })); g.name = 'floor'; this.envScene.add(g);
-    if (q.sunShadow) { this.sun.castShadow = true; this.sun.shadow.mapSize.set(q.sunShadow, q.sunShadow); const c = this.sun.shadow.camera, R = q.level === 'high' ? 34 : 26; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 140; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 3; }
+    if (q.sunShadow) { this.sun.castShadow = true; this.sun.shadow.mapSize.set(q.sunShadow, q.sunShadow); const c = this.sun.shadow.camera, R = q.level === 'high' ? 34 : 26; /* ground.ts has the same numbers. */ c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 140; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.05; this.sun.shadow.radius = 3; }
   }
   /** What SKY needs. */
   get shared() { const u = this.mat.uniforms; return { day: u.day, night: u.night, k: u.k, lum: u.lum, tint: u.tint, fog: u.fog, flash: u.flash, thick: u.thick }; }
