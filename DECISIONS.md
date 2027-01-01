@@ -123,3 +123,16 @@ Choices made while building, so they can be changed later.
 ## Loading never waits without end
 
 The game opens by itself now, so a single file that never answered would leave the loading page up forever. If nothing arrives for 20 seconds, missing files are asked for again, three times in all, and then the page says what is wrong. Fonts get 6 seconds and the credits none.
+
+## Trees, developer tools and building (1.9.3)
+
+- **Trees go through five stages:** full, lighter, fewer branches, a lit picture, a flat picture. They can now be seen about a third further away on High. Changes between stages are spread out with a fine pattern so nothing pops.
+- **F3 shows numbers, and F3 with another key shows how the world is drawn.** L colors the tree stages, G shows which squares are drawn, B shows the wireframe, and V flies the camera away while the drawing stays where you stood. The same switches are in Settings.
+- **iPhones cannot show a web page full screen,** so the game explains how to put it on the Home Screen instead. It asks once, it can be skipped, and it stays in Settings. The Home Screen game keeps its own save.
+- **New walls are clean.** Water stains and soot are painted onto the old houses. They were also on walls you had just built, where they looked like broken shadows.
+- **Boards meet.** Gaps between built boards let daylight and sun streaks through. Built things also have a soft shadow where they touch the ground now.
+- **There is no Easy tab.** The next piece is always picked for you until you choose one yourself. Choosing the same one again hands it back.
+- **Taking apart goes by what the dot is on.** Before, the closest middle point won, which was often the floor or a neighbor. The Take apart tab marks the whole piece red and uses the normal build button.
+- **Seven new pieces:** open frame, railing, log gate, barbed wire, iron stove, rain barrel and garden box. The stove burns two and a half times as long as a campfire. The rain barrel fills faster in the rain.
+- **Food:** stew, baked potato and berry tea are cooked. Soup and honey are found. Berries go in the backpack instead of straight in your mouth. A potato bakes by itself, so two potatoes no longer make a cooked meal.
+- **Saves from before still open, but everybody in one game needs the same version,** because the new pieces and dishes are sent between players.
