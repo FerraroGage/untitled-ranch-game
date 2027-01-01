@@ -8,6 +8,8 @@ export const POSES: Record<string, Pose> = {
   pistol: { index: [0.4, 0.8, 0.45], middle: [1.1, 1.4, 0.8], ring: [1.2, 1.4, 0.8], pinky: [1.25, 1.4, 0.8], thumb: [-0.45, -0.35, 0, 0.1, 0.1], wrist: [-0.3, 0.42] },
   support: { index: [1.0, 1.15, 0.5], middle: [1.05, 1.2, 0.5], ring: [1.1, 1.2, 0.5], pinky: [1.1, 1.2, 0.5], thumb: [-0.4, -0.25, 0, 0.05, 0.05], wrist: [-0.35, 0.42] },
   fore: { index: [0.95, 1.1, 0.6], middle: [1.0, 1.15, 0.6], ring: [1.05, 1.15, 0.6], pinky: [1.1, 1.15, 0.6], thumb: [-0.1, -0.45, 0, 0.3, 0.4], wrist: [-0.35, 0.45] },
+  /** A whole fist round a handle, with the thumb closed over the fingers. */
+  haft: { index: [1.1, 1.35, 0.75], middle: [1.15, 1.4, 0.75], ring: [1.2, 1.4, 0.75], pinky: [1.25, 1.4, 0.75], thumb: [-0.5, -0.25, -0.2, 0.5, 0.7], wrist: [-0.35, 0.45] },
   rest: { index: [0.3, 0.4, 0.2], middle: [0.4, 0.5, 0.25], ring: [0.5, 0.55, 0.3], pinky: [0.55, 0.6, 0.3], spread: 0.1, thumb: [0.1, -0.15, 0, 0.15, 0.2], wrist: [0.05, 0] },
 };
 /** Puts a hand so that a direction in its palm lines up with the thing it grips. grip and palm are in hand space, dir and face in the item's space, at is where the grip centre goes. */

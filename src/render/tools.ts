@@ -10,9 +10,14 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export type ToolId = 1 | 2 | 3;
 /** One moment of a stroke: where the hands are, how the tool is turned, and how far the upper hand has slid along the handle. */
 interface Key { t: number; p: [number, number, number]; r: [number, number, number]; s: number }
+/** The same, told by where the handle points (d) and where the cutting edge faces (e), as seen by your own eyes. */
+function turned(keys: { t: number; p: [number, number, number]; d: [number, number, number]; e: [number, number, number]; s: number }[]): Key[] {
+  const w = Math.PI * 2; let was: number[] | null = null; return keys.map(({ t, p, d, e, s }) => { const y = V(...d).normalize(), z = V(...e).addScaledVector(y, -V(...e).dot(y)).normalize(), u = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z), 'YXZ'), r = [u.x, u.y, u.z].map((v, i) => was ? v + Math.round((was[i] - v) / w) * w : v) as [number, number, number]; was = r; return { t, p, r, s }; });
+}
 /** Every stroke starts where the last one landed, is drawn back, held for a breath, and comes down fast. */
 export const SWING: Record<ToolId, Key[]> = {
-  1: [{ t: 0, p: [0.03, -0.15, -0.5], r: [-0.95, 0.5, 1.15], s: 0 }, { t: 0.12, p: [0.05, -0.15, -0.47], r: [-0.85, 0.42, 1.1], s: 0 }, { t: 0.55, p: [0.27, -0.03, -0.38], r: [0.3, -0.75, 0.72], s: 1 }, { t: 0.72, p: [0.29, -0.01, -0.36], r: [0.42, -0.9, 0.66], s: 1 }, { t: 1, p: [0.03, -0.15, -0.5], r: [-0.95, 0.5, 1.15], s: 0 }],
+  // A felling stroke: over the right shoulder, round, and into the side of the trunk with the edge in front.
+  1: turned([{ t: 0, p: [-0.07, -0.085, -0.5], d: [0.52, 0.34, -0.78], e: [-0.8, -0.2, -0.56], s: 0 }, { t: 0.12, p: [-0.04, -0.085, -0.47], d: [0.56, 0.37, -0.74], e: [-0.8, -0.18, -0.57], s: 0 }, { t: 0.55, p: [0.24, 0.02, -0.39], d: [0.64, 0.74, 0.1], e: [-0.25, -0.1, -1], s: 1 }, { t: 0.72, p: [0.26, 0.04, -0.37], d: [0.64, 0.72, 0.24], e: [-0.2, -0.1, -1], s: 1 }, { t: 1, p: [-0.07, -0.085, -0.5], d: [0.52, 0.34, -0.78], e: [-0.8, -0.2, -0.56], s: 0 }]),
   2: [{ t: 0, p: [0.06, -0.30, -0.78], r: [1.56, 0.1, 0], s: 0 }, { t: 0.14, p: [0.06, -0.31, -0.74], r: [1.78, 0.1, 0], s: 0 }, { t: 0.36, p: [0.07, -0.16, -0.62], r: [2.08, 0.14, 0.06], s: 0 }, { t: 0.53, p: [0.19, -0.13, -0.6], r: [2.02, 0.66, 0.85], s: 0 }, { t: 0.76, p: [0.08, -0.16, -0.5], r: [1.7, 0.14, 0], s: 0 }, { t: 1, p: [0.06, -0.30, -0.78], r: [1.56, 0.1, 0], s: 0 }],
   3: [{ t: 0, p: [0.02, -0.24, -0.5], r: [-1.5, 0.12, 0.05], s: 0 }, { t: 0.13, p: [0.03, -0.22, -0.48], r: [-1.35, 0.12, 0.05], s: 0 }, { t: 0.56, p: [0.14, 0.03, -0.36], r: [0.35, -0.15, -0.18], s: 1 }, { t: 0.72, p: [0.14, 0.06, -0.34], r: [0.5, -0.15, -0.2], s: 1 }, { t: 1, p: [0.02, -0.24, -0.5], r: [-1.5, 0.12, 0.05], s: 0 }],
 };
@@ -61,7 +66,7 @@ export class Fist {
 export class Tool {
   group = new THREE.Group(); private high: Hand; private low: Hand; private hi: Fist; private lo: Fist;
   constructor(kit: Kit, private id: ToolId) {
-    const G = GRIP[id], down = id === 2 ? -1 : 1, mk = (left: boolean, y: number) => { const h = new Hand(kit, left); h.pose(POSES.fore); seat(h, V(-0.8, 0, -0.6), V(0, down, 0), left ? V(-0.4, 0, -1) : V(0.4, 0, -1), V(0, y, G.r * 0.4), V(0, -0.034, -0.075)); this.group.add(h.group); return h; };
+    const G = GRIP[id], down = id === 2 ? -1 : 1, mk = (left: boolean, y: number) => { const h = new Hand(kit, left); h.pose(POSES.haft); seat(h, V(-0.8, 0, -0.6), V(0, down, 0), left ? V(-0.4, 0, -1) : V(0.4, 0, -1), V(0, y, G.r * 0.4), V(0, -0.034, -0.075)); this.group.add(h.group); return h; };
     this.group.add(toolBody(kit, id)); this.low = mk(true, G.low); this.high = mk(false, G.high[0]); this.hi = new Fist(this.high, G.high[0], G.r * 0.4); this.lo = new Fist(this.low, G.low, G.r * 0.4);
   }
   private z = new Spring(420, 17); private y = new Spring(420, 19); private tip = new Spring(380, 13); private sink = new Spring(520, 40); private ring = 0; private out = { p: V(), r: new THREE.Euler(0, 0, 0, 'YXZ') };
