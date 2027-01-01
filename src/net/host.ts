@@ -1,6 +1,6 @@
 /** Runs the world for everyone. In single player it has exactly one guest: the same device. */
 import { WEAR } from '../data/looks';
-import { OLDEST_RUN, PROTOCOL } from '../config';
+import { MOST_PLAYERS, MOST_RELAYED, OLDEST_RUN, PROTOCOL } from '../config';
 import { JUNK_IDS, NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
 import { GONE, MAP_KEY, Sim, type KeptSim, type Player } from '../sim/run';
 import { RAKE_STATES } from '../sim/rake';
@@ -19,6 +19,7 @@ export interface Kept { v: number; map: string; at: number; code: string; single
 /** Whether something read back from storage is a run that this version can go on with. */
 export function goodRun(k: unknown): k is Kept { const q = k as Kept; return !!q && typeof q === 'object' && q.v >= OLDEST_RUN && q.v <= PROTOCOL && q.map === MAP_KEY && Array.isArray(q.guests) && q.guests.length > 0 && !!q.sim && Array.isArray(q.sim.players) && q.sim.players.length > 0; }
 
+const RELAY_FULL = 'More than four people can only play when everyone connects directly, as on the same Wi-Fi.';
 export class Host {
   sim: Sim | null = null; guests: Guest[] = []; private nextId = 1; private acc = 0; private n = 0; private snapT = 0; private revT = 0; hostId = 1;
   constructor(public seed: number, private single = false) {}
@@ -38,9 +39,9 @@ export class Host {
           if (g) return; if (m.v !== PROTOCOL) { link.send({ t: 'no', why: m.v < PROTOCOL ? 'Your game is older than theirs. Update it from the front page, or get the newest app from the website.' : 'Their game is older than yours. Ask them to update, or to reload the website.' }); return; }
           const back = this.guests.find((q) => q.token === m.token && !q.link && m.token.length > 8);
           if (back) { g = back; g.link = link; g.rev = -1; g.told.clear(); const p = this.sim?.players.get(g.id); if (p) { p.gone = false; p.goneT = 0; p.ack = 0; } }
-          else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= 4) { link.send({ t: 'no', why: 'That group already has four people.' }); return; }
+          else { if (this.running) { link.send({ t: 'no', why: 'They are already on the ranch. Ask them to call you for the next run.' }); return; } if (this.guests.length >= MOST_PLAYERS) { link.send({ t: 'no', why: 'That group already has eight people.' }); return; } if (this.guests.length >= MOST_RELAYED && this.guests.some((q) => q.lobby.relay)) { link.send({ t: 'no', why: RELAY_FULL }); return; }
             const color = this.freeCoat(m.look.coat); const id = this.nextId++; g = { told: new Map(), id, link, token: m.token, rev: -1, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES }, strikes: 0, lobby: { id, name: m.name, color, look: { ...m.look, coat: color }, cls: m.cls, score: m.score, phone: m.phone, ready: false, relay: false } }; this.guests.push(g); }
-          g.lobby = { ...g.lobby, relay: false }; link.onRelay = () => { if (g && g.link === link && !g.lobby.relay) { g.lobby = { ...g.lobby, relay: true }; this.lobby(); } }; link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
+          g.lobby = { ...g.lobby, relay: false }; link.onRelay = () => { if (g && g.link === link && !g.lobby.relay) { if (!this.running && this.guests.length > MOST_RELAYED && g.id !== this.hostId) { const out = g; g = null; link.send({ t: 'no', why: RELAY_FULL }); this.leave(out, true); return; } g.lobby = { ...g.lobby, relay: true }; this.lobby(); } }; link.send({ t: 'welcome', id: g.id, seed: this.seed, running: this.running }); this.lobby(); return;
         }
         if (!g) return; const p = this.sim?.players.get(g.id);
         if (m.t === 'wear' && !this.running) { const color = this.freeCoat(m.look.coat, g); g.lobby = { ...g.lobby, color, look: { ...m.look, coat: color }, cls: m.cls }; this.lobby(); } else if (m.t === 'gear' && !this.running) { g.gear = m.gear; g.up = m.up; g.lobby.ready = true; this.lobby(); } else if (m.t === 'in' && p) for (const i of m.list) this.sim!.input(g.id, i); else if (m.t === 'cmd' && p) this.sim!.command(g.id, m.c); else if (m.t === 'ping') link.send({ t: 'pong', n: m.n }, true); else if (m.t === 'bye') this.leave(g, true);

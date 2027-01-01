@@ -26,6 +26,8 @@ export interface Player extends Mover {
 }
 export type KeptSim = ReturnType<Sim['keep']>;
 /** What the map is made of. A run only fits the map it was played on. */
+/** Where people stand when a run begins, from the middle of the track. */
+const SPOTS_AT_GATE = [[0, 0], [1.2, 0], [-1.2, 1.4], [2.4, 1.4], [-2.4, 0], [0.5, 1.5], [-0.6, -1.3], [1.8, -1.3]];
 export const MAP_KEY = [openings.length, containers.length, piles.length, trees.length, boulders.length, digs.length, plots.length, bushes.length, hides.length, hatches.length].join('.');
 export interface Joiner { name: string; color: number; gear: Gear; up: Upgrades; cls?: ClassId }
 export interface DoorState { open: boolean; locked: boolean; hp: number; barr: number; barrT: Tier; /** What the boards on it cost whoever put them up. */ paid?: number }
@@ -80,7 +82,7 @@ export class Sim {
   /** Loot in a container right now. Rolled the first time anyone looks each night, from the seed alone. */
   contents(id: number): Find[] { let f = this.filled.get(id); if (!f) this.filled.set(id, f = fillContainer(this.seed, id, this.night - 1)); return f; }
   addPlayer(id: number, j: Joiner): Player {
-    const n = this.players.size, x = START.x + (n % 2 ? 1.2 : -1.2) * Math.ceil(n / 2), z = START.z + (n > 1 ? 1.4 : 0);
+    const n = this.players.size, [sx, sz] = SPOTS_AT_GATE[n % SPOTS_AT_GATE.length], x = START.x + sx, z = START.z + sz;
     const p: Player = { id, name: j.name, color: j.color, x, y: groundY(x, z), z, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel: j.up.stamina, pace: perk(j.cls).pace, mods: perk(j.cls), rise: 0, risen: false, cls: j.cls ?? 'caretaker', hp: PLAYER.health, warm: 1, bat: 1, light: false, items: [], pouch: { ...NO_MATS }, gear: { ...NO_GEAR, ...j.gear }, fuel: 0, state: 'alive', downT: 0, hide: -1, up: { ...NO_UPGRADES, ...j.up }, held: 0, mags: GUN_IDS.map(() => 0).concat(0), life: GUN_IDS.reduce<number[]>((l, g) => { l[g] = GUNS[g].life; return l; }, [0]), boost: {}, cell: 1, carry: '', carryHp: 0, open: null, nextUse: 0, loading: 0, wantLoad: false, make: null, shots: 0, payout: 0, budget: 0.5, ack: 0, stepT: 0, gone: false, goneT: 0, peak: -99, starve: 0, freeze: 0, sheltered: false, reviveBy: 0, reloadT: 0, tool: 0, toolT: 0, nextWork: 0, nextHand: 0 };
     for (const g of GUN_IDS) if (p.gear[GUNS[g].gear]) p.mags[g] = Math.min(GUNS[g].cap, p.gear[GUNS[g].ammo || 'arrows']); this.steady(p); this.players.set(id, p); return p;
   }

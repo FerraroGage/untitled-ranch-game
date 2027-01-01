@@ -1,4 +1,5 @@
 /** Messages between devices. Everything that arrives is checked here before the game sees it. */
+import { MOST_PLAYERS } from '../config';
 import { BOOSTS, type Kind, GEAR, JUNK, LOOT, MATS, PIECES, RECIPES, UPGRADES, WORK, type BoostId, type GunId, type JunkId, type LootId, type MatId, type Mats, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
 import { CLASS_IDS, PARTS, WEAR, cleanClass, cleanLook, type ClassId, type Look } from '../data/looks';
 import type { Cmd, SimEvent, Joiner, Fire, DoorState, Felled } from '../sim/run';
@@ -111,11 +112,11 @@ const PARTS_OF: Record<string, (q: unknown) => boolean> = {
 export function fromHost(v: unknown): ToClient | null {
   if (!obj(v)) return null; let ok = false;
   switch (v.t) {
-    case 'fast': ok = int(v.n) && int(v.seed, 0, 2 ** 32) && int(v.night, 1, 9999) && (v.phase === 'day' || v.phase === 'night') && n(v.pt, 0, 1e5) && n(v.pot, 0, 1e9) && n(v.sun, 0, 1e9) && n(v.quiet, 0, 1e5) && int(v.rev) && list(v.players, 4, pv) && pos(v.rake) && int(v.rake.s, 0, 20) && n(v.rake.yaw, -1e5, 1e5) && list(v.beasts, 40, (q) => animal(q) && int(q.s, 0, q.kind > 1 ? 4 : 3)) && self(v.me) && b(v.over); break;
+    case 'fast': ok = int(v.n) && int(v.seed, 0, 2 ** 32) && int(v.night, 1, 9999) && (v.phase === 'day' || v.phase === 'night') && n(v.pt, 0, 1e5) && n(v.pot, 0, 1e9) && n(v.sun, 0, 1e9) && n(v.quiet, 0, 1e5) && int(v.rev) && list(v.players, MOST_PLAYERS, pv) && pos(v.rake) && int(v.rake.s, 0, 20) && n(v.rake.yaw, -1e5, 1e5) && list(v.beasts, 40, (q) => animal(q) && int(q.s, 0, q.kind > 1 ? 4 : 3)) && self(v.me) && b(v.over); break;
     case 'bag': ok = bag(v.bag); break;
     case 'slow': ok = int(v.rev) && Object.keys(v).every((k) => k === 't' || k === 'rev' || Object.hasOwn(PARTS_OF, k) && PARTS_OF[k](v[k])); break;
     case 'ev': ok = list(v.list, 400, (e) => obj(e) && str(e.e, 24) && (e.d === undefined || str(e.d, 900) || n(e.d, -1e9, 1e9)) && [e.x, e.y, e.z, e.v, e.l, e.p, e.to].every((q) => q === undefined || n(q, -1e9, 1e9))); break;
-    case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running); break; case 'lobby': ok = int(v.host) && list(v.players, 4, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, MOST) && worn(p.look) && CLASS_IDS.includes(p.cls) && n(p.score, 0, 1e9) && b(p.phone) && b(p.relay)); break;
+    case 'welcome': ok = int(v.id) && int(v.seed, 0, 2 ** 32) && b(v.running); break; case 'lobby': ok = int(v.host) && list(v.players, MOST_PLAYERS, (p) => obj(p) && int(p.id) && str(p.name, 14) && int(p.color, 0, MOST) && worn(p.look) && CLASS_IDS.includes(p.cls) && n(p.score, 0, 1e9) && b(p.phone) && b(p.relay)); break;
     case 'start': ok = int(v.seed, 0, 2 ** 32); break; case 'move': ok = typeof v.code === 'string' && cleanCode(v.code) === v.code && int(v.host); break; case 'no': ok = str(v.why, 200); break; case 'pong': ok = n(v.n, 0, 1e15); break; case 'end': ok = n(v.share, 0, 1e9); break; case 'rest': ok = true; break; case 'again': ok = int(v.seed, 0, 2 ** 32); break;
   }
   return ok ? v as ToClient : null;

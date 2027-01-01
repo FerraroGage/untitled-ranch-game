@@ -1,7 +1,7 @@
 # Runs the browser checks named in tools/ci.json on every push to a work branch. It publishes nothing.
 name: Checks
 on:
-  push: { branches: [v190] }
+  push: { branches: ['v[0-9]*'] }
 permissions: { contents: read }
 jobs:
   plan:

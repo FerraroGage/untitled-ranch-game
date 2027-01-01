@@ -11,7 +11,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ease = (a: number
 export interface Cast { id: number; look: Look }
 export const FIRE = { x: -1.6, z: 134.6 };
 /** Where people wait, from the fire. The one playing on this device is always first. */
-const SEATS = [{ x: -1.2, z: 0.65, sit: false, turn: 0.42 }, { x: 0.2, z: 1.65, sit: true, turn: 0 }, { x: 1.4, z: 0.85, sit: true, turn: -0.75 }, { x: -2.15, z: -0.1, sit: true, turn: 1.05 }];
+const SEATS = [{ x: -1.2, z: 0.65, sit: false, turn: 0.42 }, { x: 0.2, z: 1.65, sit: true, turn: 0 }, { x: 1.4, z: 0.85, sit: true, turn: -0.75 }, { x: -2.15, z: -0.1, sit: true, turn: 1.05 },
+  { x: 2.35, z: 0.05, sit: true, turn: -1.2 }, { x: -2.3, z: 1.35, sit: false, turn: 0.75 }, { x: 1.35, z: 2.25, sit: false, turn: -0.35 }, { x: -0.75, z: 2.35, sit: false, turn: 0.2 }];
 export type FilmKind = 'in' | 'out' | 'dead';
 export const FILM: Record<FilmKind, number> = { in: 8.2, out: 9.6, dead: 6.2 };
 export interface Shot { at: THREE.Vector3; to: THREE.Vector3; fov: number; gate: number; creature: { x: number; z: number; yaw: number; crouch: boolean; speed: number } | null; fade: number }

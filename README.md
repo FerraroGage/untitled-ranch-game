@@ -1,6 +1,6 @@
 # Untitled Ranch Game
 
-A first-person survival horror game for one to four people. You take a caretaker job on an abandoned ranch in the northern Rockies. You search it by day. Something hunts you at night.
+A first-person survival horror game for one to eight people. You take a caretaker job on an abandoned ranch in the northern Rockies. You search it by day. Something hunts you at night.
 
 **[Play in your browser](https://ferrarogage.github.io/untitled-ranch-game/)**
 
@@ -59,7 +59,7 @@ Every key can be changed in Settings. F3 shows frame rate, position and what is 
 
 The map fills in as you find places, and the group shares it. Tap it to put a flag down. Marks and flags show up for friends in the world, on the compass and on both maps.
 
-To play with friends, tap Play with friends. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
+To play with friends, tap Play with friends. The website, the Windows game and the Android app can all be in one group, and everyone needs an internet connection to find each other. Up to eight people can play when all of them connect directly, as on the same Wi-Fi. If somebody needs the relay, four is the most. On an Android phone use the app, because a browser there often cannot find devices on its own Wi-Fi. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
 
 ## Build it
 

@@ -1,6 +1,6 @@
 /** Finds other devices by code through PeerJS, then talks to them directly over WebRTC. */
 import { Peer, type DataConnection } from 'peerjs';
-import { PEER_PREFIX, PROTOCOL, SITE_URL } from '../config';
+import { MOST_PLAYERS, PEER_PREFIX, PROTOCOL, SITE_URL } from '../config';
 import { cleanCode, cleanName, makeCode } from './protocol';
 import type { Host, Link } from './host';
 import type { Client, Uplink } from './client';
@@ -73,6 +73,6 @@ export function advertise(info: () => OpenRoom | null, onState: (ok: boolean) =>
 export async function findOpen(on: (r: OpenRoom) => void, done: (ok: boolean) => void): Promise<() => void> {
   await relays(); const peer = new Peer(OPTIONS); let over = false; const end = (ok: boolean) => { if (over) return; over = true; stop(); peer.destroy(); done(ok); }, stop = patience(9, () => end(true)); if (await reached(peer) !== 'open') { end(false); return () => {}; } if (over) return () => {};
   let left = ROW; const one = () => { if (--left <= 0) end(true); }; peer.on('error', (e) => { if (e.type === 'peer-unavailable') one(); });
-  for (let i = 0; i < ROW; i++) { const c = peer.connect(slotId(i), { reliable: true }); let had = false; c.on('data', (d) => { if (had) return; had = true; const m = d as Record<string, unknown>, code = typeof m?.code === 'string' ? cleanCode(m.code) : null, n = Number(m?.n); if (code && n >= 1 && n < 4) on({ code, name: cleanName(m.name), n: Math.floor(n) }); one(); }); }
+  for (let i = 0; i < ROW; i++) { const c = peer.connect(slotId(i), { reliable: true }); let had = false; c.on('data', (d) => { if (had) return; had = true; const m = d as Record<string, unknown>, code = typeof m?.code === 'string' ? cleanCode(m.code) : null, n = Number(m?.n); if (code && n >= 1 && n < MOST_PLAYERS) on({ code, name: cleanName(m.name), n: Math.floor(n) }); one(); }); }
   return () => end(true);
 }

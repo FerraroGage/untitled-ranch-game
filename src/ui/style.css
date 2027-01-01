@@ -225,3 +225,4 @@ h4{font:600 16px/1.15 Con,sans-serif;margin:12px 0 6px;color:var(--dim);display:
 .look.cook{top:auto;bottom:calc(50% + 2px);transform:none}.look.cook small{font-weight:500;text-align:right}.look.cook span{white-space:nowrap}
 @media (max-height:520px){.look.cook small{display:none}.look.cook{grid-template-columns:1fr 1fr;width:272px;left:calc(50% - 136px);bottom:calc(50% + 8px)}}
 @media (max-height:300px){.home ol{grid-template-columns:repeat(3,1fr)}.home li{gap:8px;font-size:13px;line-height:1.2}.home li i{width:34px;height:34px}}
+.touch .crew-hud:has(>:nth-child(5)){display:grid;grid-template-columns:auto auto;gap:1px 10px;font-size:12px}

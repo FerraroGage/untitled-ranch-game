@@ -17,7 +17,7 @@ import { LiveMarks, type Live } from './ui/live';
 import { SPOTS } from './sim/spots';
 import * as nav from './ui/focus';
 import { Vector3 } from 'three';
-import { VERSION } from './config';
+import { MOST_PLAYERS, MOST_RELAYED, VERSION } from './config';
 import { Dev, type Lines } from './ui/dev';
 import { STAGES } from './render/ground';
 import { patient, soon } from './core/patient';
@@ -144,7 +144,7 @@ function outTick(dt: number) {
 const lobbySet = (o: Partial<NonNullable<UI['lobby']>>) => { ui.lobby = { mode: 'choose', code: '', players: [], me: 0, hostPick: 0, best: 0, err: '', owner: false, msg: '', open: false, listed: false, rooms: [], looking: false, ...ui.lobby, ...o }; ui.drawMenu(save); };
 let listing: { close(): void } | null = null, stopLook: (() => void) | null = null, lookId = 0;
 /** Puts this group on the list of open groups, or takes it off. */
-function list(on: boolean) { listing?.close(); listing = null; if (!ui.lobby) return; if (on) listing = advertise(() => { const c = client; return !c || !room || host?.running || c.lobbyList.length < 1 || c.lobbyList.length >= 4 ? null : { code, name: save.settings.name || 'Stranger', n: c.lobbyList.length }; }, (ok) => { if (ui.lobby?.mode === 'host') lobbySet(ok ? { listed: true } : { open: false, msg: 'The list is full right now. Your code still works.' }); }); lobbySet({ open: on, listed: false }); }
+function list(on: boolean) { listing?.close(); listing = null; if (!ui.lobby) return; if (on) listing = advertise(() => { const c = client; return !c || !room || host?.running || c.lobbyList.length < 1 || c.lobbyList.length >= (c.lobbyList.some((p) => p.relay) ? MOST_RELAYED : MOST_PLAYERS) ? null : { code, name: save.settings.name || 'Stranger', n: c.lobbyList.length }; }, (ok) => { if (ui.lobby?.mode === 'host') lobbySet(ok ? { listed: true } : { open: false, msg: 'The list is full right now. Your code still works.' }); }); lobbySet({ open: on, listed: false }); }
 /** Asks who has an open group right now. */
 function look() { const id = ++lookId; stopLook?.(); stopLook = null; const found = new Map<string, { code: string; name: string; n: number }>(); lobbySet({ rooms: [], looking: true }); const mine = () => id === lookId && ui.lobby?.mode === 'choose'; void findOpen((r) => { if (!mine()) return; found.set(r.code, r); lobbySet({ rooms: [...found.values()] }); }, () => { if (id !== lookId) return; stopLook = null; if (ui.lobby) lobbySet({ looking: false }); }).then((stop) => { if (mine()) stopLook = stop; else stop(); }).catch(() => { if (mine()) lobbySet({ looking: false }); }); }
 function noLook() { lookId++; stopLook?.(); stopLook = null; }
