@@ -6,7 +6,7 @@ import { type Kit, patch } from './kit';
 type V = [number, number, number];
 type Part = ReturnType<Kit['parts']>[number];
 /** A moving piece of model number `i`. `pose` gives where it is when `t` of the way open; `bend` pushes single corners instead. */
-interface Piece { i: number; geo: THREE.BufferGeometry; pose?: (m: THREE.Matrix4, t: number) => void; bend?: (v: THREE.Vector3, t: number) => void }
+interface Piece { i: number; geo: THREE.BufferGeometry; pose?: (m: THREE.Matrix4, t: number) => void; bend?: (v: THREE.Vector3, t: number) => void; /** Belongs to one end of a car. */ end?: 1 | -1 }
 interface Cut { rest: THREE.BufferGeometry[]; pieces: Piece[]; hole?: THREE.BufferGeometry }
 /** Loose lump of triangles: nothing in it touches anything outside it. */
 interface Lump { tris: number[]; lo: THREE.Vector3; hi: THREE.Vector3; mid: THREE.Vector3 }
@@ -118,10 +118,15 @@ function cut(kind: string, parts: Part[], front: number): Cut {
       made([[w + 0.03, 0.016, d + 0.024, 0, y + h + 0.008, z], [w * 0.3, 0.014, 0.02, 0, y + h + 0.022, z]], (m, t) => { swing('x', [0, y + h, back], -0.85 * front * t)(m, 1); m.premultiply(new THREE.Matrix4().makeTranslation(0, 0, far * t)); });
       break;
     }
-    // The cover is dragged up at one end.
+    // The cover is thrown back over the hood, or over the trunk lid, whichever end is searched.
     case 'covered_car': parts.forEach((p, i) => {
       const gone = new Set(lumps(p.geo).filter((l) => l.hi.z - l.lo.z > 2.5).flatMap((l) => l.tris)); if (!gone.size) return; const s = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-      pieces.push({ i, geo: take(p.geo, [...gone]), bend: (v, t) => { const k = s((v.z * front - 0.7) / 1.4) * s((v.y - 0.05) / 0.45) * t; v.y += k * 0.42; v.z -= front * k * 0.12; } }); rest[i] = take(p.geo, all(p.geo).filter((q) => !gone.has(q)));
+      const cloth = take(p.geo, [...gone]); for (const end of [1, -1] as const) pieces.push({ i, end, geo: half(cloth, 0, end), bend: (v, t) => {
+        // The lid under it swings up at the front edge. What hung down the sides goes with it and hangs from there.
+        const z = v.z * end, from = 0.85, w = s((z - from + 0.1) / 0.3); if (w <= 0) return; const top = 0.97 - Math.max(0, z - 1) * 0.1, hang = Math.max(0, top - v.y), a = 1.02 * t * w, r = Math.max(0, z - from), q = v.y + hang - top; v.y = top + r * Math.sin(a) + q - hang * (1 - 0.72 * t * w); v.z = end * (Math.min(z, from) + r * Math.cos(a)); } });
+      // What the lid was hiding: a dark bay, and an engine at the one end.
+      const tub = (z0: number, z1: number): [...V, ...V][] => [[1.36, 0.06, z1 - z0, 0, 0.3, (z0 + z1) / 2], [0.05, 0.42, z1 - z0, -0.66, 0.5, (z0 + z1) / 2], [0.05, 0.42, z1 - z0, 0.66, 0.5, (z0 + z1) / 2], [1.36, 0.42, 0.05, 0, 0.5, z0], [1.36, 0.42, 0.05, 0, 0.5, z1]];
+      rest[i] = join([take(p.geo, all(p.geo).filter((q) => !gone.has(q))), boards(p.geo, [...tub(0.9, 1.95), ...tub(-1.85, -0.95), [0.44, 0.3, 0.62, 0, 0.5, 1.4], [0.5, 0.07, 0.5, 0, 0.68, 1.4], [0.2, 0.12, 0.2, 0.05, 0.72, 1.32], [0.24, 0.2, 0.17, -0.46, 0.5, 1.72], [0.9, 0.36, 0.05, 0, 0.5, 1.86], [0.42, 0.12, 0.3, 0.3, 0.4, -1.4]])]);
     }); break;
   }
   return { rest, pieces, hole };
@@ -146,7 +151,7 @@ export class Openables {
   constructor(private kit: Kit) {}
   /** Meshes for all copies of one model in one place, or null when nothing there can be searched. */
   build(kind: string, l: Prop[]): THREE.InstancedMesh[] | null {
-    const ids = l.map((p) => containers.find((c) => c.kind === p.m && c.lvl === p.lvl && c.x === p.x && c.z === p.z)?.id); if (ids.every((i) => i === undefined)) return null;
+    const own = l.map((p) => containers.filter((c) => c.of === p)), ids = own.map((q) => q[0]?.id); if (ids.every((i) => i === undefined)) return null;
     const parts = this.kit.parts(kind), cuts = new Map<number, Cut>(), o = new THREE.Object3D(), stay: THREE.BufferGeometry[][] = parts.map(() => []), holes: THREE.BufferGeometry[] = [], count = parts.map(() => 0), moving: { id: number; i: number; q: Placed }[] = [];
     const put = (i: number, g: THREE.BufferGeometry) => { stay[i].push(g); const from = count[i]; count[i] += g.attributes.position.count; return from; };
     l.forEach((p, n) => {
@@ -158,8 +163,8 @@ export class Openables {
       let c = cuts.get(front); if (!c) cuts.set(front, c = cut(kind, parts, front));
       c.rest.forEach((g, i) => { if (g.index!.count) put(i, g.clone().applyMatrix4(o.matrix)); });
       if (c.hole) holes.push(c.hole.clone().applyMatrix4(o.matrix));
-      const s: State = { from: 0, to: 0, k: 1, now: 0, until: 0, parts: [] }; this.list.set(id, s);
-      for (const piece of c.pieces) moving.push({ id, i: piece.i, q: { piece, geo: null!, from: put(piece.i, piece.geo.clone().applyMatrix4(o.matrix)), at: o.matrix.clone() } });
+      const s: State = { from: 0, to: 0, k: 1, now: 0, until: 0, parts: [] }; for (const k of own[n]) this.list.set(k.id, { ...s, parts: [] });
+      for (const piece of c.pieces) moving.push({ id: own[n].find((k) => !piece.end || k.end === piece.end)!.id, i: piece.i, q: { piece, geo: null!, from: put(piece.i, piece.geo.clone().applyMatrix4(o.matrix)), at: o.matrix.clone() } });
     });
     const out: THREE.InstancedMesh[] = [], made = parts.map(() => null as THREE.BufferGeometry | null);
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const im = new THREE.InstancedMesh(g, m, 1); im.setMatrixAt(0, new THREE.Matrix4()); out.push(im); };

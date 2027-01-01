@@ -1,5 +1,5 @@
 /** Finds the one thing the Use button would act on, and where a new piece would go. */
-import { BUNKER, DROPBOX, EXITS, benches, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, openings, piles, plots, treeSize, trees, woodIn } from '../sim/layout';
+import { BUNKER, DROPBOX, EXITS, benches, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, ladderAt, TUNNEL_Y, openings, piles, plots, treeSize, trees, woodIn } from '../sim/layout';
 import { stoves, type Cmd } from '../sim/run';
 import { BEASTS, DRESS, FIRE_LOW, FOOD, GEAR, MAKERS, canCook, JUNK, JUNKING, PIECES, PLAYER, TIERS, WORK, type GearId, type MatId, type Mats, type WorkId, UPGRADES, WALL_H, costOf, costText, type PieceKind, type Tier } from '../data/balance';
 import { LOOT, type LootId } from '../data/balance';
@@ -30,7 +30,7 @@ export function findTarget(c: Client, yaw: number, pitch: number, row = 0, /** W
   });
   piles.forEach((p, i) => { if (p.lvl === me.lvl && s.piles[i] > 0) add(p.x, p.y + 0.4, p.z, 3.4, 0.8, () => ({ key: 'p' + i, kind: 'pile', text: p.mat === 'fuel' ? 'Take a fuel can' : `Gather ${NAMES[p.mat]}`, hold: p.mat === 'fuel' ? 0.5 : 0.85, cmd: { c: 'pile', id: i } })); });
   for (const h of hides) if (h.lvl === me.lvl) add(h.x, h.y + 0.5, h.z, 2.3, 0.5, () => ({ key: 'h' + h.id, kind: 'hide', text: hidden(c, h) || (h.name.toLowerCase().startsWith('under') || h.name.toLowerCase().startsWith('in') || h.name.toLowerCase().startsWith('behind') ? `Hide ${h.name.toLowerCase()}` : `Hide: ${h.name.toLowerCase()}`), hold: 0.45, cmd: { c: 'hide', id: h.id } }));
-  for (const h of hatches) { const down = me.lvl === 0, x = down ? h.ax : h.bx, z = down ? h.az : h.bz; add(x, (down ? groundOr(x, z) : -8.4) + 0.3, z, 2.9, 0.85, () => ({ key: 'hatch' + h.id, kind: 'hatch', text: down ? 'Climb down' : 'Climb up', hold: 0.6, cmd: { c: 'hatch', id: h.id } })); }
+  for (const h of hatches) { const down = me.lvl === 0, L = ladderAt(h), x = down ? h.ax : L.x, z = down ? h.az : L.z; add(x, down ? groundOr(x, z) + 0.3 : TUNNEL_Y + 1.3, z, down ? 2.9 : 2.2, 0.85, () => ({ key: 'hatch' + h.id, kind: 'hatch', text: down ? 'Climb down' : 'Climb the ladder', hold: 0.6, cmd: { c: 'hatch', id: h.id } })); }
   if (!me.lvl) for (const j of s.junk) { if (Math.abs(j.x - ex) > 4 || Math.abs(j.z - ez) > 4) continue; const J = JUNK[j.k], h = J.size[1]; add(j.x, j.y + Math.min(h * 0.6, 0.8), j.z, 2.9, 0.3 + Math.max(J.size[0], h) * 0.3, () => ({ key: 'j' + j.id, kind: 'junk', text: `Hold to take apart for ${costText(J.gives)}${J.lift ? ', tap to lift' : ''}`, hold: JUNKING.time, cmd: { c: 'scrap', id: j.id }, ...(J.lift ? { tap: { c: 'lift', id: j.id } } : {}) })); }
   for (const q of c.build.pieces.values()) if (q.k === 'workbench' && !me.lvl) { const [x, z] = cellCenter(q.gx, q.gz); add(x, q.y + 0.9, z, 2.8, 0.7, () => ({ key: 'wb' + q.id, kind: 'bench', text: 'Use the workbench', hold: 0, cmd: { c: 'stop' } })); }
   benches.forEach((v, i) => { if (v.lvl === me.lvl) add(v.x, v.y + 0.15, v.z, 2.6, 0.45, () => ({ key: 'w' + i, kind: 'bench', text: 'Use the old bench', hold: 0, cmd: { c: 'stop' } })); });

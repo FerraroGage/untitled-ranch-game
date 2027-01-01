@@ -1,6 +1,6 @@
 /** Everything staged by hand: the fire everyone waits around in the menu, and the short scenes at the gate. */
 import * as THREE from 'three';
-import { groundY } from '../sim/layout';
+import { TUNNEL_Y, WELL, groundY } from '../sim/layout';
 import { GATE, FENCE } from '../sim/layout';
 import { Builder, type Kit, less, unquant } from './kit';
 import { firePit } from './details';
@@ -13,9 +13,9 @@ export const FIRE = { x: -1.6, z: 134.6 };
 /** Where people wait, from the fire. The one playing on this device is always first. */
 const SEATS = [{ x: -1.2, z: 0.65, sit: false, turn: 0.42 }, { x: 0.2, z: 1.65, sit: true, turn: 0 }, { x: 1.4, z: 0.85, sit: true, turn: -0.75 }, { x: -2.15, z: -0.1, sit: true, turn: 1.05 },
   { x: 2.35, z: 0.05, sit: true, turn: -1.2 }, { x: -2.3, z: 1.35, sit: false, turn: 0.75 }, { x: 1.35, z: 2.25, sit: false, turn: -0.35 }, { x: -0.75, z: 2.35, sit: false, turn: 0.2 }];
-export type FilmKind = 'in' | 'out' | 'dead';
-export const FILM: Record<FilmKind, number> = { in: 8.2, out: 9.6, dead: 6.2 };
-export interface Shot { at: THREE.Vector3; to: THREE.Vector3; fov: number; gate: number; creature: { x: number; z: number; yaw: number; crouch: boolean; speed: number } | null; fade: number }
+export type FilmKind = 'in' | 'out' | 'dead' | 'rise' | 'den';
+export const FILM: Record<FilmKind, number> = { in: 8.2, out: 9.6, dead: 6.2, rise: 7.4, den: 6.6 };
+export interface Shot { at: THREE.Vector3; to: THREE.Vector3; fov: number; gate: number; creature: { x: number; z: number; yaw: number; crouch: boolean; speed: number; /** Height, when it is not on the ground. */ y?: number; state?: number; claw?: boolean } | null; fade: number; /** In the tunnels. */ under?: boolean }
 export class Stage {
   group = new THREE.Group(); private people = new Map<number, Person>(); private want = new Map<number, Cast>(); private wait = new Set<number>(); private set = new THREE.Group(); private pose = { a: 0, side: 0 };
   /** Set while the wardrobe is open: the camera comes close. */ close = false; /** Turned round, to see the backpack. */ back = false; private spin = 0; /** How much of the left side the menu covers, 0 to 1. */ cover = 0;
@@ -40,7 +40,13 @@ export class Stage {
   /** One moment of a scene at the gate. */
   film(k: FilmKind, t: number, dt: number, time: number, cam: THREE.PerspectiveCamera): Shot {
     this.group.visible = true; this.set.visible = false; const g = (x: number, z: number, h: number) => V(x, groundY(x, z) + h, z), S: Shot = { at: V(), to: V(), fov: 50, gate: 0, creature: null, fade: Math.min(1, t * 1.5) * (1 - ease(FILM[k] - 0.7, FILM[k] - 0.1, t)) }, walk = (z: (i: number) => number, yaw: number, still: boolean) => { let i = 0; for (const [id] of this.want) { const p = this.people.get(id), x = (i % 2 ? -0.95 : 0.75) - Math.floor(i / 2) * 0.25 * (i % 2 ? -1 : 1), q = z(i); i++; if (!p) continue; p.group.visible = q > -900; p.update({ x, y: groundY(x, q), z: q, yaw: yaw + Math.sin(time * 0.7 + i) * 0.05, pitch: Math.sin(time * 0.5 + i) * 0.1, lvl: 0, crouch: false, down: false, light: false, held: 0 }, cam.position, dt, time); } void still; };
-    if (k === 'in') {
+    // Nightfall: two hands on the rim of the old well, and then the rest of it.
+    if (k === 'rise') {
+      walk(() => -999, 0, true); const { x, z } = WELL, y = groundY(x, z), up = ease(1.3, 3.7, t), over = ease(3.6, 4.7, t), on = Math.max(0, t - 5.5), u = ease(0, 7, t); S.at = g(lerp(x + 2.9, x + 2.3, u), lerp(z + 4.9, z + 4.3, u), lerp(1.15, 0.85, u)); S.to = V(x + over * 0.3, y + lerp(0.95, 1.25, up), z + over); S.fov = lerp(46, 38, u);
+      if (t > 1.1) S.creature = { x: x + over * 0.15 - on * 1.2, z: z - 0.25 + over * 2 + on * on * 2.6, y: y + lerp(-2.6, -0.35, up) + Math.sin(over * Math.PI) * 0.95 + over * 0.35, yaw: Math.PI + 0.35, crouch: over > 0.05, claw: over < 0.3, state: on > 0 ? 4 : over > 0.05 ? 1 : 2, speed: on > 0 ? 6 : over > 0 && over < 1 ? 1.6 : 0 };
+    } else if (k === 'den') {
+      walk(() => -999, 0, true); S.under = true; const u = ease(0, 6.4, t), x = 46, z = -41; S.at = V(x + lerp(3.9, 3.2, u), TUNNEL_Y + lerp(1.0, 1.25, u), z + lerp(3.4, 2.9, u)); S.to = V(x, TUNNEL_Y + lerp(0.45, 1.25, ease(1.8, 4.6, t)), z); S.fov = lerp(50, 40, u); S.creature = { x, z, y: TUNNEL_Y, yaw: lerp(0.4, Math.PI + 0.86, ease(2.6, 4.2, t)), crouch: t < 3.4, state: t < 3.4 ? 1 : 2, speed: 0 };
+    } else if (k === 'in') {
       walk((i) => Math.max(139.4 + Math.floor(i / 2) * 1.5, 151.6 + i * 0.85 - t * 1.95), 0, t > 6.4); S.gate = 1 - ease(3.3, 5.3, t);
       if (t < 4.5) { const u = ease(0, 4.6, t); S.at = g(lerp(3.3, 1.9, u), lerp(157.6, 153.4, u), lerp(0.75, 1.7, u)); S.to = V(lerp(0.4, -0.2, u), S.at.y + lerp(1.15, 0.35, u), 146); S.fov = 52; }
       else { const u = ease(4.5, 8.2, t); S.at = g(lerp(-2.5, -2.1, u), lerp(136.4, 135.7, u), 1.0); S.to = V(lerp(0.2, 0.1, u), S.at.y + 0.75, 146); S.fov = 46; }

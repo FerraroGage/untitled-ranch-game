@@ -50,6 +50,27 @@ one = lambda *ps, peak=-3, **k: lambda: [fade(level(trim(load(p, **k)), peak=pea
 steps = lambda ps, n, rms=-20, **k: lambda: [level(h, rms=rms, peak=-4) for p in ps for h in hits(load(p, **k), n)]
 bed = lambda p, ss, t, rms=-26, **k: lambda: [level(loop(load(p, ss, t, **k)), rms=rms, peak=-6)]
 LP = lambda f: f"lowpass=f={f}"
+def shake(x, hz, deep, seed):
+    t = np.arange(len(x)) / SR; r = np.random.default_rng(seed); return (x * (1 - deep * (.5 + .5 * np.sin(2 * np.pi * hz * t + 1.7 * np.sin(2 * np.pi * .9 * t + r.uniform(0, 6)))))).astype(np.float32)
+def at(xs):
+    y = np.zeros(max(int(s * SR) + len(x) for s, x in xs), np.float32)
+    for s, x in xs: i = int(s * SR); y[i:i + len(x)] += x
+    return y
+one_ = lambda x: x / (np.abs(x).max() + 1e-9)
+def sobs(seed):
+    """Crying: a slow moan that shakes, then breath caught in short pulls. All of it is real voices, slowed down."""
+    r = np.random.default_rng(seed); xs = []; t = 0
+    for k in range(3 + seed % 2):
+        v = one_(trim(load(C2(f"human_0{(3, 7, 8, 7)[(seed + k) % 4]}"), speed=r.uniform(.56, .68), af=LP(2400))))[:int(1.5 * SR)]; xs.append((t, fade(shake(v, r.uniform(5.2, 6.6), .72, seed + k), .08, .35) * r.uniform(.6, 1))); t += len(v) / SR + r.uniform(.05, .2)
+        for _ in range(int(r.integers(2, 4))): b = one_(trim(load(C2("breath_02"), speed=r.uniform(1.05, 1.3))))[:int(.24 * SR)]; xs.append((t, fade(b, .02, .12) * r.uniform(.22, .4))); t += r.uniform(.24, .36)
+        t += r.uniform(.3, .8)
+    return fade(level(at(xs), rms=-20, peak=-4), .05, .4)
+def wet(seed):
+    """Tearing at something: wet pulls and small hard snaps."""
+    r = np.random.default_rng(seed + 40); xs = []; t = 0
+    for k in range(5): s = one_(trim(load(C2(f"slime_0{1 + (seed * 3 + k) % 7}"), speed=r.uniform(.7, .95))))[:int(.7 * SR)]; xs.append((t, fade(s, .01, .2) * r.uniform(.5, 1))); t += r.uniform(.28, .6)
+    for _ in range(3): c = one_(trim(load(WM("wood_misc_02"), speed=1.5)))[:int(.09 * SR)]; xs.append((r.uniform(0, t), fade(c, .001, .05) * .3))
+    return fade(level(at(xs), rms=-20, peak=-4), .01, .2)
 S = {
  "step_gravel": steps([B(1117), B(3202)], 4), "step_grass": steps([B(137), B(2889)], 4, -23), "step_wood": steps([B(1515), B(1516)], 4), "step_dirt": steps([B(1301)], 1, -26, af=LP(1200)), "step_concrete": steps([B(514), B(1318)], 4),
  "step_water": lambda: [level(h, rms=-22, peak=-5) for h in hits(load(X("bsb_0690")), 7, length=.6, gap=.45)], "lap": lambda: [level(loop(load(X("bsb_0265"), 18, 16, af="lowpass=f=5200"), 2), rms=-26)],
@@ -57,6 +78,8 @@ S = {
  "rake_step": lambda: [level(mix(h, load(MUD(i), speed=.7)[: int(.5*SR)] * .5), rms=-19, peak=-3) for i, h in zip((2, 5, 9, 13), hits(load(B(137), speed=.62), 4, length=.55))],
  "twig": steps([B(1299), B(1300)], 3, -20, ), "click": one(SF("switch_01"), SF("switch_02")), "locked": one(WM("lock_open_01"), SF("key_open_01")),
  "door_open": lambda: [fade(level(trim(load(B(i), t=3.2)), peak=-5), .01, .3) for i in (3206, 3207, 3208)], "door_close": one(SF("door_close_01"), SF("door_close_02"), SF("door_close_04")), "door_slow": lambda: [fade(level(trim(load(B(i), t=5, speed=.8)), peak=-5), .02, .5) for i in (3205, 3209)],
+ "door_bash": lambda: [fade(level(mix(load(WM(f"wood_slam_0{i}"), speed=.9), load(SF(f"slam_0{j}"), speed=.8) * .7, pad(load(WM(f"wood_hit_0{k}"), speed=.85) * .5, .26)), peak=-2), .002, .15) for i, j, k in ((1, 2, 1), (3, 4, 2), (4, 6, 3))],
+ "rake_cry": lambda: [sobs(s) for s in range(4)], "rake_eat": lambda: [wet(s) for s in range(4)],
  "barn_door": lambda: [fade(level(trim(load(B(539), t=5)), peak=-3), .02, .5)], "force": lambda: [level(mix(load(BR("wood_breaking_02")), pad(load(WM("wood_slam_02")), .1)), peak=-2)], "search": one(WM("tools_03"), WM("tools_07"), SF("wooded_box_open"), WM("wood_misc_04"), peak=-8),
  "drop": one(WM("wood_falling_02"), BR("hit_04"), peak=-8), "take": one(WM("tools_02"), WM("keys_03"), SF("tools_02"), peak=-9), "gather_wood": one(WM("wood_falling_01"), WM("wood_falling_04"), WM("wood_misc_02"), peak=-6), "gather_metal": one(WM("metal_falling_01"), WM("metal_sheet_02"), WM("metal_sheet_05"), peak=-7), "gather_fuel": one(BR("metal_hit_02"), peak=-7), "chop": lambda: [fade(level(mix(load(WM(f"wood_hit_0{i}"), speed=v), load(BR(f"wood_hit_0{j}"), speed=.8) * .8), peak=-3), .002, .08) for i, j, v in ((1, 1, .8), (2, 2, .75), (3, 3, .82), (4, 1, .72))], "tree_crack": lambda: [fade(level(mix(load(BR(f"wood_breaking_0{i}"), speed=.62), pad(load(WM(n), speed=.42), .25), pad(load(BR(f"wood_breaking_0{j}"), speed=.5), .9)), peak=-3), .002, .3) for i, j, n in ((1, 3, "wood_cracking_01"), (2, 4, "wood_cracking_02"))], "tree_fall": lambda: [fade(level(mix(load(BR("wood_falling_01"), speed=.45), load(BR("falling_04"), speed=.5) * .9, pad(load(BR("wood_breaking_03"), speed=.6) * .5, .05)), peak=-1.5), .002, .5), fade(level(mix(load(BR("wood_falling_02"), speed=.42), load(BR("falling_06"), speed=.5) * .9, pad(load(BR("wood_breaking_01"), speed=.55) * .5, .08)), peak=-1.5), .002, .5)], "mine": lambda: [fade(level(mix(load(BR("rock_hit_01"), speed=v), load(BR(f"metal_hit_0{i}"), speed=1.15) * .35), peak=-3), .002, .1) for i, v in ((1, 1.0), (3, .92), (4, 1.08))], "rock_break": one(BR("rock_breaking_01"), BR("rock_breaking_02"), BR("rock_breaking_03"), peak=-2), "dig": lambda: [fade(level(mix(load(MUD(a), speed=.8), pad(load(BR(f"rock_falling_0{b}"), speed=.9) * .35, .16)), peak=-6), .004, .12) for a, b in ((3, 1), (7, 2), (12, 5), (18, 7))],
  "hatch": lambda: [level(mix(load(WM("metal_open_01")), pad(load(WM("wood_slam_03")), .5)), peak=-3)], "cloth": lambda: [fade(level(load(B(1104), .5 + i, .9), peak=-9), .05, .3) for i in (0, 1.2, 2.4)], "bandage": lambda: [fade(level(load(B(13), 0, 1.8), peak=-8), .05, .3)], "eat": lambda: [fade(level(load(B(1430), 1, 2.2), peak=-10), .05, .3)],

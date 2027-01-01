@@ -8,7 +8,7 @@ export interface Box { x0: number; y0: number; z0: number; x1: number; y1: numbe
 export type Side = 'n' | 's' | 'e' | 'w';
 export interface Opening { id: number; b: number; kind: 'door' | 'barn' | 'window'; x: number; z: number; y: number; w: number; h: number; axis: 'x' | 'z'; inner: boolean; out: [number, number] }
 export interface Prop { m: string; x: number; y: number; z: number; ry: number; s: number; lvl: Level; b: number; solid?: [number, number, number] }
-export interface Container { id: number; kind: string; name: string; x: number; y: number; z: number; lvl: Level; b: number; danger: number }
+export interface Container { id: number; kind: string; name: string; x: number; y: number; z: number; lvl: Level; b: number; danger: number; /** The thing it is part of. */ of: Prop; /** A car is searched at either end: 1 the engine, -1 the trunk. */ end?: 1 | -1 }
 export interface Hide { id: number; name: string; x: number; y: number; z: number; ex: number; ez: number; lvl: Level; b: number; /** How many people fit. */ fits: 1 | 2 }
 export interface Pile { id: number; mat: 'scrap' | 'wood' | 'metal' | 'fuel'; x: number; y: number; z: number; lvl: Level; amount: number }
 export interface Hatch { id: number; name: string; ax: number; az: number; bx: number; bz: number }
@@ -30,6 +30,8 @@ const B = (i: number, id: string, name: string, x: number, z: number, w: number,
   ({ i, id, name, x, z, w, d, h, style, danger, open, parts, y: 0, surface });
 const o = (side: Side, at: number, kind: OpenSpec['kind'], w = kind === 'barn' ? 3 : kind === 'door' ? 1.1 : 1.2): OpenSpec => ({ side, at, w, kind });
 
+/** How steep a roof is: height gained for every meter in from the wall. The ridge runs along the long side. */
+export const roofPitch = (style: Building['style']) => style === 'barn' ? 0.72 : style === 'chapel' ? 0.95 : style === 'mill' ? 0.42 : style === 'shed' ? 0.32 : 0.6;
 export const BUILDINGS: Building[] = [
   B(0, 'house', 'Farmhouse', -30, 42, 13, 10, 2.8, 'house', 0.15, 'wood',
     [o('s', -1.5, 'door'), o('s', -4.5, 'window'), o('s', 3.5, 'window'), o('n', 4, 'door'), o('n', -3, 'window'), o('w', 2, 'window'), o('w', -2.7, 'window'), o('e', 0, 'window')],
@@ -169,6 +171,11 @@ export const hatches: Hatch[] = [
   { id: 2, name: 'Old well', ax: -44, az: -96.2, bx: -44, bz: -99.5 },
 ];
 
+/** The ladder under a hatch: where it stands, and which way the wall behind it lies. */
+export function ladderAt(h: Hatch) {
+  let best = { x: h.bx, z: h.bz, dx: 0, dz: -1, d: 1e9 }; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let d = 0; while (d < 6 && dug(h.bx + dx * d, h.bz + dz * d)) d += 0.05; if (d < best.d - 0.01) best = { x: h.bx + dx * (d - 0.34), z: h.bz + dz * (d - 0.34), dx, dz, d }; } return best;
+}
+
 const T = 0.2; // wall thickness
 function wallRun(b: Building, axis: 'x' | 'z', cx: number, cz: number, from: number, to: number, ops: { at: number; w: number; kind: Opening['kind'] }[], inner: boolean, out: [number, number]) {
   const y0 = b.y - 0.5, top = b.y + b.h, mat = inner ? 'inner' : b.style;
@@ -212,6 +219,8 @@ let ctxB = -1, ctxX = 0, ctxZ = 0, ctxY: number | null = null, ctxL: Level = 0, 
 const at = (b: number) => { const q = BUILDINGS[b]; ctxB = b; ctxX = q.x; ctxZ = q.z; ctxY = q.y; ctxL = 0; ctxD = q.danger; };
 const below = (danger: number) => { ctxB = -2; ctxX = 0; ctxZ = 0; ctxY = TUNNEL_Y; ctxL = 1; ctxD = danger; };
 const outside = (danger: number) => { ctxB = -1; ctxX = 0; ctxZ = 0; ctxY = null; ctxL = 0; ctxD = danger; };
+/** The engine or the trunk of a car, where you have to stand to search it. */
+function carEnd(c: Container, end: 1 | -1): Container { const p = c.of; return { ...c, end, name: end > 0 ? 'Engine' : 'Trunk', x: p.x + Math.sin(p.ry) * 1.75 * end, z: p.z + Math.cos(p.ry) * 1.75 * end, y: p.y + 0.85 }; }
 function put(m: string, x: number, z: number, turn = 0, opt: { loot?: boolean; dy?: number; solid?: boolean; s?: number } = {}): Prop {
   const s = opt.s ?? 1, size = MODEL_SIZE[m], X = ctxX + x, Z = ctxZ + z, y = (ctxY ?? groundY(X, Z)) + (opt.dy ?? 0);
   const p: Prop = { m, x: X, y, z: Z, ry: turn * Math.PI / 2, s, lvl: ctxL, b: ctxB };
@@ -221,7 +230,7 @@ function put(m: string, x: number, z: number, turn = 0, opt: { loot?: boolean; d
     p.solid = [w * 2, d * 2, size[2] * s];
     boxes.push({ x0: X - w, x1: X + w, z0: Z - d, z1: Z + d, y0: y, y1: y + size[2] * s, lvl: ctxL, mat: 'prop', b: ctxB, see: size[2] < 1.2 });
   }
-  if (opt.loot) containers.push({ id: containers.length, kind: m, name: NAMES[m] ?? 'Box', x: X, y: y + Math.min(1.2, (size?.[2] ?? 0.5) * 0.7), z: Z, lvl: ctxL, b: ctxB, danger: ctxD });
+  if (opt.loot) { const c: Container = { id: containers.length, kind: m, name: NAMES[m] ?? 'Box', x: X, y: y + Math.min(1.2, (size?.[2] ?? 0.5) * 0.7), z: Z, lvl: ctxL, b: ctxB, danger: ctxD, of: p }; containers.push(m === 'covered_car' ? carEnd(c, 1) : c); }
   return p;
 }
 const hide = (name: string, x: number, z: number, ex: number, ez: number) => hides.push({ id: hides.length, name, x: ctxX + x, z: ctxZ + z, y: ctxY ?? 0, ex: ctxX + ex, ez: ctxZ + ez, lvl: ctxL, b: ctxB, fits: /bed|hay|shelves/i.test(name) ? 2 : 1 });
@@ -305,6 +314,9 @@ ctxD = 1;
 put('wooden_table_02', -2, -71.6); put('drawer_cabinet', -4.8, -72.6, 0, { loot: true }); put('metal_tool_chest', 1, -72.6, 0, { loot: true }); put('steel_frame_shelves_01', 1.6, -68.6, 1, { loot: true }); put('wooden_crate_01', -45.8, -100, 1, { loot: true });
 note(-2.2, -71.5, 0.82); note(43.4, 5.6, 0.48); note(51.9, -45.3, 0.67); note(-3.4, -43.9, 1.0); pile('metal', 74.8, -63.6, 16);
 hide('Behind the shelves', -4.9, -43.4, -3.8, -42);
+
+// Trunks come last, so everything else keeps its number.
+for (const c of containers.filter((q) => q.end === 1)) containers.push({ ...carEnd(c, -1), id: containers.length });
 
 // Fence around the ranch, with the gate gap to the south.
 const F = FENCE;

@@ -1,5 +1,5 @@
 /** Works out what hills, buildings and thick trunks hide. Around the viewer it keeps, for every direction and distance, how steeply you would have to look up to see over everything nearer. */
-import { BUILDINGS, openings } from '../sim/layout';
+import { BUILDINGS, openings, roofPitch } from '../sim/layout';
 const BINS = 720, STEP = Math.PI * 2 / BINS, BANDS = 30, NEAR = 5, GROW = 1.139, PARTS = 5;
 const D = Float32Array.from({ length: BANDS }, (_, i) => NEAR * GROW ** i);
 const band = (d: number) => d < NEAR ? -1 : Math.min(BANDS - 1, Math.floor(Math.log(d / NEAR) / Math.log(GROW)));
@@ -25,9 +25,15 @@ export class Horizon {
       for (let i = -n; i <= n; i++) { const a = ((a0 + i) % BINS + BINS) % BINS, s = SIN[a], c = COS[a]; const tx1 = s ? (dx - w) / s : (Math.abs(dx) < w ? -1e9 : 1e9), tx2 = s ? (dx + w) / s : (Math.abs(dx) < w ? 1e9 : -1e9), tz1 = c ? (dz - d) / c : (Math.abs(dz) < d ? -1e9 : 1e9), tz2 = c ? (dz + d) / c : (Math.abs(dz) < d ? 1e9 : -1e9), t0 = Math.max(Math.min(tx1, tx2), Math.min(tz1, tz2)), t1 = Math.min(Math.max(tx1, tx2), Math.max(tz1, tz2)); let ok = t1 > t0 && t0 > 0;
         // Looking in through one window and out through another.
         if (ok) { let through = 0; for (const o of holes[b.i]) { const ox = o.x - x, oz = o.z - z, t = ox * s + oz * c; if (t > 0 && Math.abs(ox * c - oz * s) < o.w / 2 + 0.15) through++; } ok = through < 2; } hit.push(ok ? t0 : 0); out.push(t1); }
+      // The roof hides what is past its ridge, which runs along x. The attic has no windows to look through.
+      if (b.style !== 'cellar') { const top = b.y + b.h + b.d / 2 * roofPitch(b.style) - 0.15 - y, rw = b.w / 2 - 0.3; if (Math.abs(dz) > 1) for (let i = -n; i <= n; i++) { const a = ((a0 + i) % BINS + BINS) % BINS; let t = 0; for (const q of [a - 1, a, a + 1]) { const g = (q + BINS) % BINS, c = COS[g], s = SIN[g], u = c ? dz / c : -1; if (u <= 0 || Math.abs(u * s - dx) > rw) { t = 0; break; } t = Math.max(t, u); } if (!t) continue; const e = top > 0 ? top / t * 0.98 : top / t * 1.03, k0 = Math.max(0, band(Math.max(t, out[i + n])) + 1); for (let k = k0; k < BANDS; k++) if (h[a * BANDS + k] < e) h[a * BANDS + k] = e; } }
       for (let i = 1; i < hit.length - 1; i++) { if (!hit[i - 1] || !hit[i] || !hit[i + 1]) continue; const a = ((a0 + i - n) % BINS + BINS) % BINS, up = b.y + b.h - 0.1 - y, e = up > 0 ? up / hit[i] * 0.97 : up / hit[i] * 1.03, k0 = band(out[i]) + 1; for (let k = Math.max(0, k0); k < BANDS; k++) if (h[a * BANDS + k] < e) h[a * BANDS + k] = e; }
     }
     for (const t of trunks) { const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz), half = Math.asin(Math.min(1, t.w / d)) - STEP; if (d < 0.5 || half < 0) continue; const mid = Math.atan2(dx, dz), a0 = Math.ceil((mid - half) / STEP), a1 = Math.floor((mid + half) / STEP), e = (t.y - y) / (d + 0.5), k0 = Math.max(0, band(d) + 1); for (let i = a0; i <= a1; i++) { const a = (i % BINS + BINS) % BINS; for (let k = k0; k < BANDS; k++) if (h[a * BANDS + k] < e) h[a * BANDS + k] = e; } }
+  }
+  /** Whether an upright thing, w to each side and reaching up to `top`, is wholly behind something. Much closer than a ball around it. */
+  covers(x: number, top: number, z: number, w: number) {
+    const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz), k = band(d - w); if (k < 0 || d < w * 1.3) return false; const up = top - this.y, e = up > 0 ? up / (d - w) : up / (d + w), half = Math.asin(Math.min(1, w / d)), mid = Math.atan2(dx, dz), a0 = Math.floor((mid - half) / STEP), a1 = Math.ceil((mid + half) / STEP); for (let i = a0; i <= a1; i++) if (this.h[((i % BINS + BINS) % BINS) * BANDS + k] <= e) return false; return true;
   }
   /** Whether a round thing is wholly behind something. */
   hides(x: number, y: number, z: number, r: number) {

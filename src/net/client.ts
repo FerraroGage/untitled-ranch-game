@@ -2,7 +2,7 @@
 import { type ClassId, type Look } from '../data/looks';
 import { perk } from '../data/perks';
 import { PROTOCOL } from '../config';
-import { BOOST, type Upgrades, type Gear } from '../data/balance';
+import { BOOST, breath, type Upgrades, type Gear } from '../data/balance';
 import { angDiff, lerp } from '../core/rng';
 import { World } from '../sim/world';
 import { Build, blocksPath, pieceBoxes, type Piece } from '../sim/building';
@@ -26,7 +26,8 @@ export class Client {
   /** Mine, as the host has it. */
   get mods() { return perk(this.lobbyList.find((p) => p.id === this.id)?.cls ?? this.cls); }
   gear(gear: Gear, up: Upgrades) { this.up.send({ t: 'gear', gear, up }); this.self.staminaLevel = up.stamina; }
-  cmd(c: Cmd) { this.flushInputs(); this.up.send({ t: 'cmd', c }); }
+  /** Told about everything you do, so your hands can show it at once. */ onCmd: ((c: Cmd) => void) | null = null;
+  cmd(c: Cmd) { this.onCmd?.(c); this.flushInputs(); this.up.send({ t: 'cmd', c }); }
   /** The run is over for everyone and the group stays together: back to an empty ranch, with the same line to the same people. */
   private renew(seed: number) { this.seed = seed; this.started = this.back = this.late = false; this.renewed = true; this.ended = null; this.world = new World(); this.build = new Build(); this.fast = null; this.slow = null; this.bag = null; this.me = null; this.events = []; this.slowRev = 0; this.snaps = []; this.pending = []; this.out = []; this.seq = 1; this.offset = null; this.solid.clear(); this.gone.clear(); this.errX = this.errY = this.errZ = 0; }
   /** Set when a new round was called. Whoever looks after this client clears it. */ renewed = false;
@@ -49,7 +50,7 @@ export class Client {
   /** Start from where the host says we are, then replay the inputs it has not seen yet. */
   private reconcile(me: Me, first: boolean) {
     const p = this.self, ox = p.x, oy = p.y, oz = p.z, ol = p.lvl; this.pending = this.pending.filter((i) => i.s > me.ack); const yaw = p.yaw, pitch = p.pitch, stance = p.stance, speed = p.speed;
-    p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food; p.rest = me.boost.fresh ? BOOST.fresh : 1; p.ease = me.boost.run ? BOOST.run : 1; p.laden = !!me.carry; p.pace = this.mods.pace;
+    p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food; p.rest = breath(me.warm, me.hot, !!me.boost.fresh); p.ease = me.boost.run ? BOOST.run : 1; p.laden = !!me.carry; p.pace = this.mods.pace;
     if (me.st === 'alive' && me.hide < 0) for (const i of this.pending) stepMover(this.world, p, i);
     if (!first) { p.yaw = yaw; p.pitch = pitch; } p.stance = stance; p.speed = speed; const jump = first || ol !== p.lvl || Math.hypot(ox - p.x, oz - p.z) > 2.5; if (jump) { this.errX = this.errY = this.errZ = 0; } else { this.errX += ox - p.x; this.errY += oy - p.y; this.errZ += oz - p.z; }
   }

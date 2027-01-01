@@ -200,6 +200,12 @@ export const PLAYER = {
 export const HALF_BAR = 16.67;
 /** Half bandages left, 0 to 6. */
 export const halves = (hp: number) => hp <= 0 ? 0 : Math.max(1, Math.min(6, Math.ceil((hp - 0.6) / (100 / 6))));
+/** Heat, a second. run: sprinting. fire: standing right at one while already warm. ease: how fast it leaves you at rest. rain, wade: how much faster while it rains on you or you stand in water. chill: what wading takes from your warmth. glow: what sprinting gives back to it. slow: how much of your breath comes back while you burn or freeze. */
+export const HEAT = { run: 1 / 80, fire: 1 / 60, ease: 1 / 110, rain: 1 / 30, wade: 1 / 9, chill: 1 / 70, glow: 1 / 420, slow: 0.4 };
+/** One number for the thermometer: -1 freezing, 0 comfortable, 1 overheated. */
+export const bodyHeat = (warm: number, hot: number) => hot > 0.02 && warm > 0.75 ? hot : warm - 1;
+/** How fast breath returns. Too hot or too cold slows it. */
+export const breath = (warm: number, hot: number, fresh: boolean) => { const t = Math.abs(bodyHeat(warm, hot)), k = Math.max(0, Math.min(1, (t - 0.45) / 0.5)); return (fresh ? BOOST.fresh : 1) * (1 - k * (1 - HEAT.slow)); };
 export const SURVIVAL = {
   coldNight: 1 / 340, coldRain: 1 / 480, /** Being out while it snows, and just being in the cold north. */ coldSnow: 1 / 420, coldNorth: 1 / 900, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
   hunger: 1 / 1500, starve: 40, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
@@ -272,7 +278,9 @@ export const SCARE = {
   flash: { chance: 0.85, drive: 14, reach: 4, beasts: 40, noise: 45 },
 };
 /** How far each noise carries, in meters, before walls and upgrades. */
-export const NOISE = { chest: 6, call: 34, crouch: 2.5, walk: 8, sprint: 19, door: 13, force: 30, hammer: 27, search: 7, cans: 32, trap: 26, craft: 7, bench: 17, lure: 62, generator: 24, radio: 26 };
+/** Going through a shut door at a run: seconds of running it takes, and for a locked one, how close, and what it costs in breath. */
+export const BASH = { run: 0.35, lock: 0.9, reach: 0.95, breath: 0.05 };
+export const NOISE = { bash: 22, chest: 6, call: 34, crouch: 2.5, walk: 8, sprint: 19, door: 13, force: 30, hammer: 27, search: 7, cans: 32, trap: 26, craft: 12, take: 4, bench: 19, /** From here on the sign in the corner turns red. */ loud: 11.5, lure: 62, generator: 24, radio: 26 };
 
 export type Tier = 0 | 1 | 2;
 export const TIERS = [
@@ -356,13 +364,13 @@ export const GRID = 2, WALL_H = 2.5;
 
 export const RAKE = {
   stalk: 1.7, walk: 2.6, hunt: 5.15, huntPerNight: 0.13, huntMax: 6.0, /** Always quicker than any chase. */ flee: 7.6, pounce: 12.4,
-  sight: 21, lightBonus: 1.8, crouchSight: 0.55, darkStill: 0.75,
+  sight: 21, lightBonus: 1.8, /** Each makes it harder to be seen, and they add up. Standing still or moving slowly, and no light on you at night. */ crouchSight: 0.55, still: 0.62, slow: 0.8, dark: 0.78,
   damage: 33.34, windup: 0.75, reach: 2.1, cooldown: 1.5, /** Straight at you from far away. */ rush: 7.4,
   breakDps: 26, breakPerNight: 5, trapHold: 13,
-  minSpawn: 55,
+  minSpawn: 55, /** Seen in its home: how much faster it runs, and how much shorter the time between its blows. */ rageRun: 1.17, rageHit: 0.62,
 };
 /** Boldness from 0 (only watches) to 1 (hunts freely). */
-export const boldness = (night: number) => Math.min(1, [0, 0.3, 0.48, 0.64, 0.78, 0.88][night] ?? 0.88 + (night - 5) * 0.05);
+export const boldness = (night: number) => Math.min(1, [0, 0.32, 0.54, 0.73, 0.87, 0.96][night] ?? 1);
 
 // ---- help for the screens ------------------------------------------------------------------------------------------
 /** Where to look for things a recipe needs. */
