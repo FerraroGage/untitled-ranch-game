@@ -2,31 +2,48 @@
 import { Vector3 } from 'three';
 import { BEASTS, GEAR, LOOT, PIECES, PLAYER, type GearId, type LootId } from '../data/balance';
 import { cellCenter } from './building';
-import { DROPBOX, EDGE, EXITS, type Level, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, openings, piles, reach } from './layout';
+import { DROPBOX, EDGE, EXITS, type Level, boulders, buildingAt, bushes, containers, digs, generators, groundY, hatches, hides, openings, piles, POND, reach, TRACKS } from './layout';
 import { SPOTS, spotsAt } from './spots';
 import type { Player, Sim, SimEvent } from './run';
 /** look: put down by looking at a place. flag: put on the map by hand. caught: a trap went off. */
-export interface Mark { id: number; /** Who, or 0 for nobody. */ p: number; k: 'look' | 'flag' | 'caught'; /** What it is, in a word or two. */ w: string; x: number; y: number; z: number; lvl: Level; until: number }
-export const MARK = { stays: 40, most: 2, gap: 0.4, far: 160, /** A flag is taken down when its owner gets there. */ there: 5 };
+export interface Mark { id: number; /** Who, or 0 for nobody. */ p: number; k: 'look' | 'flag' | 'caught' | PingKind; /** What it is, in a word or two. */ w: string; x: number; y: number; z: number; lvl: Level; until: number }
+/** What a ping can say. */
+export type PingKind = 'go' | 'danger' | 'loot' | 'help';
+export const PINGS: Record<PingKind, string> = { go: 'Go here', danger: 'Danger', loot: 'Loot here', help: 'Need help' }, isPing = (k: unknown): k is PingKind => typeof k === 'string' && Object.hasOwn(PINGS, k);
+/** The map is covered until somebody has been there: squares of this many meters, one bit each, a number for every row. */
+export const MIST = { cell: 16, n: 30, near: 34, known: 24 };
+export const MARK = { stays: 40, most: 3, gap: 0.4, far: 160, /** A flag is taken down when its owner gets there. */ there: 5 };
 export class Board {
-  seen: number[] = SPOTS.filter((s) => s.known).map((s) => s.id); marks: Mark[] = []; private next = 1; private wait = 0; private last = new Map<number, number>();
-  keep() { return { seen: this.seen, marks: this.marks, next: this.next }; }
+  seen: number[] = SPOTS.filter((s) => s.known).map((s) => s.id); marks: Mark[] = []; /** Uncovered squares of the map, a bit for each, row by row. */ fog: number[] = new Array(MIST.n).fill(0); private next = 1; private wait = 0; private last = new Map<number, number>();
+  constructor() { for (const i of this.seen) if (SPOTS[i].k !== 'region') this.clear(SPOTS[i].x, SPOTS[i].z, MIST.known); }
+  /** Uncovers the map around a place. True if anything there was still covered. */
+  clear(x: number, z: number, r: number) { const { cell, n } = MIST, half = n / 2; let any = false; for (let j = Math.max(0, Math.floor((z - r) / cell + half)); j < n && (j - half) * cell < z + r; j++) for (let i = Math.max(0, Math.floor((x - r) / cell + half)); i < n && (i - half) * cell < x + r; i++) if (Math.hypot((i + 0.5 - half) * cell - x, (j + 0.5 - half) * cell - z) < r && !(this.fog[j] >> i & 1)) { this.fog[j] |= 1 << i; any = true; } return any; }
+  /** Somebody described the trails. */
+  trails(s: Sim) { for (const t of TRACKS) for (const [x, z] of t) this.clear(x, z, 15); s.rev++; }
+  /** Somebody said where the creature was seen. */
+  heard(s: Sim, x: number, z: number, lvl: Level) { this.marks = this.marks.filter((m) => m.w !== 'Seen here'); this.put(s, { p: 0, k: 'danger', w: 'Seen here', x, y: lvl ? 0 : groundY(x, z), z, lvl, until: s.time + MARK.stays * 1.5 }); }
+  keep() { return { fog: this.fog, seen: this.seen, marks: this.marks, next: this.next }; }
   /** Runs from before the map kept any of this start with an empty sheet. */
-  wake(k?: ReturnType<Board['keep']>) { if (!k) return; this.seen = [...new Set([...this.seen, ...k.seen])].filter((i) => SPOTS[i]); this.marks = k.marks; this.next = k.next; }
+  wake(k?: ReturnType<Board['keep']>) { if (!k) return; if (Array.isArray(k.fog)) this.fog = this.fog.map((v, i) => v | (k.fog[i] | 0)); this.seen = [...new Set([...this.seen, ...k.seen])].filter((i) => SPOTS[i]); this.marks = k.marks; this.next = k.next; }
   update(s: Sim, dt: number) {
     if ((this.wait -= dt) > 0) return; this.wait = 0.4; const n = this.marks.length;
-    for (const p of s.players.values()) { if (p.state !== 'alive' || p.gone || p.lvl) continue; for (const i of spotsAt(p.x, p.z)) if (!this.seen.includes(i)) { this.seen.push(i); s.rev++; s.emit({ e: 'mapped', v: i, p: p.id, d: p.name }); } }
+    for (const p of s.players.values()) { if (p.state !== 'alive' || p.gone || p.lvl) continue; /* From high up you see further. */ if (this.clear(p.x, p.z, MIST.near + Math.min(70, Math.max(0, p.y - POND.y - 9) * 2.4))) s.rev++; for (const i of spotsAt(p.x, p.z)) if (!this.seen.includes(i)) { this.seen.push(i); s.rev++; s.emit({ e: 'mapped', v: i, p: p.id, d: p.name }); } }
     this.marks = this.marks.filter((m) => { if (m.until < s.time) return false; const p = m.p ? s.players.get(m.p) : null; return !m.p || !!p && (p.state === 'alive' || p.state === 'down') && !(m.k === 'flag' && !p.lvl && Math.hypot(p.x - m.x, p.z - m.z) < MARK.there); }); if (this.marks.length !== n) s.rev++;
   }
   private put(s: Sim, m: Omit<Mark, 'id'>) { this.marks.push({ ...m, id: this.next++, x: Math.round(m.x * 100) / 100, y: Math.round(m.y * 100) / 100, z: Math.round(m.z * 100) / 100 }); s.rev++; }
   /** Nobody may fill the screen of the others: a short wait between marks, and only so many at once. */
   private early(s: Sim, id: number) { if (s.time - (this.last.get(id) ?? -9) < MARK.gap) return true; this.last.set(id, s.time); return false; }
   /** Marks what somebody is looking at. Pressing again on the same thing takes the mark away. */
-  look(s: Sim, p: Player, yaw: number, pitch: number) {
-    if (this.early(s, p.id)) return; const t = aimed(s, p, yaw, pitch), mine = this.marks.filter((m) => m.p === p.id && m.k === 'look'), near = 1.5 + Math.hypot(t.x - p.x, t.z - p.z) * 0.05, same = mine.find((m) => m.lvl === t.lvl && m.w === t.w && Math.hypot(m.x - t.x, m.z - t.z) < near);
+  look(s: Sim, p: Player, yaw: number, pitch: number, k?: PingKind) {
+    if (this.early(s, p.id)) return; const t = k === 'help' ? { w: PINGS.help, x: p.x, y: p.y + 1, z: p.z, lvl: p.lvl } : aimed(s, p, yaw, pitch), mine = this.marks.filter((m) => m.p === p.id && m.k !== 'flag'), near = 1.5 + Math.hypot(t.x - p.x, t.z - p.z) * 0.05, same = mine.find((m) => m.lvl === t.lvl && m.w === t.w && Math.hypot(m.x - t.x, m.z - t.z) < near);
     if (same) { this.marks = this.marks.filter((m) => m !== same); s.rev++; return; } while (mine.length >= MARK.most) { const old = mine.shift()!; this.marks = this.marks.filter((m) => m !== old); }
-    this.put(s, { p: p.id, k: 'look', ...t, until: s.time + MARK.stays }); s.emit({ e: 'marked', p: p.id, d: t.w, x: t.x, y: t.y, z: t.z, l: t.lvl });
+    if (!k && t.w === 'The creature') k = 'danger'; else if (k && k !== 'help') t.w = t.w && k === 'loot' ? t.w : PINGS[k];
+    this.put(s, { p: p.id, k: k ?? 'look', ...t, until: s.time + MARK.stays }); s.emit({ e: 'marked', p: p.id, d: t.w, x: t.x, y: t.y, z: t.z, l: t.lvl });
   }
+  /** Takes away one of your own marks, or all of them with 0. Flags are taken down on the map. */
+  unmark(s: Sim, p: Player, id: number) { const n = this.marks.length; this.marks = this.marks.filter((m) => m.p !== p.id || (id ? m.id !== id : m.k === 'flag')); if (n !== this.marks.length) s.rev++; }
+  /** Answers somebody else's mark. */
+  coming(s: Sim, p: Player, id: number) { const m = this.marks.find((q) => q.id === id && q.p && q.p !== p.id); if (!m || this.early(s, p.id)) return; m.until = Math.max(m.until, s.time + MARK.stays); s.emit({ e: 'coming', p: p.id, d: p.name, to: m.p }); }
   /** One flag each, on the map itself. It stays until it is moved, taken away or reached. */
   flag(s: Sim, p: Player, x: number, z: number) { if (this.early(s, p.id) || reach(x, z) > EDGE + 2) return; this.unflag(s, p); this.put(s, { p: p.id, k: 'flag', w: '', x, y: groundY(x, z), z, lvl: 0, until: 1e9 }); s.emit({ e: 'marked', p: p.id, d: '', x, y: groundY(x, z), z, l: 0 }); }
   unflag(s: Sim, p: Player) { const n = this.marks.length; this.marks = this.marks.filter((m) => m.p !== p.id || m.k !== 'flag'); if (n !== this.marks.length) s.rev++; }

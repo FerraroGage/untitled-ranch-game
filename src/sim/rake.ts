@@ -171,7 +171,7 @@ export class Rake implements Body {
           const d = dist(this, at), seenNow = ps.some((q) => this.seenBy(sim, q, 0.6));
           // It waits for the moment nobody is watching: a back turned, hands busy, out of breath. Then it comes without a sound.
           this.unseen = seenNow || this.knownAge > 15 ? 0 : this.unseen + dt; const busy = p.open || p.speed < 0.3 || p.stam < 0.25;
-          if (this.unseen > 4.5 - bold * 3 && d < 16 + bold * 10 && !this.sheltered(sim, p) && this.mayHunt(sim) && this.r.chance(dt * (0.06 + bold * 0.34) * (busy ? 2.2 : 1))) { this.unseen = 0; this.beginHunt(sim, true, true); break; }
+          if (/* The first night it only follows. From the second on it strikes from behind. */ sim.night > 1 && this.unseen > 4.5 - bold * 3 && d < 16 + bold * 10 && !this.sheltered(sim, p) && this.mayHunt(sim) && this.r.chance(dt * (0.06 + bold * 0.34) * (busy ? 2.2 : 1))) { this.unseen = 0; this.beginHunt(sim, true, true); break; }
           if (seenNow && d < 26) { this.stare += dt; if (this.stare > 0.35) { /* Looked at, it slips behind something. In the open it freezes, and hopes to be a stump. */ this.stare = 0; if (this.duck(sim, p, this.r.range(4, 9))) break; if (this.r.chance(0.3)) { this.set('watch', this.r.range(2, 5)); break; } this.freeze = 1.2; } }
           if (this.freeze > 0) { this.freeze -= dt; if (seenNow) break; this.freeze = 0; }
           if (d > want + 3) this.go(sim, { x: at.x, z: at.z, lvl: at.lvl }, this.ear < 12 ? RAKE.walk * 1.7 : d > 40 ? RAKE.walk * 1.5 : RAKE.stalk, dt, false, want);
@@ -200,7 +200,7 @@ export class Rake implements Body {
           const hit = p.state === 'alive' && p.lvl === this.lvl && dist(this, p) < RAKE.reach + 0.35 && Math.abs(p.y - this.y) < 1.9; this.cooldown = RAKE.cooldown * (this.rage > 0 ? RAKE.rageHit : 1);
           if (hit) { if (p.hide >= 0) p.hide = -1; sim.hurt(p, RAKE.damage, true); this.tension = Math.min(1, this.tension + 0.12); }
           else sim.sound('rake_swipe', this.x, this.y + 1.4, this.z, 0.8, this.lvl);
-          const down = p.state !== 'alive'; if (down || this.day(sim) || (this.rage <= 0 && hit && this.r.chance(sim.night === 1 ? 0.8 : 0.34 - bold * 0.3))) { this.calm = this.r.range(7, 15) * (1.4 - bold * 0.6); this.set('retreat', 9); } else this.set('hunt', Math.max(8, 26 * bold + 8));
+          const down = p.state !== 'alive'; if (down || this.day(sim) || (this.rage <= 0 && hit && this.r.chance(sim.night === 1 ? 1 : 0.34 - bold * 0.3))) { /* The first night is there to learn on: one hit, and then room to get away. */ this.calm = this.r.range(7, 15) * (1.4 - bold * 0.6) * (sim.night === 1 ? 2.2 : 1); this.set('retreat', 9); } else this.set('hunt', Math.max(8, 26 * bold + 8));
         }
         break;
       }

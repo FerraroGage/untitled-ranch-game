@@ -5,7 +5,7 @@ export interface Perk {
   /** Forces a locked door as quietly as opening one, and leaves it whole. */ locks: boolean; /** Extra backpack spaces. */ slots: number;
   /** Share of the usual material a piece costs, rounded up. */ build: number; /** Times for chopping, digging and mining, searching, helping someone up. Below 1 is quicker. */ work: number; search: number; revive: number;
   /** How fast this one runs next to everyone else. */ pace: number; /** What healing is worth. */ heal: number;
-  /** Gets up alone, once a run. */ rises: boolean; /** Can mend a seized generator, and makes workbench things anywhere. */ fixes: boolean; anywhere: boolean;
+  /** Gets up alone, once a run. */ rises: boolean; /** Mends a seized generator cheaper and faster, and makes workbench things anywhere. */ fixes: boolean; anywhere: boolean;
   /** Meters within which the compass gives the creature away while crouched and still. */ sense: number; /** How long a hit keeps it away. */ scare: number; /** Bandages of health beyond the usual three. */ extra: number;
 }
 const PLAIN: Perk = { locks: false, slots: 0, build: 1, work: 1, search: 1, revive: 1, pace: 1, heal: 1, rises: false, fixes: false, anywhere: false, sense: 0, scare: 1, extra: 0 };
@@ -30,5 +30,5 @@ export const benchFor = (p: Perk, bench: 0 | 1 | 2): 0 | 1 | 2 => p.anywhere ? 2
 export const makeTime = (p: Perk, needs: 0 | 1 | 2, bench: 0 | 1 | 2) => needs > bench && p.anywhere ? 1.5 : 1;
 /** Getting up alone: seconds on the ground, and the share of a bandage of health it leaves. */
 export const RISE = { time: 12, health: 0.5 };
-/** Mending a seized generator. */
-export const MEND = { metal: 4, time: 8 };
+/** Mending a seized generator. Anybody can, but somebody who knows engines needs far less for it. */
+export const MEND = { metal: 6, time: 9 }, mendCost = (p: Pick<Perk, 'fixes'>) => p.fixes ? 2 : MEND.metal, mendTime = (p: Pick<Perk, 'fixes'>) => p.fixes ? 4 : MEND.time;

@@ -1,6 +1,6 @@
 import { POND, shoreAt } from '../src/sim/layout';
 import { describe, expect, it } from 'vitest';
-import { MEND, PERKS, RISE, benchFor, makeTime, perk, priceOf, workTime } from '../src/data/perks';
+import { MEND, mendTime, PERKS, RISE, benchFor, makeTime, perk, priceOf, workTime } from '../src/data/perks';
 import { CLASS_IDS, type ClassId } from '../src/data/looks';
 import { GEAR, GUNS, NO_GEAR, NO_UPGRADES, PIECES, PLAYER, RAKE, RECIPES, REFUND, UNDO, backpackSlots, costOf, type MatId, type Mats, type PieceKind } from '../src/data/balance';
 import { benches, generators, openings } from '../src/sim/layout';
@@ -61,8 +61,8 @@ describe('medic', () => {
 });
 describe('mechanic', () => {
   const at = (c: ClassId) => { const g = game(c), i = g.s.genOk.findIndex((v) => !v), q = generators[i]; g.p.x = q.x + 1; g.p.z = q.z; g.p.pouch.metal = 5; return { ...g, i }; };
-  it('repairs a seized generator for 4 metal, as loud as hammering', () => { const { s, p, i } = at('mechanic'), l = listen(s); s.command(1, { c: 'gen', id: i }); expect(s.tried.has(i)).toBe(true); s.command(1, { c: 'mend', id: i }); expect(s.genOk[i]).toBe(true); expect(p.pouch.metal).toBe(5 - MEND.metal); expect(l).toContain(27); s.command(1, { c: 'mend', id: i }); expect(p.pouch.metal).toBe(1); p.fuel = 1; s.command(1, { c: 'gen', id: i }); expect(s.genFuel[i]).toBeGreaterThan(0); expect(Sim.from(plain(s.keep())).genOk[i]).toBe(true); expect(MEND.time).toBe(8); });
-  it('nobody else can, and not without metal', () => { const a = at('scout'); a.s.command(1, { c: 'mend', id: a.i }); expect(a.s.genOk[a.i]).toBe(false); const b = at('mechanic'); b.p.pouch.metal = 3; b.s.command(1, { c: 'mend', id: b.i }); expect(b.s.genOk[b.i]).toBe(false); expect(b.p.pouch.metal).toBe(3); });
+  it('repairs a seized generator for 2 metal, as loud as hammering', () => { const { s, p, i } = at('mechanic'), l = listen(s); s.command(1, { c: 'gen', id: i }); expect(s.tried.has(i)).toBe(true); s.command(1, { c: 'mend', id: i }); expect(s.genOk[i]).toBe(true); expect(p.pouch.metal).toBe(3); expect(l).toContain(27); s.command(1, { c: 'mend', id: i }); expect(p.pouch.metal).toBe(3); p.fuel = 1; s.command(1, { c: 'gen', id: i }); expect(s.genFuel[i]).toBeGreaterThan(0); expect(Sim.from(plain(s.keep())).genOk[i]).toBe(true); expect(mendTime(PERKS.mechanic)).toBeLessThan(mendTime(PERKS.scout)); });
+  it('others need 6 metal for it, and nobody can without', () => { const a = at('scout'); a.s.command(1, { c: 'mend', id: a.i }); expect(a.s.genOk[a.i]).toBe(false); a.p.pouch.metal = MEND.metal; a.s.command(1, { c: 'mend', id: a.i }); expect(a.s.genOk[a.i]).toBe(true); const b = at('mechanic'); b.p.pouch.metal = 1; b.s.command(1, { c: 'mend', id: b.i }); expect(b.s.genOk[b.i]).toBe(false); expect(b.p.pouch.metal).toBe(1); });
   it('makes workbench things anywhere, but half as slow again', () => {
     const made = (c: ClassId, bench: boolean) => { const { s, p } = game(c); if (bench) { const b = benches.find((q) => !q.lvl)!; p.x = b.x; p.z = b.z + 0.8; p.y = b.y - 0.8; } else { p.x = 6; p.z = 60; } p.pouch.scrap = 10; p.pouch.fabric = 10; p.items.push('copper'); s.command(1, { c: 'make', k: 'medkit' }); let t = 0; for (; !p.gear.medkit && t < 40; t += 0.05) s.update(0.05); return p.gear.medkit ? t : 0; };
     expect(made('scout', false)).toBe(0); const there = made('mechanic', true), away = made('mechanic', false); expect(there).toBeCloseTo(RECIPES.medkit.time, 0); expect(away / there).toBeCloseTo(1.5, 1); expect(benchFor(PERKS.mechanic, 0)).toBe(2); expect([0, 1, 2].map((q) => benchFor(PERKS.scout, q as 0))).toEqual([0, 1, 2]); expect(makeTime(PERKS.mechanic, 0, 0)).toBe(1); expect(makeTime(PERKS.mechanic, 2, 1)).toBe(1.5); expect(makeTime(PERKS.scout, 2, 2)).toBe(1);

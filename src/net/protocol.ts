@@ -1,4 +1,5 @@
 /** Messages between devices. Everything that arrives is checked here before the game sees it. */
+import { MIST, isPing } from '../sim/board';
 import type { Line } from '../sim/fishing';
 import { MOST_PLAYERS } from '../config';
 import { BOOSTS, type Kind, GEAR, JUNK, LOOT, MATS, PIECES, RECIPES, UPGRADES, WORK, type BoostId, type GunId, type JunkId, type LootId, type MatId, type Mats, type WorkId, type RecipeId, type Gear, type GearId, type UpgradeId, type Upgrades } from '../data/balance';
@@ -28,7 +29,7 @@ export interface RakeView { x: Num; y: Num; z: Num; yaw: Num; lvl: 0 | 1; s: Num
 /** kind: 0 deer, 1 hare, 2 coyote, 3 elk, 4 fox. s: 0 grazing, 1 walking, 2 head up and frozen, 3 running away, 4 head low (only those that charge or eat bodies). */
 export interface BeastView { id: Num; kind: Kind; x: Num; z: Num; yaw: Num; s: 0 | 1 | 2 | 3 | 4 }
 export interface Fast { t: 'fast'; n: Num; seed: Num; night: Num; phase: 'day' | 'night'; pt: Num; pot: Num; sun: Num; quiet: Num; rev: Num; players: PlayerView[]; rake: RakeView; /** Animals near this player. */ beasts: BeastView[]; me: Me; over: boolean }
-export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: Drop[]; junk: Junk[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; /** Containers somebody has looked into, and how many things are still in there. */ searched: [Num, Num][]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[]; /** Generators somebody found to be seized. */ seized: Num[]; /** The bunker: whether the slit is open, and what is left at what price. */ shop: { open: boolean; list: [GearId, Num, Num][] }; /** Places somebody has been to, by number. */ seen: Num[]; /** Fishing lines: whose, where the float is, and whether a fish has it. */ lines: Line[]; /** Marks put down for each other. */ marks: Omit<Mark, 'until'>[] }
+export interface Slow { t: 'slow'; rev: Num; doors: DoorState[]; pieces: Piece[]; piles: Num[]; gens: Num[]; fires: Fire[]; drops: Drop[]; junk: Junk[]; /** Blood on the ground: x, z, how much. */ blood: [Num, Num, Num][]; notes: { id: Num; note: string; x: Num; y: Num; z: Num; lvl: 0 | 1 }[]; carcass: { x: Num; z: Num } | null; /** Containers somebody has looked into, and how many things are still in there. */ searched: [Num, Num][]; felled: Felled[]; rocks: Num[]; soil: Num[]; dead: Dead[]; /** 0 untouched, 1 tilled, 2 to 3 growing, 3 ripe. */ plots: Num[]; /** 1 has berries. */ bushes: Num[]; /** Generators somebody found to be seized. */ seized: Num[]; /** The bunker: whether the slit is open, and what is left at what price. */ shop: { open: boolean; list: [GearId, Num, Num][] }; /** Places somebody has been to, by number. */ seen: Num[]; /** The map, uncovered squares as bits. */ fog: Num[]; /** Things on power that are switched on. */ on: Num[]; /** Fishing lines: whose, where the float is, and whether a fish has it. */ lines: Line[]; /** Marks put down for each other. */ marks: Omit<Mark, 'until'>[] }
 export interface LobbyPlayer { id: Num; name: string; color: Num; look: Look; cls: ClassId; score: Num; phone: boolean; ready: boolean; /** Reached through a relay, not directly. */ relay: boolean }
 export type ToHost = { t: 'hello'; v: Num; name: string; look: Look; cls: ClassId; score: Num; phone: boolean; token: string } | { t: 'gear'; gear: Gear; up: Upgrades } | { t: 'wear'; look: Look; cls: ClassId } | { t: 'in'; list: Input[] } | { t: 'cmd'; c: Cmd } | { t: 'ping'; n: Num } | { t: 'bye' };
 /** Only the parts that changed. The first one has them all. */
@@ -46,7 +47,7 @@ export function cleanGear(v: unknown): Gear { const o = obj(v) ? v : {}; return 
 export function cleanUp(v: unknown): Upgrades { const o = obj(v) ? v : {}; return Object.fromEntries((Object.keys(UPGRADES) as UpgradeId[]).map((k) => [k, int(o[k], 0, 5) ? o[k] : 0])) as Upgrades; }
 const input = (v: unknown): v is Input => obj(v) && int(v.s) && n(v.mx, -1.01, 1.01) && n(v.mz, -1.01, 1.01) && n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) && b(v.sprint) && b(v.crouch) && n(v.dt, 0, 0.11);
 const has = (o: object, k: unknown): k is string => typeof k === 'string' && Object.hasOwn(o, k);
-const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook', 'chest', 'stow', 'scrap', 'lift', 'rack', 'mend'], plain = ['unhide', 'sell', 'trade', 'leave', 'reload', 'stop', 'close', 'unflag', 'drink', 'reel'];
+const withId = ['door', 'force', 'search', 'pile', 'log', 'hatch', 'hide', 'gen', 'note', 'revive', 'fire', 'repair', 'unbuild', 'pdoor', 'disarm', 'pickup', 'dress', 'plant', 'harvest', 'berries', 'cook', 'chest', 'stow', 'scrap', 'lift', 'rack', 'mend', 'plug', 'unmark', 'coming'], plain = ['unhide', 'sell', 'trade', 'leave', 'reload', 'stop', 'close', 'unflag', 'drink', 'reel'];
 export function validCmd(v: unknown): Cmd | null {
   if (!obj(v) || typeof v.c !== 'string') return null; const c = v.c;
   if (c === 'cast') return n(v.x, -HALF, HALF) && n(v.z, -HALF, HALF) ? { c, x: v.x, z: v.z } : null;
@@ -58,7 +59,7 @@ export function validCmd(v: unknown): Cmd | null {
   if (c === 'stash') return int(v.id) && (v.w === 'mat' ? has(MATS, v.k) : v.w === 'loot' ? has(LOOT, v.k) : v.w === 'gear' && has(GEAR, v.k)) && int(v.n, -999, 999) && v.n !== 0 ? { c, id: v.id, w: v.w, k: v.k, n: v.n } : null;
   if (c === 'make') return typeof v.k === 'string' && Object.hasOwn(RECIPES, v.k) ? { c, k: v.k as RecipeId } : null;
   if (c === 'work') return typeof v.k === 'string' && Object.hasOwn(WORK, v.k) && int(v.id, 0, 1e5) ? { c, k: v.k as WorkId, id: v.id } : null;
-  if (c === 'mark') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'flag') return n(v.x, -HALF, HALF) && n(v.z, -HALF, HALF) ? { c, x: v.x, z: v.z } : null;
+  if (c === 'mark') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) && (v.k === undefined || isPing(v.k)) ? { c, yaw: v.yaw, pitch: v.pitch, ...(isPing(v.k) ? { k: v.k } : {}) } : null; if (c === 'flag') return n(v.x, -HALF, HALF) && n(v.z, -HALF, HALF) ? { c, x: v.x, z: v.z } : null;
   if (c === 'hold') return int(v.h, 0, 8) ? { c, h: v.h as 0 } : null; if (c === 'shoot') return n(v.yaw, -1e4, 1e4) && n(v.pitch, -1.6, 1.6) ? { c, yaw: v.yaw, pitch: v.pitch } : null; if (c === 'board') return int(v.id) && int(v.t, 0, 2) ? { c, id: v.id, t: v.t as 0 } : null;
   if (c === 'swap') return int(v.id) && typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) ? { c, id: v.id, k: v.k as 'wall', t: v.t as 0 } : null;
   if (c === 'build') return typeof v.k === 'string' && Object.hasOwn(PIECES, v.k) && int(v.t, 0, 2) && int(v.gx, -130, 130) && int(v.gz, -130, 130) && int(v.gy, 0, 3) && int(v.r, 0, 3) ? { c, k: v.k as 'wall', t: v.t as 0, gx: v.gx, gz: v.gz, gy: v.gy, r: v.r } : null;
@@ -105,8 +106,10 @@ const PARTS_OF: Record<string, (q: unknown) => boolean> = {
   blood: (q) => list(q, 200, (v) => Array.isArray(v) && v.length === 3 && n(v[0], -500, 500) && n(v[1], -500, 500) && n(v[2], 0, 9)),
   plots: (q) => list(q, plots.length, (v) => n(v, 0, 3)) && (q as unknown[]).length === plots.length,
   seen: (q) => list(q, SPOTS.length, (v) => int(v, 0, SPOTS.length - 1)),
+  fog: (q) => list(q, MIST.n, (v) => int(v, -2147483648, 2147483647)) && (q as unknown[]).length === MIST.n,
+  on: (q) => list(q, 20, (v) => int(v, 0, 99)),
   lines: (q) => list(q, 8, (m) => int(m.id) && n(m.x, -HALF, HALF) && n(m.z, -HALF, HALF) && int(m.b, 0, 1)),
-  marks: (q) => list(q, 40, (m) => pos(m) && int(m.id) && int(m.p) && ['look', 'flag', 'caught'].includes(m.k) && str(m.w, 24)),
+  marks: (q) => list(q, 40, (m) => pos(m) && int(m.id) && int(m.p) && (['look', 'flag', 'caught'].includes(m.k) || isPing(m.k)) && str(m.w, 24)),
   bushes: (q) => list(q, bushes.length, (v) => int(v, 0, 1)) && (q as unknown[]).length === bushes.length,
   seized: (q) => list(q, 20, (v) => int(v, 0, 99)),
   shop: (q) => obj(q) && b(q.open) && list(q.list, 60, (w) => Array.isArray(w) && w.length === 3 && typeof w[0] === 'string' && Object.hasOwn(GEAR, w[0]) && int(w[1], 0, 99) && int(w[2], 0, 1e5)),

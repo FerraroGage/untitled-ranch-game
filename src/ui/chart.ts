@@ -1,7 +1,8 @@
 /** The map on paper. One drawing serves the big sheet and the small round map, so they always agree. Nothing here knows about the page around it. */
-import { BUILDINGS, DOCK, EDGE_LINE, FENCES, GAPS, GARDEN, FIELD, GRAVES, HALF, POND, RAILS, REGIONS, ROAD, TRACKS, waymarks } from '../sim/layout';
+import { BUILDINGS, DOCK, EDGE, reach, EDGE_LINE, FENCES, GAPS, GARDEN, FIELD, GRAVES, HALF, POND, RAILS, REGIONS, ROAD, TRACKS, waymarks } from '../sim/layout';
 import { SPOTS, regionSpot, type Spot, type SpotKind } from '../sim/spots';
-import { clamp } from '../core/rng';
+import { clamp, noise2, smooth } from '../core/rng';
+import { MIST, type PingKind } from '../sim/board';
 import { survey, type P2 } from './survey';
 /** What part of the valley is on the sheet: the spot in the middle, pixels for a meter, and the size of the sheet. */
 export interface View { x: number; z: number; s: number; w: number; h: number }
@@ -29,11 +30,11 @@ const paths = new Map<string, Path2D>(), path = (d: string) => { let p = paths.g
 export function art(c: C, k: SpotKind, x: number, y: number, z: number, pencil = false) { const A = ART[k]; if (!A) return; c.save(); c.translate(x, y); c.scale(z, z); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = pencil ? 1 : 1.5; if (pencil) c.globalAlpha *= 0.5; if (A.f) { c.fillStyle = PAPER; c.fill(path(A.f)); c.stroke(path(A.f)); } if (A.l) c.stroke(path(A.l)); if (A.k && !pencil) { c.fillStyle = INK; c.fill(path(A.k)); } c.restore(); }
 export const artSize = (k: SpotKind) => { const A = ART[k]; return A ? [A.w, A.h] as const : [0, 0] as const; };
 /** Things that move or change, with the same shape and color wherever they are shown. x and y are the middle. */
-export type Glyph = 'box' | 'out' | 'shut' | 'pal' | 'look' | 'flag' | 'caught';
+export type Glyph = 'box' | 'out' | 'shut' | 'pal' | 'look' | 'flag' | 'caught' | PingKind;
 export function glyph(c: C, k: Glyph, x: number, y: number, r: number, color: string, edge = '#14120e') {
   c.lineWidth = Math.max(1.3, r * 0.3); c.strokeStyle = edge; c.fillStyle = color; c.lineJoin = 'round'; c.beginPath();
-  if (k === 'pal' || k === 'out' || k === 'shut') c.arc(x, y, r, 0, 7); else if (k === 'box') c.rect(x - r * 0.88, y - r * 0.88, r * 1.76, r * 1.76); else if (k === 'look') { c.moveTo(x, y - r * 1.3); c.lineTo(x + r * 1.15, y); c.lineTo(x, y + r * 1.3); c.lineTo(x - r * 1.15, y); c.closePath(); } else if (k === 'caught') { c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.25, y + r); c.lineTo(x - r * 1.25, y + r); c.closePath(); } else { c.moveTo(x, y); c.lineTo(x, y - r * 2.4); c.lineTo(x + r * 1.8, y - r * 1.7); c.lineTo(x, y - r); }
-  c.stroke(); c.fill(); if (k === 'shut') { c.strokeStyle = '#fff'; c.lineWidth = r * 0.42; c.beginPath(); c.moveTo(x - r * 0.45, y); c.lineTo(x + r * 0.45, y); c.stroke(); } if (k === 'caught') { c.strokeStyle = edge; c.lineWidth = r * 0.36; c.beginPath(); c.moveTo(x, y - r * 0.45); c.lineTo(x, y + r * 0.2); c.moveTo(x, y + r * 0.6); c.lineTo(x, y + r * 0.62); c.stroke(); }
+  if (k === 'pal' || k === 'out' || k === 'shut') c.arc(x, y, r, 0, 7); else if (k === 'box') c.rect(x - r * 0.88, y - r * 0.88, r * 1.76, r * 1.76); else if (k === 'look') { c.moveTo(x, y - r * 1.3); c.lineTo(x + r * 1.15, y); c.lineTo(x, y + r * 1.3); c.lineTo(x - r * 1.15, y); c.closePath(); } else if (k === 'caught' || k === 'danger') { c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.25, y + r); c.lineTo(x - r * 1.25, y + r); c.closePath(); } else if (k === 'go') { for (const [a, b] of [[-0.45, -1.4], [0.45, -1.4], [0.45, 0], [1.25, 0], [0, 1.35], [-1.25, 0], [-0.45, 0]]) c.lineTo(x + a * r, y + b * r); c.closePath(); } else if (k === 'help') { const w = 0.42, l = 1.25; for (const [a, b] of [[-w, -l], [w, -l], [w, -w], [l, -w], [l, w], [w, w], [w, l], [-w, l], [-w, w], [-l, w], [-l, -w], [-w, -w]]) c.lineTo(x + a * r, y + b * r); c.closePath(); } else if (k === 'loot') { c.moveTo(x - r * 0.6, y - r * 1.25); c.lineTo(x + r * 0.6, y - r * 1.25); c.lineTo(x + r * 0.3, y - r * 0.5); c.quadraticCurveTo(x + r * 1.7, y + r * 1.2, x, y + r * 1.2); c.quadraticCurveTo(x - r * 1.7, y + r * 1.2, x - r * 0.3, y - r * 0.5); c.closePath(); } else { c.moveTo(x, y); c.lineTo(x, y - r * 2.4); c.lineTo(x + r * 1.8, y - r * 1.7); c.lineTo(x, y - r); }
+  c.stroke(); c.fill(); if (k === 'shut') { c.strokeStyle = '#fff'; c.lineWidth = r * 0.42; c.beginPath(); c.moveTo(x - r * 0.45, y); c.lineTo(x + r * 0.45, y); c.stroke(); } if (k === 'caught' || k === 'danger') { c.strokeStyle = edge; c.lineWidth = r * 0.36; c.beginPath(); c.moveTo(x, y - r * 0.45); c.lineTo(x, y + r * 0.2); c.moveTo(x, y + r * 0.6); c.lineTo(x, y + r * 0.62); c.stroke(); }
 }
 // ---- the land
 let washes: { key: string; cv: HTMLCanvasElement } | null = null;
@@ -44,7 +45,17 @@ function washed(seen: Set<number>): HTMLCanvasElement {
   for (let k = 0; k < S.reg.length; k++) { const g = S.reg[k]; if (g === 255) continue; const on = key[g] === '1' ? 1 : 0.42, wood = S.wood[k] * 0.62 * on, sh = S.shade[k], dark = Math.max(0, sh) * 0.62 * (0.55 + 0.45 * on), lit = Math.max(0, -sh) * 0.5, burnt = g === 2, a = Math.max(wood, dark, lit), o = k * 4; if (a <= 0.004) continue; const sum = wood + dark + lit, R = (wood * (burnt ? 112 : 92) + dark * 66 + lit * 246) / sum, G = (wood * (burnt ? 98 : 106) + dark * 52 + lit * 240) / sum, B = (wood * (burnt ? 84 : 62) + dark * 36 + lit * 214) / sum; d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = (1 - (1 - wood) * (1 - dark) * (1 - lit)) * 255; }
   c.clearRect(0, 0, S.n, S.n); c.putImageData(im, 0, 0); washes = { key, cv }; return cv;
 }
-export interface Look { seen: Set<number>; /** The small round map: heavier lines, no fine detail, and nothing that looks wrong upside down. */ mini?: boolean; /** A picture of paper, once it has loaded. */ sheet?: CanvasImageSource | null }
+// ---- the part nobody has walked yet
+let veil: { key: string; cv: HTMLCanvasElement } | null = null; const VEIL = 200;
+/** Is this spot still covered? */
+export function covered(fog: readonly number[] | undefined, x: number, z: number) { if (!fog) return false; const i = Math.floor(x / MIST.cell + MIST.n / 2), j = Math.floor(z / MIST.cell + MIST.n / 2); return !(i >= 0 && j >= 0 && i < MIST.n && j < MIST.n && fog[j] >> i & 1); }
+/** Blank paper over the land, with a soft ragged edge. One small picture, drawn again only when somebody has been somewhere new. Ends at the edge of the valley. */
+export function mist(fog: readonly number[]) {
+  const key = fog.join(); if (veil?.key === key) return veil.cv; const cv = veil?.cv ?? tools.canvas(VEIL, VEIL), c = cv.getContext('2d')!, d = c.createImageData(VEIL, VEIL), at = (i: number, j: number) => i < 0 || j < 0 || i >= MIST.n || j >= MIST.n || !(fog[j] >> i & 1) ? 1 : 0;
+  for (let v = 0; v < VEIL; v++) for (let u = 0; u < VEIL; u++) { const x = ((u + 0.5) / VEIL * 2 - 1) * HALF, z = ((v + 0.5) / VEIL * 2 - 1) * HALF, out = reach(x, z) - EDGE; if (out > 3) continue; const w = (noise2(x / 9, z / 9, 5) - 0.5) * 0.9, a = x / MIST.cell + MIST.n / 2 - 0.5 + w, b = z / MIST.cell + MIST.n / 2 - 0.5 + w * 0.8, i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, k = (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q, f = smooth(0.25, 0.7, k) * smooth(3, -1, out); if (f <= 0) continue; const n = 1 - noise2(x / 26, z / 26, 11) * 0.16, o = (v * VEIL + u) * 4; d.data[o] = 168 * n; d.data[o + 1] = 149 * n; d.data[o + 2] = 112 * n; d.data[o + 3] = f * 250; }
+  c.putImageData(d, 0, 0); veil = { key, cv }; return cv;
+}
+export interface Look { seen: Set<number>; /** What is still covered. */ fog?: readonly number[]; /** The small round map: heavier lines, no fine detail, and nothing that looks wrong upside down. */ mini?: boolean; /** A picture of paper, once it has loaded. */ sheet?: CanvasImageSource | null }
 const inside = (V: View, m: number) => { const a = V.w / 2 / V.s + m, b = V.h / 2 / V.s + m; return (x: number, z: number) => Math.abs(x - V.x) < a && Math.abs(z - V.z) < b; };
 /** Everything printed on the sheet, except names. */
 export function drawLand(c: C, V: View, o: Look) {
@@ -102,7 +113,7 @@ export function room(p: Put, V: View, x: number, y: number, bw: number, bh: numb
 }
 /** Small drawings and names for every place, laid out so that nothing covers anything else. */
 export function drawNames(c: C, V: View, o: Look & { finds?: { x: number; z: number; kind: string }[]; /** Is the gate open? */ open?: boolean; /** How big names are: 1 on a phone, more on a large screen. */ big?: number; /** Parts of the sheet something else lies on. */ keep?: Box[] }): Put {
-  const [X, Y] = at(V), s = V.s, big = o.big ?? 1, z = clamp(0.56 + s * 0.2, 0.68, 1.12) * big, put: Put = { words: [], solid: [...o.keep ?? []] }, on = (x: number, y: number, m = 0) => x > -m && y > -m && x < V.w + m && y < V.h + m, order = SPOTS.filter((q) => q.k !== 'region').sort((a, b) => a.rank - b.rank || a.id - b.id), done: { q: Spot; b: Box }[] = [];
+  const [X, Y] = at(V), s = V.s, big = o.big ?? 1, z = clamp(0.56 + s * 0.2, 0.68, 1.12) * big, put: Put = { words: [], solid: [...o.keep ?? []] }, on = (x: number, y: number, m = 0) => x > -m && y > -m && x < V.w + m && y < V.h + m, order = SPOTS.filter((q) => q.k !== 'region' && !covered(o.fog, q.x, q.z)).sort((a, b) => a.rank - b.rank || a.id - b.id), done: { q: Spot; b: Box }[] = [];
   c.save(); c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
   // Drawings first, the most important ones before the rest. One that has no room is left out: the building itself is still there.
   for (const q of order) {

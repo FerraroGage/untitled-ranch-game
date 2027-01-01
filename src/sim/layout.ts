@@ -174,6 +174,12 @@ for (const b of BUILDINGS) b.y = groundY(b.x, b.z) + 0.16;
 export const buildingAt = (x: number, z: number, m = 0) => BUILDINGS.find((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
 
 export const boxes: Box[] = [], openings: Opening[] = [], props: Prop[] = [], containers: Container[] = [], hides: Hide[] = [], piles: Pile[] = [], generators: Generator[] = [], lamps: Lamp[] = [], noteSpots: NoteSpot[] = [], trees: Tree[] = [];
+/** Something that runs on power: which generator feeds it, and where you use it. */
+export type PlugKind = 'stove' | 'charger' | 'tv' | 'radio' | 'tools';
+export interface Plug { id: number; k: PlugKind; x: number; y: number; z: number; gen: number; b: number }
+export const plugs: Plug[] = [];
+/** Rooms with an electric heater: the building, by generator. */
+export const HEATED: Record<number, number> = { 0: 0, 2: 2, 4: 9 };
 export const hatches: Hatch[] = [
   { id: 0, name: 'Barn hatch', ax: 50, az: 11.6, bx: 48, bz: 10 },
   { id: 1, name: 'Shed hatch', ax: 79, az: -69, bx: 76, bz: -68 },
@@ -246,6 +252,7 @@ const hide = (name: string, x: number, z: number, ex: number, ez: number) => hid
 const pile = (mat: Pile['mat'], x: number, z: number, amount: number) => piles.push({ id: piles.length, mat, x: ctxX + x, z: ctxZ + z, y: ctxY ?? groundY(ctxX + x, ctxZ + z), lvl: ctxL, amount });
 const gen = (name: string, x: number, z: number) => { put('portable_generator', x, z); generators.push({ id: generators.length, name, x: ctxX + x, y: ctxY ?? groundY(ctxX + x, ctxZ + z), z: ctxZ + z, b: ctxB }); };
 const lamp = (x: number, z: number, h: number, g: number, kind: Lamp['kind'] = 'bulb') => lamps.push({ x: ctxX + x, z: ctxZ + z, y: (ctxY ?? groundY(ctxX + x, ctxZ + z)) + h, b: ctxB, gen: g, kind });
+const plug = (k: PlugKind, x: number, z: number, h: number, g: number) => plugs.push({ id: plugs.length, k, x: ctxX + x, y: (ctxY ?? 0) + h, z: ctxZ + z, gen: g, b: ctxB });
 const note = (x: number, z: number, h: number) => noteSpots.push({ x: ctxX + x, z: ctxZ + z, y: (ctxY ?? groundY(ctxX + x, ctxZ + z)) + h, lvl: ctxL, b: ctxB });
 
 // Farmhouse. South-west room: parlor. North-west: bedroom. East: kitchen.
@@ -256,24 +263,24 @@ put('round_wooden_table_01', 3.9, 0.7); put('painted_wooden_stool', 3.1, 1.9); p
 hide('Under the bed', -5.4, -3.8, -4.2, -2.6); hide('Inside the cabinet', -0.35, -4.4, -0.35, -3.5);
 lamp(-3, 2, 2.6, 0); lamp(3.8, 0.6, 2.6, 0); lamp(-3, -2.8, 2.6, 0); note(3.7, 1, 1.03); note(-4.7, 2.4, 0.57);
 for (const px of [-3.3, 0.3]) boxes.push({ x0: ctxX + px - 0.07, x1: ctxX + px + 0.07, z0: ctxZ + 6.9 - 0.07, z1: ctxZ + 6.9 + 0.07, y0: BUILDINGS[0].y - 0.5, y1: BUILDINGS[0].y + 2.4, lvl: 0, mat: 'post', see: true });
-gen('House generator', 8.2, -3.4); pile('scrap', 8.4, 1.6, 22); pile('wood', -8.2, 2, 26); pile('fuel', 8.3, -1.9, 2);
+gen('House generator', 8.2, -3.4); plug('stove', 6.1, 3.2, 0.9, 0); plug('tv', -4.4, 2.3, 0.8, 0); plug('charger', 4.35, 1.05, 1.04, 0); pile('scrap', 8.4, 1.6, 22); pile('wood', -8.2, 2, 26); pile('fuel', 8.3, -1.9, 2);
 // Barn.
 at(1);
 put('covered_car', 0.4, 3.6, 1, { loot: true }); put('wooden_crate_02', -7.8, 4.9, 0, { loot: true }); put('Barrel_01', -6.4, 5.3); put('Barrel_02', -5.8, 4.9, 0, { loot: true }); put('barrel_03', 7.9, -4.9); put('metal_tool_chest', 8.2, -3.4, 1, { loot: true }); put('steel_frame_shelves_01', 5.4, -5.5, 0, { loot: true });
 put('wooden_crate_01', -4.4, -5.3, 0, { loot: true }); put('wooden_crate_02', -7.6, -5.2, 0, { loot: true }); put('wooden_bucket_01', -3.6, -4.9); put('small_lpg_tank', 7.9, 5.3); put('wooden_axe', -3.4, 5.72, 0, { dy: 0.05, solid: false });
 hide('In the hay', -6, -4, -4.4, -3.6); lamp(0, 0, 4.1, 1); lamp(-6, 0, 4.1, 1); lamp(9.7, 0, 3.8, 1, 'flood'); note(5.4, -5.3, 1.0);
-gen('Barn generator', 7.4, -7.2); pile('wood', -6, 7.6, 34); pile('metal', 10.6, 4, 12); pile('fuel', 8.6, -7.2, 2); pile('scrap', -10.6, -4, 24);
+gen('Barn generator', 7.4, -7.2); plug('charger', 8.2, -3.15, 0.67, 1); pile('wood', -6, 7.6, 34); pile('metal', 10.6, 4, 12); pile('fuel', 8.6, -7.2, 2); pile('scrap', -10.6, -4, 24);
 // Bunkhouse.
 at(2);
 put('GothicBed_01', -6.5, -2.2); put('GothicBed_01', -3.8, -2.2); put('GothicBed_01', -1, -2.2); put('drawer_cabinet', -4.6, 3.1, 2, { loot: true }); put('cardboard_box_01', -1.2, 3, 0, { loot: true }); put('barrel_stove', 0.9, 2.6); put('wooden_table_02', 4.6, -0.2); put('painted_wooden_stool', 4.4, 0.8); put('Shelf_01', 6.3, -3.2, 0, { loot: true }); put('wooden_crate_01', 3.4, 3.1, 0, { loot: true }); put('vintage_cabinet_01', 5.8, 3, 2, { loot: true });
 hide('Under a bunk', -3.8, -2.2, -2.4, -0.4); hide('Inside the cabinet', 5.8, 3, 5.8, 2); lamp(-3, 0, 2.5, 2); lamp(4.6, 0, 2.5, 2); note(4.6, -0.1, 0.82); note(-4.6, 3, 1.9);
-gen('Bunkhouse generator', -1, 5.4); pile('scrap', 6, -5.4, 20); pile('wood', 8.6, -3, 22); pile('fuel', 0.4, 5.4, 1);
+gen('Bunkhouse generator', -1, 5.4); plug('charger', 2.05, 2.3, 1.2, 2); pile('scrap', 6, -5.4, 20); pile('wood', 8.6, -3, 22); pile('fuel', 0.4, 5.4, 1);
 // Machine shed.
 at(3);
 put('old_drill_press', -6.2, -4.2); put('metal_tool_chest', -4.8, -4.6, 0, { loot: true }); put('steel_frame_shelves_01', -2.8, -4.6, 0, { loot: true }); put('WoodenTable_01', 0.4, -4.5); put('bench_vice_01', 0.9, -4.4, 0, { dy: 0.55 }); put('Barrel_01', -6.4, 4.2); put('barrel_03', -5.6, 4.4, 0, { loot: true }); put('wooden_crate_02', 5.4, -4.5, 0, { loot: true }); put('drawer_cabinet', 6.5, 1.8, 3, { loot: true }); put('small_lpg_tank', 1.9, 4.4); put('Drill_01', 0.1, -4.4, 0, { dy: 0.55, solid: false });
 hide('Behind the shelves', 6.2, -2.6, 5, -1.6); lamp(-2, 0, 3.2, 3); lamp(4.8, 0, 3.2, 3); lamp(-3, 5.4, 3.2, 3, 'flood'); note(0.2, -4.3, 0.57);
 boxes.push({ x0: ctxX - 2.48, x1: ctxX - 0.52, z0: ctxZ + 0.62, z1: ctxZ + 1.9, y0: BUILDINGS[3].y, y1: BUILDINGS[3].y + 1.55, lvl: 0, mat: 'prop', b: 3, see: true });
-gen('Shed generator', 8.6, 3); pile('metal', -9, 2, 20); pile('metal', -8.8, -1, 14); pile('scrap', 3, 7, 26); pile('fuel', 8.6, 1.6, 3);
+gen('Shed generator', 8.6, 3); plug('tools', -6.2, -4.2, 0.95, 3); plug('charger', 0, -4.55, 0.57, 3); pile('metal', -9, 2, 20); pile('metal', -8.8, -1, 14); pile('scrap', 3, 7, 26); pile('fuel', 8.6, 1.6, 3);
 // Pump house, water tower, well.
 at(4);
 put('steel_frame_shelves_01', 1.6, -1.8, 0, { loot: true }); put('power_box_01', -2, -1.8); put('metal_tool_chest', -1.9, 1.7, 0, { loot: true }); lamp(0, 0, 2.3, 3); note(1.6, -1.7, 1.0);
@@ -312,8 +319,8 @@ outside(0.55); pile('wood', 45, -163.5, 40); pile('scrap', 60.5, -168, 18); pile
 // Ranger cabin: the radio room with a desk under the window, and a small room to sleep in.
 at(9);
 put('wooden_table_02', -1.6, 2.75); put('vintage_radio_transceiver', -1.6, 2.75, 0, { dy: 0.8 }); put('painted_wooden_stool', -1.5, 1.75); put('electric_stove', -3.95, -2.9, 0, { loot: true }); put('Shelf_01', -2.4, -3.05, 0, { loot: true }); put('barrel_stove', 0.7, -2.7); put('ArmChair_01', -3.8, 2.4, 1);
-put('GothicBed_01', 3.6, -2.15); put('drawer_cabinet', 2.3, 3, 2, { loot: true }); put('metal_toolbox', 4.1, 2.9, 0, { loot: true }); hide('Under the bed', 3.6, -2.15, 2.4, -0.9); lamp(-1.6, 0, 2.4, 4); lamp(3, 0.4, 2.4, 4); lamp(-5.1, -0.4, 2.2, 4); note(-2.1, 2.8, 0.82);
-gen('Cabin generator', 2.4, -4.6); pile('fuel', 1.2, -4.5, 2); pile('wood', 5.6, 1, 24); pile('scrap', 5.5, -1.6, 14);
+put('GothicBed_01', 3.6, -2.15); put('drawer_cabinet', 2.3, 3, 2, { loot: true }); put('metal_toolbox', 4.1, 2.9, 0, { loot: true }); hide('Under the bed', 3.6, -2.15, 2.4, -0.9); lamp(-1.6, 0, 2.4, 4); lamp(3, 0.4, 2.4, 4); lamp(-5.1, -0.4, 2.3, 4, 'flood'); note(-2.1, 2.8, 0.82);
+gen('Cabin generator', 2.4, -4.6); plug('radio', -1.6, 2.75, 0.95, 4); plug('stove', -3.95, -2.9, 0.9, 4); plug('charger', -1.1, 2.9, 0.82, 4); pile('fuel', 1.2, -4.5, 2); pile('wood', 5.6, 1, 24); pile('scrap', 5.5, -1.6, 14);
 at(8);
 put('Shelf_01', -1.5, -2.1, 0, { loot: true }); put('Shelf_01', -0.3, -2.1, 0, { loot: true }); put('wooden_crate_01', -1.3, 1.9, 0, { loot: true }); put('wooden_bucket_01', 0.2, 2.05); put('Barrel_02', 1.4, -1.9);
 hide('Behind the barrel', 1.45, -1.3, 0.6, -0.7);

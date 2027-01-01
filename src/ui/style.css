@@ -240,3 +240,7 @@ h4{font:600 16px/1.15 Con,sans-serif;margin:12px 0 6px;color:var(--dim);display:
 @media (max-height:300px){.home ol{grid-template-columns:repeat(3,1fr)}.home li{gap:8px;font-size:13px;line-height:1.2}.home li i{width:34px;height:34px}}
 .touch .crew-hud:has(>:nth-child(5)){display:grid;grid-template-columns:auto auto;gap:1px 10px;font-size:12px}
 .touch .crew-hud:has(>:nth-child(7)){grid-template-columns:auto auto auto}
+
+.strip .tops button.apart{display:flex;align-items:center;gap:6px}.strip .tops .apart svg{width:20px;height:20px;margin:0}.strip .tops .apart kbd{font-size:13px;padding:0 5px}.strip .tops .apart.on{background:#a82c20;color:#fff}
+#pad [data-p=remove]{color:#ffb9a6}#pad [data-p=remove].on{background:#a82c20;color:#fff;transform:none}#pad [data-p=build].out{background:#efe9dc;color:#15130f}
+.wheel button i{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:600 13px Bar,sans-serif;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000;color:#f1eadb}

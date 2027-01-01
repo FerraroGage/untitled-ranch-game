@@ -23,7 +23,7 @@ export const CLASSES: Record<ClassId, { name: string; can: string; plus: string;
   hand: { name: 'Ranch hand', can: 'Builds with 25% less material', plus: 'One more bandage of health, and chops, digs and mines 40% faster', but: 'Pieces are not stronger' },
   scout: { name: 'Scout', can: 'Runs 5% faster', plus: 'Searches 40% faster', but: 'Normal stamina, and a hunting creature is still faster' },
   medic: { name: 'Medic', can: 'Gets up alone once per run, even with nobody around', plus: 'Helps people up twice as fast, bandages heal 50% more', but: 'Getting up takes 12 seconds and uses a bandage' },
-  mechanic: { name: 'Mechanic', can: 'Repairs seized generators for 4 metal', plus: 'Makes workbench items anywhere', but: 'Repairs are loud, and work without a bench takes 50% longer' },
+  mechanic: { name: 'Mechanic', can: 'Repairs seized generators for 2 metal, twice as fast', plus: 'Makes workbench items anywhere', but: 'Repairs are loud, and work without a bench takes 50% longer' },
   hunter: { name: 'Hunter', can: 'Crouched and still, the compass shows where the creature is within 30 m', plus: 'Hits keep it away 30% longer', but: 'Never shows how far it is' },
 };
 export const cleanClass = (v: unknown): ClassId => CLASS_IDS.includes(v as ClassId) ? v as ClassId : 'caretaker';

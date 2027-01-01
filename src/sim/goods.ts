@@ -2,7 +2,7 @@
 import { fullHealth } from '../data/perks';
 import { breath, ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
-import { BUILDINGS, CLEARINGS, DROPBOX, EXITS, FENCE, START, benches, buildingAt, containers, groundY, hatches, openings, pondEdge, reach, slope, waterDepth, type Box, type Level } from './layout';
+import { BUILDINGS, CLEARINGS, DROPBOX, EXITS, FENCE, START, benches, buildingAt, containers, groundY, hatches, openings, plugs, pondEdge, reach, slope, waterDepth, type Box, type Level } from './layout';
 import { Vector3 } from 'three';
 import { addLoot, addMaterial, slotsUsed, type Pouch } from './backpack';
 import { type Build, type Piece, cellCenter } from './building';
@@ -192,7 +192,9 @@ export function landArrow(sim: Sim, p: Player, yaw: number, pitch: number, range
 
 // ---- shared with the screen --------------------------------------------------------------------------------------
 /** How good the nearest workbench is: 0 none, 1 one of the worn-out ones on the ranch, 2 one that somebody built. */
-export function atBench(build: Build, x: number, z: number, lvl: number): BenchLevel {
+/** fuel: what is left in each generator. The machines in the shed do the work of a workbench while they have power. */
+export function atBench(build: Build, x: number, z: number, lvl: number, fuel: readonly number[] = []): BenchLevel {
+  if (!lvl && plugs.some((q) => q.k === 'tools' && fuel[q.gen] > 0 && Math.hypot(q.x - x, q.z - z) < 3.4)) return 2;
   if (!lvl) { const gx = Math.floor(x / 2), gz = Math.floor(z / 2); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { if (build.at('workbench', gx + i, gz + j, 0)?.k !== 'workbench') continue; const [cx, cz] = cellCenter(gx + i, gz + j); if (Math.hypot(cx - x, cz - z) < 3) return 2; } } return benches.some((b) => b.lvl === lvl && Math.hypot(b.x - x, b.z - z) < 3) ? 1 : 0;
 }
 export interface Lack { k: string; what: 'mat' | 'loot' | 'gear'; have: number; need: number }

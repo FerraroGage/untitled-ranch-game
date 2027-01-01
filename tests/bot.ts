@@ -27,6 +27,6 @@ export function playNight(seed: number, night: number, bot: Bot, light = false) 
 
 
 export const seeds = [1, 2, 3, 4, 5, 6];
-export const run = (n: number, b: Bot, l = false) => seeds.map((s) => playNight(s * 31, n, b, l));
+export const run = (n: number, b: Bot, l = false, of = seeds) => of.map((s) => playNight(s * 31, n, b, l));
 export const avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 export const report = (name: string, rs: ReturnType<typeof run>) => { const t: Record<string, number> = {}; rs.forEach((r) => Object.entries(r.time).forEach(([k, v]) => { t[k] = Math.round((t[k] ?? 0) + v / rs.length); })); console.log(name, 'died', rs.filter((r) => r.dead).length + '/' + rs.length, 'hits', avg(rs.map((r) => r.hits)).toFixed(1), 'firstHit', rs.map((r) => Math.round(r.first)).join(','), 'closest', avg(rs.map((r) => r.closest)).toFixed(1), 'heard', rs.map((r) => Math.round(r.heard)).join(','), 'saw', rs.map((r) => Math.round(r.sawAt)).join(','), 'quiet', Math.round(avg(rs.map((r) => r.quietMax))), 'worst ms', Math.max(...rs.map((r) => r.worst)).toFixed(0), JSON.stringify(t)); };
