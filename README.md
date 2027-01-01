@@ -12,7 +12,7 @@ A first-person survival horror game for one to four people. You take a caretaker
 |---|---|
 | Windows | [Download the .exe](https://github.com/FerraroGage/untitled-ranch-game/releases/latest/download/UntitledRanchGame-Windows-x64.exe) and open it. It is not signed, so Windows may warn you. Choose More info, then Run anyway. |
 | Android 8 or newer | [Download the .apk](https://github.com/FerraroGage/untitled-ranch-game/releases/latest/download/UntitledRanchGame-Android.apk), open it, and allow installs from your browser when asked. |
-| iPhone and iPad | Open the [game](https://ferrarogage.github.io/untitled-ranch-game/) in Safari, tap Share, then Add to Home Screen. |
+| iPhone and iPad | Open the [game](https://ferrarogage.github.io/untitled-ranch-game/) in Safari, tap Share, then Add to Home Screen. Safari cannot show a web page full screen, but the Home Screen game is. The game shows you how the first time. It keeps its own save there; Settings can move yours over. |
 | Anything else | Play in a browser with WebGL 2. After the first visit it also works offline. |
 
 All versions play together. The Windows and Android versions update themselves from v1.5.0 on, and your progress stays on the device. On an old or slow device, choose Lowest under Settings, Picture quality. If games make you feel sick, turn down Camera movement in the same place.
@@ -29,9 +29,9 @@ Your health is three bandages. Each hit from the creature takes one. A long fall
 
 Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood from trees, scrap from soft soil, metal from rusty boulders. Every swing can be heard.
 
-Beyond the fence are woods, clearings and two mountains. Deer, hares and elk feed there, foxes hunt there, coyotes come out at dusk, berries grow there, and you can hunt, plant potatoes and cook over a fire. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
+Beyond the fence are woods, clearings and two mountains. Deer, hares and elk feed there, foxes hunt there, coyotes come out at dusk, berries grow there, and you can hunt, plant potatoes and cook over a campfire or a stove. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
-Pick an outfit and one of six classes at the campfire before you go in. Each class can do one thing nobody else can. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs to spikes and lanterns, or strengthen what already stands.
+Pick an outfit and one of six classes at the campfire before you go in. Each class can do one thing nobody else can. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs and log gates to rain barrels and barbed wire, or strengthen what already stands. Take apart marks what you look at in red and removes it.
 
 Guns drive it off if you hit. If you miss, everything in the valley knows where you are, and your ears ring. Scrap makes bandages, flares and rattle cans that lure it away. The workbenches make batteries and ammunition, and can mend an old rifle if you find one.
 
@@ -55,7 +55,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Quick wheel: heal, eat, light, throw | Hold Z and lean the mouse | Hold d-pad up and lean the right stick | Bandage button, then tap |
 | Craft | K | In the backpack (LB and RB turn the page) | In the backpack |
 
-Every key can be changed in Settings.
+Every key can be changed in Settings. F3 shows frame rate, position and what is being drawn, and lists more views of how the world is put together.
 
 The map fills in as you find places, and the group shares it. Tap it to put a flag down. Marks and flags show up for friends in the world, on the compass and on both maps.
 
