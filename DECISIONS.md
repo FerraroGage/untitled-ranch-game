@@ -136,3 +136,4 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Seven new pieces:** open frame, railing, log gate, barbed wire, iron stove, rain barrel and garden box. The stove burns two and a half times as long as a campfire. The rain barrel fills faster in the rain.
 - **Food:** stew, baked potato and berry tea are cooked. Soup and honey are found. Berries go in the backpack instead of straight in your mouth. A potato bakes by itself, so two potatoes no longer make a cooked meal.
 - **Saves from before still open, but everybody in one game needs the same version,** because the new pieces and dishes are sent between players.
+- **Runs put away in 1.9.2 still open.** They used to be thrown away whenever the number for playing together went up. `OLDEST_RUN` in `src/config.ts` says how far back is fine, and `tools/upgrade.mjs` tries it with two real builds.

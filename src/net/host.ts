@@ -1,6 +1,6 @@
 /** Runs the world for everyone. In single player it has exactly one guest: the same device. */
 import { WEAR } from '../data/looks';
-import { PROTOCOL } from '../config';
+import { OLDEST_RUN, PROTOCOL } from '../config';
 import { JUNK_IDS, NO_GEAR, NO_UPGRADES, RECIPES } from '../data/balance';
 import { GONE, MAP_KEY, Sim, type KeptSim, type Player } from '../sim/run';
 import { RAKE_STATES } from '../sim/rake';
@@ -17,7 +17,7 @@ export const SNAP = 1 / 15;
 /** A whole run, written down. */
 export interface Kept { v: number; map: string; at: number; code: string; single: boolean; host: number; next: number; guests: { id: number; token: string; lobby: LobbyPlayer; gear: typeof NO_GEAR; up: typeof NO_UPGRADES }[]; sim: KeptSim }
 /** Whether something read back from storage is a run that this version can go on with. */
-export function goodRun(k: unknown): k is Kept { const q = k as Kept; return !!q && typeof q === 'object' && q.v === PROTOCOL && q.map === MAP_KEY && Array.isArray(q.guests) && q.guests.length > 0 && !!q.sim && Array.isArray(q.sim.players) && q.sim.players.length > 0; }
+export function goodRun(k: unknown): k is Kept { const q = k as Kept; return !!q && typeof q === 'object' && q.v >= OLDEST_RUN && q.v <= PROTOCOL && q.map === MAP_KEY && Array.isArray(q.guests) && q.guests.length > 0 && !!q.sim && Array.isArray(q.sim.players) && q.sim.players.length > 0; }
 
 export class Host {
   sim: Sim | null = null; guests: Guest[] = []; private nextId = 1; private acc = 0; private n = 0; private snapT = 0; private revT = 0; hostId = 1;
@@ -25,7 +25,7 @@ export class Host {
   get running() { return !!this.sim; }
   keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, next: this.nextId, guests: this.guests.map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
   /** Opens a kept run again. Everyone is away until their device says hello, and they get longer than usual to do it. */
-  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, link: null, rev: -1, strikes: 0, told: new Map() })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
+  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, gear: { ...NO_GEAR, ...g.gear }, up: { ...NO_UPGRADES, ...g.up }, link: null, rev: -1, strikes: 0, told: new Map() })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
   /** The group stops here for now. Nobody is paid, because everyone can come back to it. */
   rest() { for (const g of this.guests) if (g.id !== this.hostId) { g.link?.send({ t: 'rest' }); g.link?.close(); } }
   /** Returns the handler for messages coming from this device. */
