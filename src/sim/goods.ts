@@ -13,7 +13,7 @@ import type { Player, Sim } from './run';
 export interface Junk { id: number; k: JunkId; x: number; y: number; z: number; r: number; hp: number }
 export interface Store { mats: Mats; items: LootId[]; gear: Partial<Gear> }
 export interface Rack { raw: number; done: number; t: number }
-export interface Drop { id: number; item: LootId | MatId | GearId; /** How many, for anything that comes in numbers. */ n?: number; /** Gear, not something to sell. */ g?: 1; /** Shots left in rough work. */ w?: number; /** Food put down for animals: seconds until they find it. */ bait?: number; x: number; y: number; z: number; lvl: Level }
+export interface Drop { /** Still in the box it was sold in. */ box?: 1; id: number; item: LootId | MatId | GearId; /** How many, for anything that comes in numbers. */ n?: number; /** Gear, not something to sell. */ g?: 1; /** Shots left in rough work. */ w?: number; /** Food put down for animals: seconds until they find it. */ bait?: number; x: number; y: number; z: number; lvl: Level }
 export const JUNK_REF = 20000;
 export const isMat = (k: string): k is MatId => Object.hasOwn(MATS, k);
 const say = (sim: Sim, p: Player, d: string) => sim.say(p.id, d);

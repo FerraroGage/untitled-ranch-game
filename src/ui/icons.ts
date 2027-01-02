@@ -1,6 +1,7 @@
 /** Small pencil-line drawings for buttons. */
 const w = (d: string, extra = '') => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra}</svg>`;
 export const ICON: Record<string, string> = {
+  lock: w('<path d="M7 14h18v13H7zM11 14v-4a5 5 0 0 1 10 0v4M16 19v3"/>'), world: w('<circle cx="16" cy="16" r="11"/><path d="M5 16h22M16 5c-7 6-7 16 0 22M16 5c7 6 7 16 0 22"/>'),
   scrapbox: w('<path d="M5 13h22l-2 14H7zM3 13h26M11 13l-3-7 6 3M21 13l3-8-7 4M16 9v4M12 18l1 5M20 18l-1 5M16 18v5"/>'),
   map: w('<path d="M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3zM12 5v19M20 8v19"/>'),
   back: w('<path d="M19 6l-10 10 10 10"/>'),
@@ -13,6 +14,21 @@ export const ICON: Record<string, string> = {
   hide: w('<path d="M9 5l4 2h6l4-2 1 5 4 3-3 3v6l3 4-6 2-4-3h-4l-4 3-6-2 3-4v-6l-3-3 4-3z" fill="#7a4f2c"/><path d="M13 12l-1 3M19 11l1 3M15 18v3M18 19l1 2"/>'), silver: w('<path d="M6 20l4-9 8-4 7 5 2 8-6 6-9 1z" fill="#8f9498"/><path d="M10 11l5 6 10-5M15 17l-3 10M15 17l12 3"/>'),
   seeds: w('<path d="M9 10h14l3 15c-5 3-15 3-20 0z" fill="#8a7148"/><path d="M9 10l-2-4 5 2 4-3 4 3 5-2-2 4M13 17c0-2 5-2 5 1s-5 3-5-1zM18 23h2M11 22h2"/>'), potato: w('<path d="M5 18c0-6 6-10 12-10s11 4 10 10-7 8-12 8S5 24 5 18z" fill="#94703f"/><path d="M12 14h2M19 13h1M16 19h2M10 20h1M22 19h1"/>'),
   meat: w('<path d="M6 12c3-6 11-8 16-5s6 10 1 14-11 2-13 0-6-4-4-9z" fill="#8e3229"/><circle cx="19" cy="13" r="2.500" fill="#cdbd9c"/><path d="M9 14c1 4 6 6 10 5"/>'), soup: w('<path d="M9 7h14v19H9z" fill="#a5482c"/><path d="M9 11h14M9 22h14M13 16.500h6"/>'), honey: w('<path d="M9 12h14v13c0 2-1 3-3 3h-8c-2 0-3-1-3-3z" fill="#b8741d"/><path d="M10 7h12v5H10zM12 17h8v6h-8z"/>'), berry: w('<circle cx="11" cy="20" r="5" fill="#4a3560"/><circle cx="21" cy="20" r="5" fill="#4a3560"/><circle cx="16" cy="14" r="5" fill="#5c3f6c"/><path d="M16 9c0-3 2-5 5-5"/>'), baked: w('<path d="M4 18c0-6 6-9 12-9s12 3 12 9-6 8-12 8S4 24 4 18z" fill="#7a5230"/><path d="M9 16c4-3 10-3 14 0-4 3-10 3-14 0z" fill="#e2c988"/>'), stew: w('<path d="M6 14h20v9c0 3-2 5-5 5H11c-3 0-5-2-5-5z" fill="#4d4f52"/><path d="M4 14h24M7 14c1-9 17-9 18 0M12 5c-2-1 1-2 0-4M19 5c-2-1 1-2 0-4"/>'), tea: w('<path d="M6 12h17v11c0 3-2 5-5 5h-7c-3 0-5-2-5-5z" fill="#75384a"/><path d="M23 15c5-1 5 8 0 7M11 8c-2-2 1-3 0-5M17 8c-2-2 1-3 0-5"/>'), meal: w('<path d="M4 16h24c0 6-5 10-12 10S4 22 4 16z" fill="#5d5b56"/><path d="M8 16c1-4 5-4 7-2 2-3 7-2 8 2" fill="#8a5a30"/><path d="M12 8c-2-2 1-3 0-5M17 8c-2-2 1-3 0-5M22 9c-2-2 1-3 0-5"/>'),
+};
+/** The front page: one solid picture for each thing, plain enough to know without reading. */
+const big = (d: string) => `<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`;
+export const MENU: Record<string, string> = {
+  go: big('<path d="M7 4.500v15L19.500 12z"/>'),
+  one: big('<circle cx="12" cy="7" r="4"/><path d="M4 21c0-5 3.500-8 8-8s8 3 8 8z"/>'),
+  many: big('<circle cx="8" cy="8" r="3.500"/><circle cx="17" cy="9" r="2.800"/><path d="M1.500 20c0-4.500 2.800-7 6.500-7s6.500 2.500 6.500 7zM16 20c0-2.800-.8-5-2-6.600 1-.7 1.900-1 3-1 3.200 0 5.500 2.400 5.500 7.600z"/>'),
+  shop: big('<path d="M1.500 3h3.600l.8 3.500H22l-2.200 9H7.600L5 5H1.500z"/><circle cx="9" cy="19.500" r="2"/><circle cx="17.500" cy="19.500" r="2"/>'),
+  me: big('<path d="M8.500 3L2 6.500 4 12l2.500-1V21h11V11l2.500 1 2-5.500L15.500 3a3.500 3.500 0 0 1-7 0z"/>'),
+  up: big('<path d="M12 2.500l8.500 8.500H16v10H8V11H3.500z"/>'),
+  set: big('<path fill-rule="evenodd" d="M10 2h4l.6 2.900 1.900.8L19 4l2.900 2.900-1.700 2.500.8 1.900L24 12v2l-3 .7-.8 1.900 1.700 2.500L19 22l-2.500-1.700-1.900.8L14 24h-4l-.6-2.900-1.900-.8L5 22l-2.900-2.900 1.700-2.500-.8-1.900L0 14v-2l3-.7.8-1.900-1.700-2.500L5 4l2.500 1.700 1.900-.8zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>'),
+  info: big('<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.300 4.500h2.600V9h-2.600zm0 4h2.600v7h-2.600z"/>'),
+  app: big('<path d="M10.500 2.500h3v8h4L12 16.500l-5.500-6h4zM3.500 18.500h17v3h-17z"/>'),
+  out: big('<path d="M3 3h10v4h-3V6H6v12h4v-1h3v4H3zM14.500 7l6.500 5-6.500 5v-3.500H9v-3h5.500z"/>'),
+  eye: big('<path fill-rule="evenodd" d="M12 5c5 0 8.500 3.500 10.500 7-2 3.500-5.500 7-10.500 7S3.500 15.500 1.500 12C3.500 8.500 7 5 12 5zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>'),
 };
 /** Solid drawings for the buttons on a touch screen: they have to read at a glance, over any background. */
 const t = (d: string) => `<svg viewBox="0 0 32 32" fill="currentColor" stroke="none" aria-hidden="true">${d}</svg>`, L = (d: string, k = 3) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${k}" stroke-linecap="round" stroke-linejoin="round"/>`;

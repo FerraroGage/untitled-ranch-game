@@ -13,7 +13,7 @@ const STEPS: Step[] = [
   { id: 'map', when: (c) => day(c, 25), done: (_, f) => f.bag, text: (d) => `${k(d, 'M', 'the view button', 'The map button')} opens the map. Places are filled in once you have been there.` },
   { id: 'mark', when: (c) => c.fast!.players.length > 1 && day(c, 45), done: (_, f) => f.marked, text: (d) => `${k(d, 'Z', 'up', 'The flag button')} marks what you look at, so your friends can see it.` },
   { id: 'search', when: (c) => day(c), done: (_, f) => f.searched > 1, text: (d) => `Search drawers, shelves and crates. Hold ${k(d, 'E', 'A', 'the hand button')}, then press it once more to take it all.` },
-  { id: 'bag', when: (c) => (c.me?.items.length ?? 0) > 0, done: (_, f) => f.bag, text: (d) => `Loot sells at the drop box by the gate. ${k(d, 'Tab', 'Y', 'The backpack button')} shows what you carry, and a map.` },
+  { id: 'bag', when: (c) => (c.me?.items.length ?? 0) > 0, done: (_, f) => f.bag, text: (d) => `Loot sells at the sell box by the gate. ${k(d, 'Tab', 'Y', 'The backpack button')} shows what you carry, and a map.` },
   { id: 'junk', when: (c) => day(c, 40) && c.slow!.junk.some((j) => Math.hypot(j.x - c.eyeX, j.z - c.eyeZ) < 6), done: (_, f) => f.junked > 0, text: (d) => `Junk is worth something. Hold ${k(d, 'E', 'A', 'the hand button')} to take it apart, or tap to lift it and put it where it blocks the way.` },
   { id: 'gather', when: (c) => day(c, 60), done: (_, f) => f.gathered > 1, text: () => 'Gather wood and scrap from piles. You need it to board up doors and windows.' },
   { id: 'tools', when: (c) => day(c, 90) && (c.me?.pouch.scrap ?? 0) >= 3 && (c.me?.pouch.wood ?? 0) >= 2, done: (_, f) => f.worked > 1, text: (d) => `Trees, rusty boulders and loose soil hold more. ${k(d, 'K', 'the make button', 'The hammer button')} opens Craft. Make an axe, a shovel or a pickaxe.` },
@@ -37,7 +37,7 @@ const STEPS: Step[] = [
   { id: 'insects', when: (c) => night(c, 60), done: () => false, text: () => 'Listen to the insects. When they stop, get inside and keep still.' },
   { id: 'wheel', when: (c) => (c.me?.hp ?? 100) < 70 && ((c.me?.gear.bandage ?? 0) > 0 || (c.me?.gear.medkit ?? 0) > 0), done: (c) => (c.me?.hp ?? 0) > 90, text: (d) => d === 'touch' ? 'The bandage button opens a wheel with everything you can use. Tap a bandage.' : `Hold ${k(d, 'Z', 'd-pad up', '')} for a wheel with everything you can use. Lean towards a bandage and let go.` },
   { id: 'warm', when: (c) => (c.me?.warm ?? 1) < 0.5, done: (_, f) => f.fire, text: () => 'You are getting cold. Light a stove or a campfire. Wood or scrap will burn.' },
-  { id: 'gate', when: (c) => c.fast!.phase === 'day' && c.fast!.night === 2, done: (_, f) => f.sold, text: () => 'You made it. Sell loot at the drop box. Walk out of the gate to keep your pay, or stay another night for more.' },
+  { id: 'gate', when: (c) => c.fast!.phase === 'day' && c.fast!.night === 2, done: (_, f) => f.sold, text: () => 'You made it. Sell loot at the sell box. Walk down the road past the gate to leave with your money, or stay another night for more.' },
 ];
 /** Seconds a tip stays: long enough to read it, never longer. Every control is also listed under Pause. */
 export const readFor = (text: string) => Math.max(4, Math.min(8, 2 + text.replace(/<[^>]*>/g, '').length * 0.06));

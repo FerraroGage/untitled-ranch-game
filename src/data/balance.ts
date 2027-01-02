@@ -99,11 +99,11 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   pipegun: { name: 'Pipe shotgun', price: 0, gives: 1, max: 1, note: 'One shot, short reach, slow to load. Wears out', kind: 'gun', made: true, stays: true },
   boltgun: { name: 'Homemade rifle', price: 0, gives: 1, max: 1, note: 'One shot at a time, not very straight. Wears out', kind: 'gun', made: true, stays: true },
   pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Six shots. Drives it off for a while', kind: 'gun' },
-  pistolAmmo: { name: 'Pistol rounds', price: 40, gives: 6, max: 192, note: '6 rounds', kind: 'gun' },
+  pistolAmmo: { name: 'Pistol ammo', price: 40, gives: 6, max: 192, note: '6 rounds', kind: 'gun' },
   shotgun: { name: 'Shotgun', price: 700, gives: 1, max: 1, note: 'Two shots, very loud. Drives it off for longer', kind: 'gun' },
   shells: { name: 'Shotgun shells', price: 60, gives: 4, max: 128, note: '4 shells', kind: 'gun' },
   rifle: { name: 'Old rifle', price: 0, gives: 1, max: 1, note: 'Five shots, heard everywhere. Drives it off longest', kind: 'gun', made: true },
-  rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 100, note: '5 rounds', kind: 'gun' },
+  rifleAmmo: { name: 'Rifle ammo', price: 80, gives: 5, max: 100, note: '5 rounds', kind: 'gun' },
 };
 export const GEAR_IDS = Object.keys(GEAR) as GearId[];
 export type Gear = Record<GearId, number>;
@@ -141,7 +141,7 @@ export const TREE = { wood: 15, fall: 2.3, crash: 85, spots: 7 };
 /** 0: anywhere. 1: any workbench, the worn-out ones on the ranch too. 2: only a workbench you built. */
 export type BenchLevel = 0 | 1 | 2;
 export type RecipeKind = 'tools' | 'heal' | 'light' | 'weapons' | 'ammo' | 'hunt' | 'scare';
-export const RECIPE_KINDS: [RecipeKind, string][] = [['heal', 'Healing'], ['weapons', 'Weapons'], ['scare', 'Scare it off'], ['tools', 'Tools'], ['light', 'Light and power'], ['ammo', 'Rounds and arrows'], ['hunt', 'Hunting']];
+export const RECIPE_KINDS: [RecipeKind, string][] = [['heal', 'Healing'], ['weapons', 'Weapons'], ['scare', 'Scare it off'], ['tools', 'Tools'], ['light', 'Light and power'], ['ammo', 'Ammo and arrows'], ['hunt', 'Hunting']];
 export interface Recipe { name: string; gives: GearId; n: number; mats: Partial<Record<MatId, number>>; loot: Partial<Record<LootId, number>>; gear?: Partial<Record<GearId, number>>; time: number; bench: BenchLevel; kind: RecipeKind }
 const make = (kind: RecipeKind, name: string, gives: GearId, n: number, time: number, bench: BenchLevel, mats: Recipe['mats'], loot: Recipe['loot'] = {}, gear?: Recipe['gear']): Recipe => ({ name, gives, n, mats, loot, time, bench, kind, ...(gear ? { gear } : {}) });
 /** Things you can put together on the ranch. Work at a bench can be heard. */
@@ -168,9 +168,9 @@ export const RECIPES = {
   mendshot: make('weapons', 'Mend the broken shotgun', 'shotgun', 1, 14, 2, { metal: 5, wood: 3 }, { oldshot: 1, tools: 1 }),
   rifle: make('weapons', 'Mend the antique rifle', 'rifle', 1, 14, 2, { metal: 4, wood: 3 }, { rifle: 1, tools: 1 }),
   arrows: make('ammo', 'Arrows', 'arrows', 4, 5, 0, { wood: 2, stone: 1 }),
-  pistolAmmo: make('ammo', 'Pistol rounds', 'pistolAmmo', 4, 7, 2, { metal: 2 }, { copper: 1 }),
+  pistolAmmo: make('ammo', 'Pistol ammo', 'pistolAmmo', 4, 7, 2, { metal: 2 }, { copper: 1 }),
   shells: make('ammo', 'Shotgun shells', 'shells', 2, 6, 2, { scrap: 3 }, { copper: 1 }),
-  rifleAmmo: make('ammo', 'Rifle rounds', 'rifleAmmo', 3, 8, 2, { metal: 2 }, { copper: 2 }),
+  rifleAmmo: make('ammo', 'Rifle ammo', 'rifleAmmo', 3, 8, 2, { metal: 2 }, { copper: 2 }),
   scent: make('hunt', 'Pine scent', 'scent', 1, 4, 0, { wood: 2, fabric: 1 }),
   call: make('hunt', 'Deer call', 'call', 1, 5, 0, { wood: 2, scrap: 2 }),
   bait: make('hunt', 'Bait', 'bait', 2, 3, 0, { scrap: 1 }, {}, { potato: 1 }),
@@ -324,7 +324,7 @@ export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number;
   spikes: { name: 'Stakes', cost: 4, hp: 0.8, time: 1.1, trap: true, note: 'It cuts itself pushing through' },
   cans: { name: 'Noise cans', cost: 2, hp: 0.1, time: 0.6, trap: true, note: 'Rattles when something walks in' },
   beartrap: { name: 'Bear trap', cost: 5, hp: 0.6, time: 0.9, trap: true, note: 'Holds it, and it limps for a while' },
-  workbench: { name: 'Workbench', cost: 8, hp: 1.5, time: 2, trap: true, more: { metal: 3 }, note: 'For guns, rounds and everything hard' },
+  workbench: { name: 'Workbench', cost: 8, hp: 1.5, time: 2, trap: true, more: { metal: 3 }, note: 'For guns, ammo and everything hard' },
   chest: { name: 'Chest', cost: 6, hp: 1.5, time: 1.6, trap: true, more: { metal: 1 }, note: 'Stores things. Crafting and building nearby use them' },
   palisade: { name: 'Log fence', cost: 5, hp: 2.2, time: 1.6, trap: true, note: 'A strong wall that needs no floor' },
   pit: { name: 'Spike pit', cost: 5, hp: 1, time: 2.6, trap: true, more: { stone: 3 }, note: 'It falls in and gets hurt. Cover it again after' },

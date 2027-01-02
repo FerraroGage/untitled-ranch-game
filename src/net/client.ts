@@ -1,4 +1,5 @@
 /** What this device knows. Predicts its own movement and smooths everyone else's. */
+import { VAN_REF, vanBoxes } from '../sim/van';
 import { type ClassId, type Look } from '../data/looks';
 import { fullHealth, perk } from '../data/perks';
 import { PROTOCOL } from '../config';
@@ -29,7 +30,8 @@ export class Client {
   /** Told about everything you do, so your hands can show it at once. */ onCmd: ((c: Cmd) => void) | null = null;
   cmd(c: Cmd) { this.onCmd?.(c); this.flushInputs(); this.up.send({ t: 'cmd', c }); }
   /** The run is over for everyone and the group stays together: back to an empty ranch, with the same line to the same people. */
-  private renew(seed: number) { this.seed = seed; this.started = this.back = this.late = false; this.renewed = true; this.ended = null; this.world = new World(); this.build = new Build(); this.fast = null; this.slow = null; this.bag = null; this.me = null; this.events = []; this.slowRev = 0; this.snaps = []; this.pending = []; this.out = []; this.seq = 1; this.offset = null; this.solid.clear(); this.gone.clear(); this.errX = this.errY = this.errZ = 0; }
+  private vanKey = '';
+  private renew(seed: number) { this.vanKey = ''; this.seed = seed; this.started = this.back = this.late = false; this.renewed = true; this.ended = null; this.world = new World(); this.build = new Build(); this.fast = null; this.slow = null; this.bag = null; this.me = null; this.events = []; this.slowRev = 0; this.snaps = []; this.pending = []; this.out = []; this.seq = 1; this.offset = null; this.solid.clear(); this.gone.clear(); this.errX = this.errY = this.errZ = 0; }
   /** Set when a new round was called. Whoever looks after this client clears it. */ renewed = false;
   /** Keeps the line open while its owner looks at another page. */
   idle(dt: number) { this.events = []; if ((this.pingT -= dt) < 0) { this.pingT = 1; this.up.send({ t: 'ping', n: this.now() }, true); } }
@@ -43,7 +45,7 @@ export class Client {
       case 'bag': this.bag = m.bag; if (this.fast) this.me = { ...this.fast.me, ...m.bag }; break;
       case 'slow': { if (m.rev < this.slowRev) break; const all = { ...this.slow, ...m } as Slow; this.slowRev = m.rev; if (all.doors && all.pieces && all.plots) this.applySlow(this.slow = all); break; }
       case 'fast': {
-        if (!this.bag || (this.fast && m.n <= this.fast.n)) return; const first = !this.me; this.fast = m; this.me = { ...m.me, ...this.bag }; this.world.gate(m.phase === 'day' && m.night > 1); const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
+        if (!this.bag || (this.fast && m.n <= this.fast.n)) return; const first = !this.me; this.fast = m; this.me = { ...m.me, ...this.bag }; { const v = m.van, k = v && v[3] < 3 ? v.join() : ''; if (k !== this.vanKey) { this.vanKey = k; this.world.setSolid(VAN_REF, k ? vanBoxes(v![0], v![1], v![2]) : null, false); } } const at = m.n * (this.single ? 1 / 30 : 1 / 15), off = this.now() / 1000 - at; if (this.offset === null) this.offset = off; else { this.jitter = lerp(this.jitter, Math.abs(off - this.offset), 0.05); this.offset = off < this.offset ? lerp(this.offset, off, 0.2) : lerp(this.offset, off, 0.02); } this.delay = this.single ? 0.04 : 0.075 + Math.min(0.2, this.jitter * 2.2); this.snaps.push({ at, f: m }); if (this.snaps.length > 40) this.snaps.shift(); this.reconcile(m.me, first); break;
       }
     }
   }

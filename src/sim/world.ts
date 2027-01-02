@@ -58,7 +58,7 @@ export class World {
   solids = new Map<number, Box[]>();
   /** Cells that can be entered only by opening or breaking something: cell -> reference number. */
   portals = [new Map<number, number>(), new Map<number, number>()];
-  constructor() { shared ??= build(); this.bvh = shared.bvh; this.walls = shared.walls; this.baseNav = shared.nav; for (const b of boxes) this.hash.add(b); this.gate(false); }
+  constructor() { shared ??= build(); this.bvh = shared.bvh; this.walls = shared.walls; this.baseNav = shared.nav; for (const b of boxes) this.hash.add(b); this.gate(true); }
   setSolid(ref: number, list: Box[] | null, blocksPath = true) {
     for (const b of this.solids.get(ref) ?? []) { this.hash.remove(b); for (const [c, r] of this.portals[b.lvl]) if (r === ref) this.portals[b.lvl].delete(c); }
     this.solids.delete(ref);
@@ -66,7 +66,7 @@ export class World {
     this.solids.set(ref, list);
     for (const b of list) { b.ref = ref; this.hash.add(b); if (blocksPath) this.markPortal(ref, b); }
   }
-  /** The gate stands shut on the first day and every night. Walkers it chases go around by the gaps in the fence, open or not. */
+  /** The gate is never locked. It can still be shut for a check. Walkers it chases go around by the gaps in the fence, open or not. */
   gate(open: boolean) { if (open !== !this.solids.has(GATE_REF)) this.setSolid(GATE_REF, open ? null : [{ ...GATE_BOX }], false); }
   /** Takes away something that was always there, like a tree. Paths still go around the spot. */
   clear(b: Box) { this.hash.remove(b); }

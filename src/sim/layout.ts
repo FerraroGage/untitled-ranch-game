@@ -96,6 +96,8 @@ function wind(l: [number, number][], n: number): [number, number][] {
 const ALL = LINES.map(wind); export const ROAD = ALL[0], TRACKS = ALL.slice(1);
 /** Both ways out. The one over the mountain pass is far, but the buyer waiting there pays more. */
 export const EXITS = [{ x: GATE.x, z: GATE.z, pays: 1 }, { x: 20, z: -228, pays: 1.15 }];
+/** The way out somebody is standing in, once they are far enough down the road to mean it. `m` gives some room for a device that is a little behind. */
+export const wayOut = (x: number, z: number, m = 0) => z > 206 - m && Math.abs(x) < 16 + m ? EXITS[0] : z < -231 + m && Math.abs(x - 21) < 12 + m ? EXITS[1] : null;
 /** Where the fence has come down. Something went through it. Each gap is where a trail crosses the line. */
 export const GAPS: { x: number; z: number; w: number }[] = ([[5, 7], [7, 7], [9, 7], [10, 4.5], [12, 4], [14, 4]] as const).map(([i, w]) => { const l = ALL[i]; let k = 1; while (k < l.length - 1 && (reach(...l[k - 1]) < FENCE) === (reach(...l[k]) < FENCE)) k++; const [a, b] = [l[k - 1], l[k]], ra = reach(...a), t = clamp((FENCE - ra) / (reach(...b) - ra || 1), 0, 1); return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, w }; });
 /** Mountains that can be climbed, gently from one side (gx, gz) and hardly at all from the others. */
