@@ -192,3 +192,10 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Each square of ground shows one amount of detail,** so no pixel is worked out twice.
 - **A phone that is down to 30 shows 60** by turning the last picture, the same way it does at 120.
 - **Graphics work is compared with software drawing** (`--use-angle=swiftshader`). A fast graphics card hides the difference.
+
+## Lighter Low and Medium
+
+- **Low works like Lowest where it counts:** ground painted once, grass lit at its corners, plain light. It keeps its bump detail on objects, flashlight shadows, passing cloud shade, and full light on skin and your hands.
+- **Low looks twice at the soil up close,** because it is sharper than Lowest.
+- **Medium only uses the painted ground from 48 meters out,** where the ground already had no bumps. Everything near you is as before.
+- **High and Ultra are left alone.**

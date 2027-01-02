@@ -32,7 +32,7 @@ function flatter(from: Uint16Array, pos: Float32Array, nor: Int8Array, col: Uint
 export const RINGS = [0, 1, 2].map(() => ({ value: new THREE.Vector2(-99, 1e5) })), FADE = 9;
 export class Terrain {
   group = new THREE.Group(); private list: { m: THREE.Mesh[]; x: number; z: number; y: number; r: number; parts: [number, number][] }[] = []; sheet: THREE.Mesh; /** The far ground in squares. Only those in view are put in the list of triangles to draw. */ private far: { x: number; z: number; lo: number; hi: number; i: number[] }[] = []; private had = ''; private wide = 0; tris = 0;
-  constructor(land: Land, mats: THREE.Material[], far: THREE.Material, private near: number, coarse: number, /** Where full and half detail end, in meters. */ private ends: [number, number], /** Leave out triangles where the ground is flat. Takes a moment while loading, and the coarse ground of phones gains next to nothing. */ trim = true, /** Lowest: a piece shows one amount of detail as a whole, so no pixel is worked out twice or thrown away. */ private whole = false) {
+  constructor(land: Land, mats: THREE.Material[], far: THREE.Material, private near: number, coarse: number, /** Where full and half detail end, in meters. */ private ends: [number, number], /** Leave out triangles where the ground is flat. Takes a moment while loading, and the coarse ground of phones gains next to nothing. */ trim = true, /** Low and lowest: a piece shows one amount of detail as a whole, so no pixel is worked out twice or thrown away. */ private whole = false) {
     this.group.name = 'ground'; const pat = new Map([...new Set(land.cells)].map((n) => [n, pattern(n)]));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const n = land.at(i, j), m = n + 3, h = land.piece(i, j), s = PIECE / n, X = i * PIECE - LAND, Z = j * PIECE - LAND, row = n + 1, count = row * row + row * 4, pos = new Float32Array(count * 3), nor = new Int8Array(count * 4), col = new Uint8Array(count * 4); let lo = 1e9, hi = -1e9;
@@ -45,6 +45,7 @@ export class Terrain {
     const Q = 6; this.wide = Q * s * 0.71 + 1; for (let b = 0; b < n; b += Q) for (let a = 0; a < n; a += Q) { const f = { x: (a + Q / 2) * s - LAND, z: (b + Q / 2) * s - LAND, lo: 1e9, hi: -1e9, i: [] as number[] }; for (let q = b; q <= Math.min(n, b + Q); q++) for (let p = a; p <= Math.min(n, a + Q); p++) { const v = q * row + p, y = pos[v * 3 + 1]; f.lo = Math.min(f.lo, y); f.hi = Math.max(f.hi, y); if (p < Math.min(n, a + Q) && q < Math.min(n, b + Q)) f.i.push(v, v + row, v + 1, v + 1, v + row, v + row + 1); } this.far.push(f); idx.push(...f.i); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('blend', new THREE.BufferAttribute(col, 4, true)); g.setIndex(idx); this.sheet = new THREE.Mesh(g, far); this.sheet.frustumCulled = false; this.sheet.renderOrder = 3; this.group.add(this.sheet);
   }
+  /** Paints the soil picture, once what it is made of has loaded. */ paint?: () => void;
   /** Every piece at its finest. */ get shapes() { return this.list.map((p) => p.m[0].geometry); }
   /** cut: how much sooner detail should go. */
   update(c: Culler, cut: number, stood?: Set<number>) {
