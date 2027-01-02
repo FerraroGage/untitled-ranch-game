@@ -312,9 +312,12 @@ export const TIERS = [
   { name: 'Wood', mat: 'wood' as MatId, hp: 200 },
   { name: 'Metal', mat: 'metal' as MatId, hp: 420 },
 ];
-export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire' | 'workbench' | 'chest' | 'palisade' | 'pit' | 'log' | 'tripline' | 'flash' | 'bell' | 'snare' | 'scarecrow' | 'barrel' | 'rack' | 'cot' | 'frame' | 'rail' | 'gate' | 'wire' | 'stove' | 'rainbarrel' | 'planter' | 'fishtrap';
+export type PieceKind = 'foundation' | 'wall' | 'half' | 'doorway' | 'door' | 'window' | 'roof' | 'stairs' | 'barricade' | 'spikes' | 'cans' | 'beartrap' | 'lantern' | 'floodlight' | 'campfire' | 'workbench' | 'chest' | 'palisade' | 'pit' | 'log' | 'tripline' | 'flash' | 'bell' | 'snare' | 'scarecrow' | 'barrel' | 'rack' | 'cot' | 'frame' | 'rail' | 'gate' | 'wire' | 'stove' | 'rainbarrel' | 'planter' | 'fishtrap'
+  | 'bed' | 'bigbed' | 'rug' | 'chair' | 'table' | 'shelf' | 'plant' | 'lamp' | 'curtains' | 'picture' | 'antlers' | 'chimney' | 'vane' | 'eaves' | 'lights';
+/** What you can rest beside, and how fast each one heals you. */
+export const BEDS: Partial<Record<PieceKind, number>> = { cot: 1, bed: 1.3, bigbed: 1.3 };
 /** The pages of the building list. */
-export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs', 'frame', 'rail'] }, { name: 'Defense', list: ['barricade', 'palisade', 'gate', 'spikes', 'scarecrow', 'barrel', 'lantern', 'floodlight'] }, { name: 'Traps', list: ['beartrap', 'pit', 'log', 'tripline', 'wire', 'flash', 'cans', 'bell', 'snare'] }, { name: 'Camp', list: ['workbench', 'chest', 'campfire', 'stove', 'rack', 'rainbarrel', 'planter', 'fishtrap', 'cot'] }];
+export const BUILD_GROUPS: { name: string; list: PieceKind[] }[] = [{ name: 'Shelter', list: ['foundation', 'wall', 'window', 'doorway', 'door', 'half', 'roof', 'stairs', 'frame', 'rail'] }, { name: 'Defense', list: ['barricade', 'palisade', 'gate', 'spikes', 'scarecrow', 'barrel', 'lantern', 'floodlight'] }, { name: 'Traps', list: ['beartrap', 'pit', 'log', 'tripline', 'wire', 'flash', 'cans', 'bell', 'snare'] }, { name: 'Camp', list: ['workbench', 'chest', 'campfire', 'stove', 'rack', 'rainbarrel', 'planter', 'fishtrap', 'cot'] }, { name: 'Beds', list: ['bed', 'bigbed'] }, { name: 'Decor', list: ['rug', 'chair', 'table', 'shelf', 'plant', 'lamp', 'curtains', 'picture', 'antlers'] }, { name: 'Roof', list: ['chimney', 'vane', 'eaves', 'lights'] }];
 /** note: one line on what it does. more: what it takes besides the main material. */
 export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number; time: number; trap?: boolean; more?: Partial<Record<MatId, number>>; note?: string }> = {
   foundation: { name: 'Floor', cost: 4, hp: 1.6, time: 1.1, note: 'Everything else stands on this' },
@@ -353,9 +356,25 @@ export const PIECES: Record<PieceKind, { name: string; cost: number; hp: number;
   rail: { name: 'Railing', cost: 1, hp: 0.4, time: 0.5, note: 'Keeps you from walking off an edge' },
   gate: { name: 'Log gate', cost: 6, hp: 2, time: 1.8, trap: true, more: { metal: 1 }, note: 'A log fence that opens' },
   wire: { name: 'Barbed wire', cost: 3, hp: 0.5, time: 0.9, trap: true, more: { wood: 1 }, note: 'It gets caught for a while, and limps after' },
+  bed: { name: 'Bed', cost: 8, hp: 0.8, time: 1.6, trap: true, more: { fabric: 4 }, note: 'Rest beside it with a fire near. Heals faster than a cot' },
+  bigbed: { name: 'Double bed', cost: 11, hp: 1, time: 2, trap: true, more: { fabric: 6 }, note: 'A wide bed. Rest beside it with a fire near' },
+  rug: { name: 'Rug', cost: 2, hp: 0.2, time: 0.6, trap: true, note: 'Makes a floor feel like home' },
+  chair: { name: 'Chair', cost: 2, hp: 0.3, time: 0.7, trap: true, note: 'A plain wooden seat' },
+  table: { name: 'Table', cost: 3, hp: 0.5, time: 0.9, trap: true, note: 'Somewhere to put your things' },
+  shelf: { name: 'Shelf', cost: 4, hp: 0.5, time: 1, trap: true, more: { scrap: 1 }, note: 'Jars, tins and books on show' },
+  plant: { name: 'Potted plant', cost: 2, hp: 0.2, time: 0.6, trap: true, note: 'A bit of green indoors' },
+  lamp: { name: 'Oil lamp', cost: 2, hp: 0.2, time: 0.6, trap: true, more: { wood: 1 }, note: 'A small warm light on a stool' },
+  curtains: { name: 'Curtains', cost: 2, hp: 0.2, time: 0.6, trap: true, note: 'Hang them on a wall or a window' },
+  picture: { name: 'Picture', cost: 1, hp: 0.2, time: 0.5, trap: true, more: { fabric: 1 }, note: 'Hangs on a wall' },
+  antlers: { name: 'Antlers', cost: 2, hp: 0.3, time: 0.6, trap: true, note: 'Mounted on a wall' },
+  chimney: { name: 'Chimney', cost: 5, hp: 0.8, time: 1.4, trap: true, note: 'Stone stack for the roof' },
+  vane: { name: 'Weathervane', cost: 2, hp: 0.3, time: 0.8, trap: true, note: 'Sits on the roof and points the way' },
+  eaves: { name: 'Roof edge', cost: 2, hp: 0.4, time: 0.7, trap: true, note: 'Trim along the edge of a roof' },
+  lights: { name: 'String lights', cost: 2, hp: 0.1, time: 0.6, trap: true, more: { wood: 1 }, note: 'Little lights along a roof edge' },
 };
 /** Traps always use the same material, whatever tier is picked. */
-export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood', workbench: 'wood', chest: 'wood', palisade: 'wood', pit: 'wood', log: 'wood', tripline: 'fabric', flash: 'scrap', bell: 'scrap', snare: 'fabric', scarecrow: 'wood', barrel: 'metal', rack: 'wood', cot: 'fabric', gate: 'wood', wire: 'metal', stove: 'metal', rainbarrel: 'wood', planter: 'wood', fishtrap: 'wood' };
+export const TRAP_MAT: Partial<Record<PieceKind, MatId>> = { spikes: 'wood', lantern: 'scrap', cans: 'scrap', beartrap: 'metal', floodlight: 'metal', campfire: 'wood', workbench: 'wood', chest: 'wood', palisade: 'wood', pit: 'wood', log: 'wood', tripline: 'fabric', flash: 'scrap', bell: 'scrap', snare: 'fabric', scarecrow: 'wood', barrel: 'metal', rack: 'wood', cot: 'fabric', gate: 'wood', wire: 'metal', stove: 'metal', rainbarrel: 'wood', planter: 'wood', fishtrap: 'wood',
+  bed: 'wood', bigbed: 'wood', rug: 'fabric', chair: 'wood', table: 'wood', shelf: 'wood', plant: 'scrap', lamp: 'scrap', curtains: 'fabric', picture: 'wood', antlers: 'wood', chimney: 'stone', vane: 'metal', eaves: 'wood', lights: 'scrap' };
 /** Everything a piece takes. `less` is for people who build with less. */
 export const costOf = (k: PieceKind, t: Tier, less = 1): Partial<Mats> => { const c: Partial<Mats> = { [TRAP_MAT[k] ?? TIERS[t].mat]: Math.ceil(PIECES[k].cost * less) }; for (const [m, n] of Object.entries(PIECES[k].more ?? {}) as [MatId, number][]) c[m] = (c[m] ?? 0) + Math.ceil(n * less); return c; };
 export const costText = (c: Partial<Mats>) => (Object.entries(c) as [MatId, number][]).map(([m, n]) => `${n} ${m}`).join(', ');

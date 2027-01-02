@@ -1,6 +1,6 @@
 /** What lies about, what is put away, and what things do when you use them. Only the host runs this, apart from the small checks at the end that the screen uses to explain. */
 import { fullHealth } from '../data/perks';
-import { breath, ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
+import { BEDS, breath, ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { BUILDINGS, CLEARINGS, DROPBOX, EXITS, FENCE, START, benches, buildingAt, containers, groundY, hatches, openings, plugs, pondEdge, reach, slope, waterDepth, type Box, type Level } from './layout';
 import { Vector3 } from 'three';
@@ -181,8 +181,8 @@ export function checkSnares(sim: Sim) { const r = new Rng(hash('snares', sim.see
 /** Everything that is working on somebody right now. */
 export function tickBoosts(sim: Sim, p: Player, dt: number) {
   if (p.boost.mend) p.hp = Math.min(fullHealth(p.mods, p.boost), p.hp + BOOST.mend / BOOSTS.mend.t * dt); for (const k of Object.keys(p.boost) as BoostId[]) if ((p.boost[k] = p.boost[k]! - dt) <= 0) delete p.boost[k]; p.hp = Math.min(p.hp, fullHealth(p.mods, p.boost)); p.rest = breath(p.warm, p.hot, !!p.boost.fresh); p.ease = p.boost.run ? BOOST.run : 1; p.laden = !!p.carry;
-  // A cot with a fire beside it.
-  if (!p.lvl && p.speed < 0.2 && p.hp < PLAYER.health * 0.67 && p.hide < 0) { const gx = Math.floor(p.x / 2), gz = Math.floor(p.z / 2); let bed = false; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) bed ||= sim.build.at('cot', gx + i, gz + j, 0)?.k === 'cot'; if (bed && sim.fires.some((f) => !f.lvl && f.kind !== 'flare' && Math.hypot(f.x - p.x, f.z - p.z) < 6)) p.hp = Math.min(PLAYER.health * 0.67, p.hp + HALF_BAR / 28 * dt); }
+  // A cot or a bed with a fire beside it.
+  if (!p.lvl && p.speed < 0.2 && p.hp < PLAYER.health * 0.67 && p.hide < 0) { const gx = Math.floor(p.x / 2), gz = Math.floor(p.z / 2); let bed = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = sim.build.at('cot', gx + i, gz + j, 0); if (q) bed = Math.max(bed, BEDS[q.k] ?? 0); } if (bed && sim.fires.some((f) => !f.lvl && f.kind !== 'flare' && Math.hypot(f.x - p.x, f.z - p.z) < 6)) p.hp = Math.min(PLAYER.health * 0.67, p.hp + HALF_BAR / 28 * bed * dt); }
 }
 /** Where an arrow ends up. Most can be used again. */
 export function landArrow(sim: Sim, p: Player, yaw: number, pitch: number, range: number, at?: { x: number; y: number; z: number }) {
