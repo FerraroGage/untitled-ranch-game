@@ -156,3 +156,5 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Friendly fire is on, and whoever starts the group can turn it off.** Shots, arrows and spears count. Somebody who is hiding cannot be hit, and a friend who goes down can be helped up.
 - **The white fox only lives in the snow up north.** It is the red fox with a winter coat, and its pelt is worth more than any other.
 - **Hands and flat ground have far fewer triangles.** Photos before and after look the same.
+- **The sky and the far mountains are painted last, and only where they show.** They used to fill the whole screen first and then get covered. Measured on the phone setting, each pixel is now painted about 1.5 times instead of 2.7 to 3.4. Something tiny still has to be drawn first, because it keeps the nearest depths free for the hands.
+- **Full precision stays in the shaders.** The phone settings already leave out bloom, depth of field and contact shading. Lower precision was left alone because it can make far ground, grain and sky shimmer on some phones, and that cannot be checked here without a real one.
