@@ -205,3 +205,4 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Medium gets light that bounces between things,** which only High had, and sharper sun shadows.
 - **Lowest and Low give up shape where it costs:** coarser ground, and far fewer triangles in your hands and what they hold. Their surface pictures stay, so it shows less.
 - **Lowest and Low draw grass as whole clumps,** never as single blades.
+- **Lowest has its sunlight worked out at corners and its shadows painted ahead.** Buildings, player builds and trees throw flat, simple shadows into one picture of the valley. It is painted again every 30 seconds, and right after something is built or cut down, and fades over in 6 seconds with a fine pattern. Flashlights, lamps and fires stay live, because nights need them.

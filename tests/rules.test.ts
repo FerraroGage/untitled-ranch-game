@@ -34,7 +34,7 @@ describe('building support', () => {
 });
 describe('saves', () => {
   it('survives export and import', () => { const s = newSave(); s.cash = 777; s.tokens = 3; s.upgrades.hardy = 2; s.stash.medkit = 2; s.notes = ['n03']; expect(importSave(exportSave(s))).toEqual(s); });
-  it('repairs damaged and older saves', () => { expect(loadSave(null)).toEqual(newSave()); expect(loadSave({ version: 1, money: 450 }).cash).toBe(450); const s = loadSave({ cash: -5, tokens: 'x', upgrades: { quiet: 99 }, stash: { medkit: 1e9 }, settings: { sens: 50, quality: 'ultra' } }); expect(s).toMatchObject({ cash: 0, tokens: 0, version: SAVE_VERSION }); expect(s.upgrades.quiet).toBe(5); expect(s.stash.medkit).toBe(GEAR.medkit.max); expect(s.settings.quality).toBe('auto'); });
+  it('repairs damaged and older saves', () => { expect(loadSave(null)).toEqual(newSave()); expect(loadSave({ version: 1, money: 450 }).cash).toBe(450); const s = loadSave({ cash: -5, tokens: 'x', upgrades: { quiet: 99 }, stash: { medkit: 1e9 }, settings: { sens: 50, quality: 'nonsense' } }); expect(s).toMatchObject({ cash: 0, tokens: 0, version: SAVE_VERSION }); expect(s.upgrades.quiet).toBe(5); expect(s.stash.medkit).toBe(GEAR.medkit.max); expect(s.settings.quality).toBe('auto'); });
   it('rejects files that are not saves', () => { expect(importSave('nope')).toBeNull(); expect(importSave('{"cash":999999}')).toBeNull(); expect(importSave(JSON.stringify({ kind: 'ranch-save', version: 99 }))).toBeNull(); });
 });
 describe('a run', () => {

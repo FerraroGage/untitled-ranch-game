@@ -1,6 +1,6 @@
 /** Everything that was built on the ranch: houses, fence, gate, tower, well, tunnels, doors, furniture and piles. */
 import { DOCK } from '../sim/layout';
-import { U } from './kit';
+import { U, cheap } from './kit';
 import { Openables } from './openables';
 import * as THREE from 'three';
 import { roofPitch, BUILDINGS, CAMPS, DROPBOX, EXITS, FENCE, FENCES, GATE, MODEL_SIZE, TOWER, TUNNELS, TUNNEL_H, TUNNEL_Y, WELL, boxes, dug, groundY, hatches, ladderAt, lamps, openings, piles, props } from '../sim/layout';
@@ -103,7 +103,7 @@ export function makeTunnels(kit: Kit) {
 /** Furniture and tools, one draw per model per building. */
 export async function makeProps(kit: Kit) {
   const by = new Map<string, typeof props>(); for (const p of props) { const k = `${p.lvl ? 'T' + Math.floor(p.x / 40) : p.b < 0 ? 'Y' + Math.floor(p.x / 60) + Math.floor(p.z / 60) : p.b}|${p.m}`; if (!by.has(k)) by.set(k, []); by.get(k)!.push(p); } await Promise.all([...new Set(props.map((p) => p.m))].map((m) => kit.model(m))); const g = new THREE.Group(), o = new THREE.Object3D(), open = new Openables(kit), cuts = new Map<THREE.BufferGeometry, THREE.BufferGeometry[]>(), small = kit.q.level === 'low'; await MeshoptSimplifier.ready;
-  /** Full, middle and simple shapes of one model. Phones begin with the middle one. */ const lods = (geo: THREE.BufferGeometry) => { let l = cuts.get(geo); if (!l) { const n = (geo.index?.count ?? 0) / 3; cuts.set(geo, l = !geo.index || n < 300 ? [geo, geo, geo] : small ? [less(geo, 0.6), less(geo, 0.3), less(geo, 0.12)] : [geo, less(geo, 0.4), less(geo, 0.14)]); } return l; };
+  /** Full, middle and simple shapes of one model. Phones begin with the middle one. */ const lods = (geo: THREE.BufferGeometry) => { let l = cuts.get(geo); if (!l) { const n = (geo.index?.count ?? 0) / 3; cuts.set(geo, l = !geo.index || n < 300 ? [geo, geo, geo] : small ? cheap.on ? [less(geo, 0.35), less(geo, 0.12), /* Far off, about 40 triangles are plenty. */ less(geo, Math.min(0.06, 40 / n))] : [less(geo, 0.6), less(geo, 0.3), less(geo, 0.12)] : [geo, less(geo, 0.4), less(geo, 0.14)]); } return l; };
   for (const [k, l] of by) { const kind = k.split('|')[1], c = l.reduce((a, p) => a.add(new THREE.Vector3(p.x, p.y, p.z)), new THREE.Vector3()).multiplyScalar(1 / l.length);
     for (const im of open.build(kind, l) ?? kit.parts(kind).map((part) => { const im = new THREE.InstancedMesh(part.geo, part.mat, l.length); im.userData.lods = lods(part.geo); l.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = p.ry; o.scale.setScalar(p.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); return im; })) { im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData.c = c; im.userData.l = l; im.userData.all = (im as THREE.InstancedMesh).isInstancedMesh ? ((im as THREE.InstancedMesh).instanceMatrix.array as Float32Array).slice() : null; im.userData.lvl = l[0].lvl; im.userData.R = l[0].b < 0 ? (kit.q.level === 'low' ? 34 : 60) : 26 + (BUILDINGS[l[0].b]?.w ?? 20) / 2; im.userData.b = l[0].b; g.add(im); } }
   g.add(makeContactsProxy(props.filter((p) => p.solid || p.m === 'GothicBed_01').map((p) => { const s = MODEL_SIZE[p.m] ?? [0.5, 0.5, 0.5], f = Math.abs(Math.sin(p.ry)) > 0.5; return { x: p.x, y: p.lvl ? p.y + 0.03 : p.y, z: p.z, w: f ? s[1] : s[0], d: f ? s[0] : s[1] }; })));

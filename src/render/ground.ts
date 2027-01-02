@@ -104,7 +104,8 @@ export class Forest {
   /** The closest shapes of one kind of tree: needles, if it has any, and trunk. */
   near(k: number): [THREE.BufferGeometry | null, THREE.BufferGeometry] { const s = this.sets.filter((q) => q.kind === k && q.lod === 0); return [s.length > 1 ? s[0].mesh.geometry : null, this.cutTrunk[k] ??= k === 2 ? trunkGeo(91, 8, 11, true, 0, false) : trunkGeo([31, 38, 0, 57][k], this.kit.q.level !== 'low' ? 9 : 6, 11, false, k === 3 ? 8 : 0, false)]; } private cutTrunk: THREE.BufferGeometry[] = [];
   /** Leaves out the trees that have been cut down. */
-  without(cut: Set<number>) { this.cells = sorted(cut.size ? trees.filter((_, i) => !cut.has(i)) : trees); this.last.set(1e9, 0, 0); }
+  /** Trees that are gone. */ gone = new Set<number>();
+  without(cut: Set<number>) { this.gone = new Set(cut); this.cells = sorted(cut.size ? trees.filter((_, i) => !cut.has(i)) : trees); this.last.set(1e9, 0, 0); }
   async build(r: THREE.WebGLRenderer, others: Shape[] = [], sun: THREE.DirectionalLight | null = null) {
     const leaf = await this.kit.tex('fir_branch', true); leaf.wrapS = leaf.wrapT = THREE.ClampToEdgeWrapping; const bark = this.kit.mat('bark'); const q = this.kit.q, hi = q.level !== 'low';
     // One set of materials for every stage. They share a program and only differ in where they begin and end.
