@@ -32,7 +32,7 @@ function flatter(from: Uint16Array, pos: Float32Array, nor: Int8Array, col: Uint
 export const RINGS = [0, 1, 2].map(() => ({ value: new THREE.Vector2(-99, 1e5) })), FADE = 9;
 export class Terrain {
   group = new THREE.Group(); private list: { m: THREE.Mesh[]; x: number; z: number; y: number; r: number; parts: [number, number][] }[] = []; sheet: THREE.Mesh; /** The far ground in squares. Only those in view are put in the list of triangles to draw. */ private far: { x: number; z: number; lo: number; hi: number; i: number[] }[] = []; private had = ''; private wide = 0; tris = 0;
-  constructor(land: Land, mats: THREE.Material[], far: THREE.Material, private near: number, coarse: number, /** Where full and half detail end, in meters. */ private ends: [number, number], /** Leave out triangles where the ground is flat. Takes a moment while loading, and the coarse ground of phones gains next to nothing. */ trim = true) {
+  constructor(land: Land, mats: THREE.Material[], far: THREE.Material, private near: number, coarse: number, /** Where full and half detail end, in meters. */ private ends: [number, number], /** Leave out triangles where the ground is flat. Takes a moment while loading, and the coarse ground of phones gains next to nothing. */ trim = true, /** Lowest: a piece shows one amount of detail as a whole, so no pixel is worked out twice or thrown away. */ private whole = false) {
     this.group.name = 'ground'; const pat = new Map([...new Set(land.cells)].map((n) => [n, pattern(n)]));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const n = land.at(i, j), m = n + 3, h = land.piece(i, j), s = PIECE / n, X = i * PIECE - LAND, Z = j * PIECE - LAND, row = n + 1, count = row * row + row * 4, pos = new Float32Array(count * 3), nor = new Int8Array(count * 4), col = new Uint8Array(count * 4); let lo = 1e9, hi = -1e9;
@@ -45,12 +45,13 @@ export class Terrain {
     const Q = 6; this.wide = Q * s * 0.71 + 1; for (let b = 0; b < n; b += Q) for (let a = 0; a < n; a += Q) { const f = { x: (a + Q / 2) * s - LAND, z: (b + Q / 2) * s - LAND, lo: 1e9, hi: -1e9, i: [] as number[] }; for (let q = b; q <= Math.min(n, b + Q); q++) for (let p = a; p <= Math.min(n, a + Q); p++) { const v = q * row + p, y = pos[v * 3 + 1]; f.lo = Math.min(f.lo, y); f.hi = Math.max(f.hi, y); if (p < Math.min(n, a + Q) && q < Math.min(n, b + Q)) f.i.push(v, v + row, v + 1, v + 1, v + row, v + row + 1); } this.far.push(f); idx.push(...f.i); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('blend', new THREE.BufferAttribute(col, 4, true)); g.setIndex(idx); this.sheet = new THREE.Mesh(g, far); this.sheet.frustumCulled = false; this.sheet.renderOrder = 3; this.group.add(this.sheet);
   }
+  /** Every piece at its finest. */ get shapes() { return this.list.map((p) => p.m[0].geometry); }
   /** cut: how much sooner detail should go. */
   update(c: Culler, cut: number, stood?: Set<number>) {
     { let key = ''; const on = this.far.filter((f, k) => { const s = c.post(f.x, f.lo, f.z, f.hi - f.lo, this.wide + 4 + Math.hypot(f.x - c.x, f.z - c.z) * 0.07); /* As wide as the forest looks, or trees at the edge would stand on nothing. */ if (s) key += k + ','; return s; }); if (key !== this.had) { this.had = key; const ix = this.sheet.geometry.index!, a = ix.array; let n = 0; for (const f of on) { a.set(f.i, n); n += f.i.length; } ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true; this.sheet.geometry.setDrawRange(0, n); this.sheet.visible = n > 0; } }
 const k = Math.max(1, Math.min(1.5, cut)), R = this.near / k, a = this.ends[0] / k, b = this.ends[1] / k; RINGS[0].value.set(-99, a); RINGS[1].value.set(a, b); RINGS[2].value.set(b, 1e5); this.tris = 0;
     // A piece is drawn once for every ring it reaches into. Where two rings meet, each pixel picks one of them.
-    for (const p of this.list) { const ex = Math.abs(p.x - c.x), ez = Math.abs(p.z - c.z), d = Math.hypot(Math.max(0, ex - PIECE / 2), Math.max(0, ez - PIECE / 2)), most = Math.hypot(ex + PIECE / 2, ez + PIECE / 2), on = d < R + 14 && (c.sees(p.x, p.y, p.z, p.r) || !!stood?.has(standing(p.x, p.z))); p.m.forEach((m, l) => { m.visible = on && d < RINGS[l].value.y + FADE && most > RINGS[l].value.x; if (m.visible) this.tris += p.parts[l][1] / 3; }); }
+    for (const p of this.list) { const ex = Math.abs(p.x - c.x), ez = Math.abs(p.z - c.z), d = Math.hypot(Math.max(0, ex - PIECE / 2), Math.max(0, ez - PIECE / 2)), most = Math.hypot(ex + PIECE / 2, ez + PIECE / 2), on = d < R + 14 && (c.sees(p.x, p.y, p.z, p.r) || !!stood?.has(standing(p.x, p.z))); if (this.whole) { const l = d < a ? 0 : d < b ? 1 : 2; p.m.forEach((m, i) => { m.visible = on && i === l; if (m.visible) this.tris += p.parts[i][1] / 3; }); continue; } p.m.forEach((m, l) => { m.visible = on && d < RINGS[l].value.y + FADE && most > RINGS[l].value.x; if (m.visible) this.tris += p.parts[l][1] / 3; }); }
   }
 }
 const hash = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -71,7 +72,7 @@ export class Mountains {
     const ix = this.mesh.geometry.index!, o = ix.array, T = this.turns, per = Math.ceil(T / WIDE); let n = 0; for (let j = 0; j < this.rows; j++) for (let s = 0; s < per; s++) { const q = this.chunks[Math.floor(j / DEEP) * per + s]; if (!q.on) continue; for (let i = q.a, e = Math.min(T, q.a + WIDE); i < e; i++) { const k = j * (T + 1) + i, d = k + T + 1; o[n++] = k; o[n++] = d; o[n++] = k + 1; o[n++] = k + 1; o[n++] = d; o[n++] = d + 1; } }
     ix.clearUpdateRanges(); ix.addUpdateRange(0, n); ix.needsUpdate = true; this.mesh.geometry.setDrawRange(0, n);
   } private u = { light: { value: new THREE.Color() }, air: { value: new THREE.Color() }, uFogC: U.uFogC, uFogD: U.uFogD, uFar: U.uFar, uTime: U.uTime, to: { value: new THREE.Vector3(0, 1, 0) }, low: { value: 0 } };
-  constructor(turns: number, rows: number, rock: THREE.Texture, fine = false) {
+  constructor(turns: number, rows: number, rock: THREE.Texture, fine = false, /** Lowest: one look at the rock instead of three. */ plain = false) {
     // The way every spot faces, worked out far finer than the shape itself: gullies and ribs cost nothing to draw this way.
     const FW = 1536, FH = 256, face = new Uint8Array(fine ? FW * FH * 4 : 4); if (fine) { const hs = new Float32Array(FW * (FH + 1)), rad = (j: number) => 1500 - 1200 * Math.pow(j / FH, 0.85);
       for (let j = 0; j <= FH; j++) for (let i = 0; i < FW; i++) { const a = i / FW * Math.PI * 2, r = rad(j), x = Math.cos(a) * r, z = Math.sin(a) * r, h = far(x, z); hs[j * FW + i] = h; }
@@ -82,10 +83,16 @@ export class Mountains {
     for (let b = 0; b < this.rows; b += DEEP) for (let a = 0; a < turns; a += WIDE) { const c: Chunk = { b, a, x: 0, z: 0, lo: 1e9, hi: -1e9, w: 0, on: false }, to = Math.min(this.rows, b + DEEP), end = Math.min(turns, a + WIDE), P: number[][] = []; for (let j = b; j <= to; j++) for (let i = a; i <= end; i++) { const k = (j * (turns + 1) + i) * 3; P.push([pos[k], pos[k + 2]]); c.lo = Math.min(c.lo, pos[k + 1]); c.hi = Math.max(c.hi, pos[k + 1]); } c.x = P.reduce((q, v) => q + v[0], 0) / P.length; c.z = P.reduce((q, v) => q + v[1], 0) / P.length; c.w = Math.max(...P.map((v) => Math.hypot(v[0] - c.x, v[1] - c.z))) + 1; this.chunks.push(c); }
     const idx = new Uint32Array(turns * this.rows * 6);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1).setUsage(THREE.DynamicDrawUsage));
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthWrite: false, uniforms: { ...this.u, uSunD: U.uSunD, uSunC: U.uSunC, rock: { value: rock }, face: { value: ft } }, defines: fine ? { FINE: 1 } : {}, vertexShader: 'varying vec3 w; varying vec3 n; void main(){ w=position; n=normal; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position-cameraPosition,1.); gl_Position=p.xyww; }',
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ depthWrite: false, uniforms: { ...this.u, uSunD: U.uSunD, uSunC: U.uSunC, rock: { value: rock }, face: { value: ft } }, defines: fine ? { FINE: 1 } : plain ? { PLAIN: 1 } : {}, vertexShader: 'varying vec3 w; varying vec3 n; void main(){ w=position; n=normal; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position-cameraPosition,1.); gl_Position=p.xyww; }',
       fragmentShader: `varying vec3 w; varying vec3 n; ${AIR} uniform sampler2D rock,face; uniform vec3 light,air,to; uniform float low,uFogD,uTime; uniform vec2 uFar; uniform vec3 uFogC; ${FOG}
       float hg(vec2 p){ return texture2D(rock,p/260.).g+texture2D(rock,p.yx/83.+.3).g*.5+texture2D(rock,p/31.+.7).g*.22; }
-      void main(){ float d=distance(w,cameraPosition), e=2.2+d*.0022; vec2 p=w.xz+vec2(w.y*.55,-w.y*.4); float a=hg(p), ax=hg(p+vec2(e,0.)), az=hg(p+vec2(0.,e));
+      void main(){ float d=distance(w,cameraPosition), e=2.2+d*.0022; vec2 p=w.xz+vec2(w.y*.55,-w.y*.4); float a=hg(p);
+        #ifdef PLAIN
+        float ax=a, az=a;
+        #else
+        float ax=hg(p+vec2(e,0.)), az=hg(p+vec2(0.,e));
+        #endif
+       
         vec3 N=normalize(n), M=normalize(N+vec3(a-ax,0.,a-az)*(3.4/e)*vec3(2.6,0.,2.6)); float hol=.5;
         #ifdef FINE
         { float an=atan(w.z,w.x)/6.2831853; vec2 fu=vec2(an,pow(clamp((1500.-length(w.xz))/1200.,0.,1.),1.17647)); vec2 fx=vec2(fract(an),fu.y); vec4 fc=textureGrad(face,fx,vec2(length(vec2(dFdx(w.x),dFdx(w.z)))/(6.28*length(w.xz)),0.),vec2(0.,length(vec2(dFdy(w.x),dFdy(w.z)))/1200.)); N=normalize(vec3(fc.r*2.-1.,fc.g,fc.b*2.-1.)); hol=fc.a; M=normalize(N+vec3(a-ax,0.,a-az)*(4.2/e)*vec3(2.6,0.,2.6)); }

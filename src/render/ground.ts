@@ -1,7 +1,7 @@
 /** Terrain, grass, trees and the litter on the forest floor. */
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
-import { HALF, POND, type Tree, groundY, treeSize, trees } from '../sim/layout';
+import { HALF, LAND, POND, type Tree, groundY, treeSize, trees } from '../sim/layout';
 import { Rng, clamp } from '../core/rng';
 import { ASH, COLOR, MIXH } from './grass';
 import { LOCAL, WIND, uBlow, uWD, uWind } from './wind';
@@ -11,6 +11,22 @@ import { DITHER, Impostors, SELF, type Shape } from './impostor';
 import { FADE, RINGS, standing, Terrain } from './land';
 import { Kit, U, mergeGeos, patch, softDot } from './kit';
 
+/** Lowest: the ground as one big picture of the whole valley, painted once while loading with the full recipe. Every pixel then looks up two pictures instead of about twenty. */
+function paintGround(r: THREE.WebGLRenderer, t: Terrain, m: THREE.Material) {
+  const S = Math.min(4096, r.capabilities.maxTextureSize), out = new THREE.WebGLRenderTarget(S, S, { type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-LAND, LAND, LAND, -LAND, 1, 1200), own = m.onBeforeCompile;
+  out.texture.anisotropy = 2; cam.position.set(0, 600, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  m.onBeforeCompile = (s, q) => { own.call(m, s, q); s.uniforms.uRing = { value: new THREE.Vector2(-1e6, 1e6) }; s.uniforms.uBurn = { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }; s.fragmentShader = s.fragmentShader.replaceAll('distance(vWP,cameraPosition)', '25.').replace(/vLie\.[xy]/g, '0.').replace('#include <alphamap_fragment>', 'gl_FragColor=vec4(sqrt(clamp(diffuseColor.rgb,0.,1.)),gKeep); if(gl_FragCoord.x>-1.) return;'); };
+  m.customProgramCacheKey = () => 'paintground'; for (const g of t.shapes) { const q = new THREE.Mesh(g, m); q.frustumCulled = false; sc.add(q); }
+  const was = r.getRenderTarget(); r.setRenderTarget(out); r.clear(); r.render(sc, cam); r.setRenderTarget(was); m.dispose(); return out.texture;
+}
+function painted(soil: { value: THREE.Texture | null }, grit: THREE.Texture, far: boolean, near: number) {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 0.95 }), { key: 'ground' + (far ? 'B' : 'A'), wet: false, uniforms: { soil, grit: { value: grit }, uBurn: NEARBURNS }, vertPars: `attribute vec4 blend; varying float vW; ${far ? '' : 'varying float vM; uniform sampler2D grit;'}`,
+    vert: 'vW=blend.w;' + (far ? `{ float d_=length(position.xz-uCam.xz); transformed.y-=5.*(1.-smoothstep(${(near - 30).toFixed(1)}/min(uCut,1.5),${near.toFixed(1)}/min(uCut,1.5),d_)); }` : 'vM=1./max(.02,textureLod(grit,vec2(.5),20.).g);'),
+    fragPars: `uniform sampler2D soil; varying float vW; float gKeep=1.; ${far ? '' : 'uniform sampler2D grit; uniform vec4 uBurn[4]; varying float vM;'}`,
+    frag: `vec4 s_=texture2D(soil,vec2(vWP.x,-vWP.z)*${(0.5 / LAND).toFixed(8)}+.5); diffuseColor.rgb=s_.rgb*s_.rgb*(1.-.3*vLie.y); gKeep=s_.a; float dc=distance(vWP,cameraPosition);
+      ${far ? '' : 'float k_=1.-smoothstep(9.,30.,dc); diffuseColor.rgb*=mix(1.,texture2D(grit,vWP.xz/1.9).g*vM,.9*k_); for(int i=0;i<4;i++) if(uBurn[i].z>0.) diffuseColor.rgb*=mix(.14,1.,smoothstep(.45,.95,distance(vWP.xz,uBurn[i].xy)/uBurn[i].z));'}
+      float fw=vW*smoothstep(uTree.y*.8,uTree.y*1.15,dc); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.026,.034,.023),fw*.92);`, normalFrag: 'roughnessFactor=mix(.96,.6,vLie.y*.5);', snow: { up: [0.45, 0.8], rough: 0.5, keep: 'gKeep' } });
+}
 export async function makeTerrain(kit: Kit) {
   const near = kit.q.min ? 60 : kit.q.level === 'low' ? 78 : kit.q.level === 'medium' ? 115 : 150, [fc, gc, lc, ln, mc, mn, rc, rn] = await Promise.all([kit.tex('rock_face_03_color', true), kit.tex('forrest_ground_01_color', true), kit.tex('forest_leaves_02_color', true), kit.tex('forest_leaves_02_normal'), kit.tex('brown_mud_03_color', true), kit.tex('brown_mud_03_normal'), kit.tex('rocky_trail_color', true), kit.tex('rocky_trail_normal')]);
   /* A graphics chip can only look at 16 pictures at once. So except on phones, the ones the buildings use too come from their stack, which is one picture. */ const stack = kit.q.level !== 'low', LAYER = Object.entries({ lc: 'forest_leaves_02', mc: 'brown_mud_03', fc: 'rock_face_03', ln: 'forest_leaves_02', mn: 'brown_mud_03' }), T = (t: string) => stack ? t.replace(/texture2D\((lc|mc|fc|ln|mn),/g, 'of_$1(').replace(/two\((lc|mc),/g, 'two_$1(') : t;
@@ -39,7 +55,8 @@ export async function makeTerrain(kit: Kit) {
       ${[0, 1, 2, 3].map((i) => `burn_(uBurn[${i}],P,hl,diffuseColor.rgb);`).join(' ')}${trail ? `
       if(vLie.x>.02&&dc<24.){ vec4 t_=textureLod(uTrail,(P-uTrailO.xy)*uTrailO.z,0.); float f_=1.-smoothstep(17.,23.5,dc); gDent=t_.r*f_; gSide=(t_.gb-.502)*2.*f_; gKeep*=1.-gDent*mix(.9,.3,vLie.x); }` : ''}`),
     normalFrag: `{ gNt.y=-gNt.y; vec3 T=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz); vec3 B=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz); float pud=smoothstep(.72,.95,gWetG); gNt.xy*=1.15*(1.-pud*.92)*(1.-gWetG*.5); if(pud>.02&&distance(vWP,cameraPosition)<26.){ vec2 q_=vWP.xz; float gu=gust_(q_); vec2 w1=vec2(vn_(q_*9.-uBlow*2.2),vn_(q_*9.+17.-uBlow*2.))-.5,w2=vec2(vn_(q_*21.-uBlow*3.5),vn_(q_*21.+9.-uBlow*3.3))-.5; gNt.xy+=(w1*.2+w2*.12)*gu*pud; } normal=normalize(T*gNt.x+B*gNt.y+normal*gNt.z); roughnessFactor=mix(.96,mix(.6,.09,pud),gWetG); }`, snow: { up: [0.45, 0.8], rough: 0.5, keep: 'gKeep', ...(trail ? { after: 'diffuseColor.rgb*=1.-vec3(.8,.75,.66)*smoothstep(.1,.75,gDent)*sn_; normal=normalize(normal+(viewMatrix*vec4(gSide.x,0.,gSide.y,0.)).xyz*.8*sn_);' } : {}) } }); };
-  await MeshoptSimplifier.ready; return new Terrain(kit.land, [0, 1, 2].map(mk), mk(3), near, kit.q.min ? 48 : kit.q.level === 'low' ? 60 : 84, kit.q.level === 'high' ? [30, 70] : kit.q.level === 'medium' ? [24, 55] : [16, 38], kit.q.level !== 'low');
+  await MeshoptSimplifier.ready; if (kit.q.min) { const soil = { value: null as THREE.Texture | null }, flat = (far: boolean) => painted(soil, gc, far, near), t = new Terrain(kit.land, [flat(false), flat(false), flat(false)], flat(true), near, 48, [16, 38], false, true); soil.value = paintGround(kit.r, t, mk(2)); return t; }
+  return new Terrain(kit.land, [0, 1, 2].map(mk), mk(3), near, kit.q.min ? 48 : kit.q.level === 'low' ? 60 : 84, kit.q.level === 'high' ? [30, 70] : kit.q.level === 'medium' ? [24, 55] : [16, 38], kit.q.level !== 'low');
 }
 /** One fir built from whorls of real branch pictures. A simpler one leaves out branches, spread evenly over the tree, and makes the rest wider, so it stays as full: keep is the share that stays, wide how much wider they get. */
 function firGeo(seed: number, rows: number, per: number, bend: number, cards: number, H = 11, from = 0, keep = 1, wide = 1) { let nth = 0;

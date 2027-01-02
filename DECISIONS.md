@@ -183,3 +183,12 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Crafted and fixed guns get a random life too,** but a longer one than found guns. Only guns from the shop never wear out. The game shows their shape in words and never a number.
 - **A broken gun takes twice the materials to fix,** so it pays to fix it before it breaks.
 - **A damaged gun cannot go in a chest and does not come home.** Otherwise storing it would fix it for nothing. Leaving sells it.
+
+## Lighter Lowest (2.1.2)
+
+- **Lowest was not light where it counted.** It drew few things, but every pixel still ran the full lighting. Timed without a graphics chip, the ground took half of a picture and grass most of the rest.
+- **The ground is painted once into one big picture** of the whole valley while loading. Fires and snow are still added live.
+- **Grass is lit at its corners,** and fog is worked out at corners too. The flashlight's lens pattern is a sum instead of a picture.
+- **Each square of ground shows one amount of detail,** so no pixel is worked out twice.
+- **A phone that is down to 30 shows 60** by turning the last picture, the same way it does at 120.
+- **Graphics work is compared with software drawing** (`--use-angle=swiftshader`). A fast graphics card hides the difference.
