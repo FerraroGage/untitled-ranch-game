@@ -159,7 +159,7 @@ The game opens by itself now, so a single file that never answered would leave t
 - **The sky and the far mountains are painted last, and only where they show.** They used to fill the whole screen first and then get covered. Measured on the phone setting, each pixel is now painted about 1.5 times instead of 2.7 to 3.4. Something tiny still has to be drawn first, because it keeps the nearest depths free for the hands.
 - **Full precision stays in the shaders.** The phone settings already leave out bloom, depth of field and contact shading. Lower precision was left alone because it can make far ground, grain and sky shimmer on some phones, and that cannot be checked here without a real one.
 
-## Cooler phones (1.10.1)
+## Cooler phones (2.0.0)
 
 - **Above 60 a second, phones draw every other picture from scratch.** The one in between is the last picture, turned and moved to where the eyes are now, like headsets do. Turning stays as smooth as 120. Creatures, hands and grass move at 60. It can be turned off in Settings.
 - **Blood, frost and hiding shade are only worked out while they show.** The picture stays the same, and the last step of every frame costs about a quarter less.
