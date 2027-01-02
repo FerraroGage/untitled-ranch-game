@@ -1,4 +1,5 @@
 /** Terrain, grass, trees and the litter on the forest floor. */
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import * as THREE from 'three';
 import { HALF, POND, type Tree, groundY, treeSize, trees } from '../sim/layout';
 import { Rng, clamp } from '../core/rng';
@@ -38,7 +39,7 @@ export async function makeTerrain(kit: Kit) {
       ${[0, 1, 2, 3].map((i) => `burn_(uBurn[${i}],P,hl,diffuseColor.rgb);`).join(' ')}${trail ? `
       if(vLie.x>.02&&dc<24.){ vec4 t_=textureLod(uTrail,(P-uTrailO.xy)*uTrailO.z,0.); float f_=1.-smoothstep(17.,23.5,dc); gDent=t_.r*f_; gSide=(t_.gb-.502)*2.*f_; gKeep*=1.-gDent*mix(.9,.3,vLie.x); }` : ''}`),
     normalFrag: `{ gNt.y=-gNt.y; vec3 T=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz); vec3 B=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz); float pud=smoothstep(.72,.95,gWetG); gNt.xy*=1.15*(1.-pud*.92)*(1.-gWetG*.5); if(pud>.02&&distance(vWP,cameraPosition)<26.){ vec2 q_=vWP.xz; float gu=gust_(q_); vec2 w1=vec2(vn_(q_*9.-uBlow*2.2),vn_(q_*9.+17.-uBlow*2.))-.5,w2=vec2(vn_(q_*21.-uBlow*3.5),vn_(q_*21.+9.-uBlow*3.3))-.5; gNt.xy+=(w1*.2+w2*.12)*gu*pud; } normal=normalize(T*gNt.x+B*gNt.y+normal*gNt.z); roughnessFactor=mix(.96,mix(.6,.09,pud),gWetG); }`, snow: { up: [0.45, 0.8], rough: 0.5, keep: 'gKeep', ...(trail ? { after: 'diffuseColor.rgb*=1.-vec3(.8,.75,.66)*smoothstep(.1,.75,gDent)*sn_; normal=normalize(normal+(viewMatrix*vec4(gSide.x,0.,gSide.y,0.)).xyz*.8*sn_);' } : {}) } }); };
-  return new Terrain(kit.land, [0, 1, 2].map(mk), mk(3), near, kit.q.min ? 48 : kit.q.level === 'low' ? 60 : 84, kit.q.level === 'high' ? [30, 70] : kit.q.level === 'medium' ? [24, 55] : [16, 38]);
+  await MeshoptSimplifier.ready; return new Terrain(kit.land, [0, 1, 2].map(mk), mk(3), near, kit.q.min ? 48 : kit.q.level === 'low' ? 60 : 84, kit.q.level === 'high' ? [30, 70] : kit.q.level === 'medium' ? [24, 55] : [16, 38], kit.q.level !== 'low');
 }
 /** One fir built from whorls of real branch pictures. A simpler one leaves out branches, spread evenly over the tree, and makes the rest wider, so it stays as full: keep is the share that stays, wide how much wider they get. */
 function firGeo(seed: number, rows: number, per: number, bend: number, cards: number, H = 11, from = 0, keep = 1, wide = 1) { let nth = 0;
