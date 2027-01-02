@@ -32,7 +32,7 @@ function hold(kit: Kit, grip: THREE.Vector3, fore: THREE.Vector3) { const h = ne
 export class PipeGun extends Gun {
   feel = feel(4); private barrel = new THREE.Group(); private hull = shell();
   constructor(kit: Kit) {
-    super(); this.muzzle.set(0, 0.012, -0.6); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.level === 'low' ? 9 : 14, b = this.body;
+    super(); this.muzzle.set(0, 0.012, -0.6); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.min ? 7 : kit.q.level === 'low' ? 8 : 14, b = this.body;
     add(this.barrel, loft([[0, 0.012, 0.02, 0.0215, 0.0215, 2, 0.05], [0, 0.012, 0.02, 0.026, 0.026, 2, 0.75], [0, 0.012, -0.3, 0.026, 0.026, 2, 0.62], [0, 0.012, -0.6, 0.0262, 0.0262, 2, 0.8], [0, 0.012, -0.602, 0.021, 0.021, 2, 0.08], [0, 0.012, -0.5, 0.0205, 0.0205, 2, 0.02]], n, 0.5, false), s); add(this.barrel, loft([[0, -0.012, -0.12, 0.034, 0.024, 3, 0.95], [0, -0.014, -0.18, 0.04, 0.03, 2.6, 1.15], [0, -0.013, -0.32, 0.038, 0.028, 2.6, 1.05], [0, -0.01, -0.36, 0.03, 0.02, 3, 0.9]], n, 0.7), w); add(this.barrel, wrap(-0.165, -0.135, 0, 0.044, 0.056, 1.1), kit.mat('cloth')); add(this.barrel, wrap(-0.34, -0.315, 0, 0.042, 0.053, 1.1), kit.mat('cloth')); add(this.barrel, loft([[0, 0.027, -0.585, 0.003, 0.004, 3, 1.4], [0, 0.031, -0.58, 0.003, 0.009, 3, 1.4], [0, 0.027, -0.57, 0.003, 0.004, 3, 1.4]], 5, 0.3), s);
     add(b, loft([[0, 0.012, -0.09, 0.029, 0.029, 2, 0.06], [0, 0.012, -0.09, 0.036, 0.036, 2, 0.95], [0, 0.012, 0.06, 0.036, 0.036, 2, 0.85], [0, 0.012, 0.062, 0.044, 0.044, 6, 0.7], [0, 0.012, 0.1, 0.044, 0.044, 6, 0.8], [0, 0.012, 0.102, 0.03, 0.03, 2, 0.6]], n, 0.5), s); for (const z of [-0.055, 0.03]) { add(b, loft([[0, 0.0, z, 0.047, 0.062, 5, 1.1], [0, 0.0, z + 0.013, 0.047, 0.062, 5, 1.1]], 12, 0.4), s); add(b, loft([[0.027, -0.01, z + 0.002, 0.012, 0.012, 6, 1.4], [0.027, -0.01, z + 0.011, 0.012, 0.012, 6, 1.4]], 6, 0.4), s); }
     // One plank, sawn roughly to shape.
@@ -55,7 +55,7 @@ export class PipeGun extends Gun {
 export class BoltGun extends Gun {
   feel = feel(5); private bolt = new THREE.Group(); private round = new THREE.Group();
   constructor(kit: Kit) {
-    super(); this.muzzle.set(0, 0.014, -0.76); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.level === 'low' ? 8 : 12, b = this.body;
+    super(); this.muzzle.set(0, 0.014, -0.76); const s = kit.mat('rust'), w = kit.mat('wood'), n = kit.q.min ? 6 : kit.q.level === 'low' ? 7 : 12, b = this.body;
     add(b, loft([[0, 0.014, -0.06, 0.026, 0.026, 2, 0.6], [0, 0.014, -0.2, 0.024, 0.024, 2, 0.6], [0, 0.014, -0.21, 0.0185, 0.0185, 2, 0.75], [0, 0.014, -0.76, 0.0175, 0.0175, 2, 0.8], [0, 0.014, -0.761, 0.009, 0.009, 2, 0.05], [0, 0.014, -0.7, 0.0085, 0.0085, 2, 0.02]], n, 0.5, false), s);
     // The receiver is a square tube, cut open on top.
     add(b, loft([[0, 0.006, -0.065, 0.034, 0.026, 7, 0.7], [0, 0.006, 0.13, 0.034, 0.026, 7, 0.8]], 12, 0.5), s); for (const x of [-0.0145, 0.0145]) add(b, loft([[x, 0.02, -0.06, 0.005, 0.02, 7, 0.95], [x, 0.02, 0.13, 0.005, 0.02, 7, 0.95]], 6, 0.5), s); add(b, loft([[0, 0.034, -0.06, 0.034, 0.005, 7, 0.9], [0, 0.034, -0.02, 0.034, 0.005, 7, 0.9]], 8, 0.5), s); add(b, loft([[0, 0.034, 0.095, 0.034, 0.005, 7, 0.9], [0, 0.034, 0.13, 0.034, 0.005, 7, 0.9]], 8, 0.5), s);

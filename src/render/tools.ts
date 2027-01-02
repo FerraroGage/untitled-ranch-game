@@ -47,7 +47,7 @@ export function toolBody(kit: Kit, id: ToolId): THREE.Group {
   for (const p of kit.parts('hatchet')) add(axe(p.geo, id === 1), own(p.mat)); if (id === 1) return g;
   // The head: one forged bar, thick at the eye, drawn out to a point on one side and a chisel edge on the other.
   const arc = (z: number) => 0.275 - z * z * 1.05, B = 0.5, rows: [number, number, number, number, number, number, number][] = [[-0.27, 0.004, 0.005], [-0.24, 0.013, 0.015], [-0.13, 0.021, 0.026], [-0.045, 0.026, 0.034], [-0.03, 0.046, 0.046], [0.03, 0.046, 0.046], [0.045, 0.026, 0.034], [0.13, 0.026, 0.025], [0.22, 0.036, 0.014], [0.255, 0.043, 0.004]].map(([z, w, h]) => [0, arc(z), z, w, h, 3.2, B]);
-  add(loft(rows, kit.q.level === 'low' ? 10 : 16, 0.5), kit.mat('rust')); return g;
+  add(loft(rows, kit.q.min ? 7 : kit.q.level === 'low' ? 9 : 16, 0.5), kit.mat('rust')); return g;
 }
 /** Where your elbows hang, as seen by your own eyes. */
 export const ELBOW = [V(0.27, -0.5, -0.06), V(-0.27, -0.5, -0.06)] as const;

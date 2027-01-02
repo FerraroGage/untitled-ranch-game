@@ -1,7 +1,7 @@
 /** What you see of yourself: gloved hands, the light, guns and the wristwatch. Drawn in front of the world. */
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/rng';
-import { type Kit, patch } from './kit';
+import { type Kit, patch, less } from './kit';
 import { POSES, keep, seat } from './grip';
 import { Tool, type ToolId } from './tools';
 import { type Gun, Pistol, Rifle, Shotgun, flashTexture } from './guns';
@@ -26,7 +26,7 @@ export class Hands {
   constructor() { this.flash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.flash.visible = false; }
   async load(kit: Kit) {
     await Hand.load(kit, this.coat); await Promise.all([kit.model('small_plastic_torch'), kit.model('service_pistol'), kit.model('bolt_action_rifle_7_62'), kit.model('digital_wrist_watch'), kit.model('hatchet'), kit.model('rusted_spade_01')]);
-    const part = (n: string, f?: (c: THREE.Vector3) => boolean, mt?: (m: THREE.MeshStandardMaterial) => void) => { const g = new THREE.Group(); for (const p of kit.parts(n)) { const q = (p.mat as THREE.MeshStandardMaterial).clone(); patch(q, { wet: false }); mt?.(q); g.add(new THREE.Mesh(f ? keep(p.geo, f) : p.geo, q)); } return g; };
+    const part = (n: string, f?: (c: THREE.Vector3) => boolean, mt?: (m: THREE.MeshStandardMaterial) => void) => { const g = new THREE.Group(); for (const p of kit.parts(n)) { const q = (p.mat as THREE.MeshStandardMaterial).clone(); patch(q, { key: 'holding', wet: false }); mt?.(q); let o = f ? keep(p.geo, f) : p.geo; if (kit.q.level === 'low' && o.index && o.index.count > 600) o = less(o, kit.q.min ? 0.2 : 0.35); g.add(new THREE.Mesh(o, q)); } return g; };
     { const h = this.hTorch = new Hand(kit, false); h.pose(POSES.torch); seat(h, V(-0.75, 0, -0.66), V(0, 0, -1), V(-0.35, 0.94, 0), V(0, 0, -0.03), V(0, -0.036, -0.076)); const t = part('small_plastic_torch', undefined, (m) => { this.body = m; }); t.rotation.y = Math.PI; t.position.set(0, 0, -0.06); this.glow = new THREE.MeshBasicMaterial({ color: 0 }); const l = new THREE.Mesh(new THREE.CircleGeometry(0.021, 20), this.glow); l.position.set(0, 0, -0.169); l.rotation.y = Math.PI; this.lens.position.set(0, 0, -0.16); this.torch.add(h.group, t, l, this.lens); }
     this.guns = { 1: new Pistol(kit), 2: new Shotgun(kit), 3: new Rifle(kit), ...craftedGuns(kit) }; for (const g of Object.values(this.guns)) { g.hooks = { cue: (n, v) => this.onCue?.(n, v), eject: (at, v, k) => { g.group.updateWorldMatrix(true, false); const m = g.group.matrixWorld; this.onEject?.(at.applyMatrix4(m), v.transformDirection(m).multiplyScalar(2.2 + Math.random() * 0.7), k); } }; this.group.add(g.group); }
     this.tools = ([1, 2, 3] as ToolId[]).map((i) => { const t = new Tool(kit, i); this.group.add(t.group); return t; });

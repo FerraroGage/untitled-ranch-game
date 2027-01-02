@@ -198,4 +198,10 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Low works like Lowest where it counts:** ground painted once, grass lit at its corners, plain light. It keeps its bump detail on objects, flashlight shadows, passing cloud shade, and full light on skin and your hands.
 - **Low looks twice at the soil up close,** because it is sharper than Lowest.
 - **Medium only uses the painted ground from 48 meters out,** where the ground already had no bumps. Everything near you is as before.
-- **High and Ultra are left alone.**
+
+## Ultra, and better looks from Medium up
+
+- **Ultra is new.** It is High with more: trees, grass and plants keep their full shape farther out, sun shadows reach 48 meters and are sharper, lamps throw finer shadows, and the air and bounced light are worked out more finely. Auto never picks it.
+- **Medium gets light that bounces between things,** which only High had, and sharper sun shadows.
+- **Lowest and Low give up shape where it costs:** coarser ground, and far fewer triangles in your hands and what they hold. Their surface pictures stay, so it shows less.
+- **Lowest and Low draw grass as whole clumps,** never as single blades.
