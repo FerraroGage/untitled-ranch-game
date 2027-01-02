@@ -7,7 +7,8 @@ import { loadSave, newSave } from '../src/save/save';
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 /** A few people on the ranch on the morning of a later day. */
 const group = (n: number, night = 4) => { const s = new Sim(9), l = Array.from({ length: n }, (_, i) => s.addPlayer(i + 1, { name: 'P' + i, color: i, gear: { ...NO_GEAR, medkit: 1 }, up: { ...NO_UPGRADES } })); s.night = night; return { s, l }; };
-const gate = (s: Sim, p: { x: number; z: number; id: number }) => { p.x = GATE.x; p.z = GATE.z; s.command(p.id, { c: 'leave' }); };
+/** Far enough down the road to be asked. */ const OUT = 210;
+const gate = (s: Sim, p: { x: number; z: number; id: number }) => { p.x = GATE.x; p.z = OUT; s.command(p.id, { c: 'leave' }); };
 const night = (s: Sim) => { s.phase = 'night'; s.phaseT = 1e4; s.rake.sleep(); s.update(0.01); };
 describe('the pot', () => {
   it('splits evenly among those still in and pays the last one everything', () => { const p = new Pot(); p.add(1000); expect(p.leave(1, [1, 2, 3, 4])).toBe(250); expect(p.leave(2, [2, 3, 4])).toBe(250); expect(p.leave(3, [3, 4])).toBe(250); expect(p.leave(4, [4])).toBe(250); expect(p.total).toBe(0); });

@@ -26,7 +26,7 @@ describe('what is going on today', () => {
 });
 describe('leaving', () => {
   const out = (x: number, z: number) => { const { s, p } = game(); s.night = 2; s.pot.add(1000); p.x = x; p.z = z; p.y = groundY(x, z); s.command(1, { c: 'leave' }); return p; };
-  it('works at the gate', () => { const p = out(GATE.x, GATE.z); expect(p.state).toBe('left'); expect(p.payout).toBe(1000); });
+  it('works at the gate', () => { const p = out(GATE.x, 210); expect(p.state).toBe('left'); expect(p.payout).toBe(1000); });
   it('works on the old road, for more', () => { const p = out(EXITS[1].x, EXITS[1].z); expect(p.state).toBe('left'); expect(p.payout).toBe(1150); });
   it('works nowhere else', () => { expect(out(0, 60).state).toBe('alive'); });
 });

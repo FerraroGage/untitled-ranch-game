@@ -126,7 +126,12 @@ export const GUNS: Record<GunId, GunData> = {
 };
 /** What GUNS a player owns, in the order the change key goes through them. */
 export const gunsOf = (g: Gear): GunId[] => GUN_IDS.filter((i) => g[GUNS[i].gear] > 0);
-export const reloadTime = (g: GunId, n: number) => GUNS[g].reload + GUNS[g].each * n;
+/** A gun that is worn out still fires, but it hurts far less, scares less and takes much longer to load. */
+export const BROKEN = { harm: 0.35, load: 2.6 } as const;
+export const isBroken = (life: readonly number[], g: GunId | 0) => !!g && GUNS[g].life > 0 && (life[g] ?? GUNS[g].life) <= 0;
+/** What counts as owned when something is made: a broken gun can be made again, which fixes it. */
+export const unbroken = (gear: Gear, life: readonly number[]): Gear => { const bad = GUN_IDS.filter((g) => gear[GUNS[g].gear] > 0 && isBroken(life, g)); if (!bad.length) return gear; const o = { ...gear }; for (const g of bad) o[GUNS[g].gear] = 0; return o; };
+export const reloadTime = (g: GunId, n: number, broken = false) => (GUNS[g].reload + GUNS[g].each * n) * (broken ? BROKEN.load : 1);
 /** An arrow that hit nothing hard can be used again this often. */
 export const ARROW_KEEPS = 0.75;
 

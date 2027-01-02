@@ -1,5 +1,5 @@
 /** The backpack, the craft page, chests, and the small lists on screen while playing. Plain text in, plain text out, so none of it can go wrong in the middle of a run. */
-import { BOOSTS, CELLS, CHEST, EAT, GEAR, GEAR_IDS, GUNS, GUN_IDS, HALF_BAR, HEAL, LOOT, LOOT_FROM, MATS, MAT_IDS, PIECES, PLAYER, RECIPES, RECIPE_IDS, RECIPE_KINDS, backpackSlots, partsOf, POUCH_WEIGHT, costOf, costText, type BenchLevel, type BoostId, type EatId, type GearId, type GearKind, type LootId, type MatId, type RecipeId, type RecipeKind } from '../data/balance';
+import { isBroken, unbroken, BOOSTS, CELLS, CHEST, EAT, GEAR, GEAR_IDS, GUNS, GUN_IDS, HALF_BAR, HEAL, LOOT, LOOT_FROM, MATS, MAT_IDS, PIECES, PLAYER, RECIPES, RECIPE_IDS, RECIPE_KINDS, backpackSlots, partsOf, POUCH_WEIGHT, costOf, costText, type BenchLevel, type BoostId, type EatId, type GearId, type GearKind, type LootId, type MatId, type RecipeId, type RecipeKind } from '../data/balance';
 import { BENCH_NEEDS, USABLE, eatEffect, nameOf, needs, recipeProblem, sumMats, useProblem } from '../sim/goods';
 import { lootValue, pouchWeight, slotsUsed } from '../sim/backpack';
 import type { Self } from '../net/protocol';
@@ -12,7 +12,7 @@ export const clock = (s: number) => s >= 60 ? `${Math.floor(s / 60)}:${String(Ma
 /** Everything there is to work with, carried or stored close by. */
 export const allMats = (me: Pick<Self, 'pouch' | 'near'>) => me.near ? sumMats(me.pouch, me.near.mats) : me.pouch;
 export const allLoot = (me: Pick<Self, 'items' | 'near'>): string[] => me.near ? [...me.items, ...me.near.items] : me.items;
-export const problem = (me: Self, k: RecipeId, bench: BenchLevel) => recipeProblem(allMats(me), allLoot(me), me.gear, k, bench);
+export const problem = (me: Self, k: RecipeId, bench: BenchLevel) => recipeProblem(allMats(me), allLoot(me), unbroken(me.gear, me.life), k, bench);
 /** How many times over something can be made right now. */
 export function canMake(k: RecipeId, me: Self, bench: BenchLevel) { if (problem(me, k, bench)) return 0; const R = RECIPES[k]; return Math.max(1, Math.min(9, Math.ceil((GEAR[R.gives].max - me.gear[R.gives]) / R.n), ...needs(allMats(me), allLoot(me), me.gear, k).map((q) => Math.floor(q.have / q.need)))); }
 
@@ -20,12 +20,12 @@ export function canMake(k: RecipeId, me: Self, bench: BenchLevel) { if (problem(
 /** Same things next to each other, without a heading for each. */
 const KINDS: GearKind[] = ['gun', 'light', 'heal', 'eat', 'boost', 'throw', 'tool', 'hunt'];
 const WORDS: Partial<Record<GearId, string>> = { scent: 'Rub on', flare: 'Light it', horn: 'Blow it', call: 'Blow it', bait: 'Put down', meat: 'Put down', lure: 'Throw', banger: 'Throw', flashpot: 'Throw' };
-const verb = (k: GearId) => WORDS[k] ?? (k in EAT ? EAT[k as EatId].food ? 'Eat' : 'Drink' : k in CELLS ? 'Put in' : GUN_IDS.some((g) => GUNS[g].gear === k) ? 'Take in hand' : 'Use');
+const verb = (k: GearId) => WORDS[k] ?? (k in EAT ? EAT[k as EatId].food ? 'Eat' : 'Drink' : k in CELLS ? 'Put in' : GUN_IDS.some((g) => GUNS[g].gear === k) ? 'Equip' : 'Use');
 /** What would change, in words. */
 export function effects(me: Self, k: GearId): string[] {
   const out: string[] = []; if (k in EAT) { const e = EAT[k as EatId]; if (e.food) out.push(`Food +${pct(e.food)}`); if (e.warm) out.push(`Warmth +${pct(e.warm)}`); if (e.stam) out.push(e.stam >= 1 ? 'All your breath back' : `Breath +${pct(e.stam)}`); if (e.fresh) out.push(`Breath returns faster for ${clock(e.fresh)}`); }
   if (k in HEAL) { const n = Math.round(HEAL[k as 'rag'] / HALF_BAR / 2 * 2) / 2; out.push(n >= 3 ? 'All three bandages of health' : `${n === 0.5 ? 'Half a bandage' : n + (n > 1 ? ' bandages' : ' bandage')} of health`); } if (k in CELLS) { const c = CELLS[k as 'batteries']; out.push(`Light to ${pct(c.fill)}`); if (c.last > 1) out.push(`Lasts ${c.last} times as long`); }
-  const g = GUN_IDS.find((q) => GUNS[q].gear === k); if (g) { const G = GUNS[g]; out.push(`Keeps the Rake away about ${G.drive} s`, G.range < 5 ? 'Arm’s length' : `Good to ${G.range} m`, G.noise < 20 ? 'Quiet' : `Heard ${G.noise} m away`); if (G.life) out.push(`${me.life[g] ?? G.life} more shots before it falls apart`); } return out;
+  const g = GUN_IDS.find((q) => GUNS[q].gear === k); if (g) { const G = GUNS[g]; out.push(`Keeps the Rake away about ${G.drive} s`, G.range < 5 ? 'Arm’s length' : `Good to ${G.range} m`, G.noise < 20 ? 'Quiet' : `Heard ${G.noise} m away`); if (G.life) out.push(isBroken(me.life, g) ? 'Broken: weak and slow to load. Craft it again to fix it' : `${me.life[g] ?? G.life} shots until it breaks`); } return out;
 }
 /** What something comes apart into, in words. */
 export const partsText = (w: 'gear' | 'loot', k: string, n = 1) => (Object.entries(partsOf(w, k)) as [MatId, number][]).map(([m, q]) => `+${q * n} ${MATS[m].name.toLowerCase()}`).join(', ');
@@ -48,7 +48,7 @@ export function bagHtml(v: BagView, heads: string, bands: (hp: number) => string
   // A click opens this right beside the thing: what it is, and everything that can be done with it.
   const B = (a: string, d: string, text: string, sub = '', main = false, off = false) => `<button class="${main ? 'go' : ''}" data-a="${a}" data-v="${d}" ${off ? 'disabled' : ''}>${text}${sub ? `<small>${sub}</small>` : ''}</button>`;
   const pop = (t: string, title: string, text: string, fx: string[], what: string) => `<div class="pop" data-for="${t}" role="menu" aria-label="${title}"><b>${title}</b><p>${text}</p>${fx.length ? `<p class="fx">${fx.map((e) => `<span>${e}</span>`).join('')}</p>` : ''}${what}</div>`;
-  const toSlot = (k: string) => canQuick(k) ? `<div class="toq">Quick slot${[0, 1, 2].map((i) => `<button data-a="toquick" data-v="${i},${k}" ${quick[i] === k ? 'disabled' : ''} aria-label="Put in slot ${i + 1}">${i + 1}</button>`).join('')}</div>` : '';
+  const toSlot = (k: string) => canQuick(k) ? `<div class="toq">Put in slot${[0, 1, 2].map((i) => `<button data-a="toquick" data-v="${i},${k}" ${quick[i] === k ? 'disabled' : ''} aria-label="Put in slot ${i + 1}">${i + 1}</button>`).join('')}</div>` : '';
   const scrap = (w: 'gear' | 'loot', k: string, n: number) => { const P = partsText(w, k); return P ? B('scrapit', `${w}:${k},1`, n > 1 ? 'Scrap one' : 'Scrap', P) + (n > 1 ? B('scrapit', `${w}:${k},${n}`, `Scrap all ${n}`, partsText(w, k, n)) : '') : ''; }, drop = (t: string, n: number, one: number) => n > one ? B('dropit', `${t},${one}`, one > 1 ? `Drop ${one}` : 'Drop one') + B('dropit', `${t},all`, `Drop all ${n}`) : B('dropit', `${t},all`, 'Drop');
   const menu = note ? pop('gear:' + v.gear, name(v.gear), note, G ? effects(me, G) : [], `${can ? B('usegear', G, why || verb(G as GearId), '', true, !!why) : ''}${toSlot(v.gear)}${G ? scrap('gear', G, me.gear[G]) + drop('gear:' + G, me.gear[G], GEAR[G].gives) : ''}`)
     : pick ? pop('loot:' + pick, LOOT[pick].name, `Sells for ${money(LOOT[pick].value)} at the gate. Takes ${LOOT[pick].slots} space${LOOT[pick].slots > 1 ? 's' : ''}${RECIPE_IDS.some((r) => pick in RECIPES[r].loot) ? '. Used for crafting too' : ''}`, [], scrap('loot', pick, loot.get(pick)!) + drop('loot:' + pick, loot.get(pick)!, 1))

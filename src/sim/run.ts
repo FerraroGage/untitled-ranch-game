@@ -1,7 +1,7 @@
 /** One run on the ranch. The host owns this: the world, the Rake, loot and damage. It never touches the screen. */
 import type { ClassId } from '../data/looks';
 import { mendCost, RISE, fullHealth, benchFor, makeTime, perk, priceOf, workTime, type Perk } from '../data/perks';
-import { BASH, partsOf, GRID, WALL_H, HEAT, breath, HALF_BAR, halves, GEAR, GUNS, LOOT, NOISE, RECIPES, BARREL, COOKING, canCook, MAKERS, STOVE, BEASTS, BOOST, BULL, DRESS, FARM, FOOD, GUN_IDS, HURTS, JUNKING, MAT_IDS, SHOT_CLOSE, reloadTime, type BoostId, type GunId, type JunkId, type Mats, type RecipeId, NO_GEAR, NO_MATS, NO_UPGRADES, PIECES, PLAYER, TRAPS, TREE, WORK, type WorkId, REFUND, UNDO, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, costOf, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
+import { BROKEN, isBroken, unbroken, BASH, partsOf, GRID, WALL_H, HEAT, breath, HALF_BAR, halves, GEAR, GUNS, LOOT, NOISE, RECIPES, BARREL, COOKING, canCook, MAKERS, STOVE, BEASTS, BOOST, BULL, DRESS, FARM, FOOD, GUN_IDS, HURTS, JUNKING, MAT_IDS, SHOT_CLOSE, reloadTime, type BoostId, type GunId, type JunkId, type Mats, type RecipeId, NO_GEAR, NO_MATS, NO_UPGRADES, PIECES, PLAYER, TRAPS, TREE, WORK, type WorkId, REFUND, UNDO, REPAIR_COST, REPAIR_FRACTION, SURVIVAL, TIERS, TIME, TRAP_MAT, UPGRADES, backpackSlots, costOf, nightPay, type Gear, type GearId, type LootId, type MatId, type PieceKind, type Tier, type Upgrades } from '../data/balance';
 import { angDiff, Rng, clamp, hash } from '../core/rng';
 import { placesOn } from './finds';
 import { type Box, fallen, DROPBOX, EXITS, wayOut, type Level, START, TUNNEL_Y, benches, boulders, buildingAt, bushes, plots, containers, digs, generators, groundY, HEATED, plugs, hatches, hides, ladderAt, lamps, openings, piles, props, trees, wetAt, woodIn } from './layout';
@@ -278,7 +278,7 @@ export class Sim {
   // ---- guns ----------------------------------------------------------------------------------------------------
   /** Starts filling the gun in hand. The rounds only count once the hands are done. */
   private reload(p: Player) {
-    if (!p.held || p.loading) return; const G = GUNS[p.held]; if (!G.ammo) return; const have = Math.min(G.cap, p.gear[G.ammo]), n = have - p.mags[p.held]; if (n <= 0) return; p.loading = p.held; p.reloadT = reloadTime(p.held, n); p.make = null; this.emit({ e: 'reload', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: 1, l: p.lvl, d: `${p.held},${n},${p.mags[p.held] <= 0 ? 1 : 0}` });
+    if (!p.held || p.loading) return; const G = GUNS[p.held]; if (!G.ammo) return; const have = Math.min(G.cap, p.gear[G.ammo]), n = have - p.mags[p.held]; if (n <= 0) return; p.loading = p.held; const bad = isBroken(p.life, p.held); p.reloadT = reloadTime(p.held, n, bad); p.make = null; this.emit({ e: 'reload', p: p.id, x: p.x, y: p.y + 1.2, z: p.z, v: 1, l: p.lvl, d: `${p.held},${n},${p.mags[p.held] <= 0 ? 1 : 0},${bad ? 1 : 0}` });
   }
   /** Whether people can hurt each other. Whoever runs the game decides. */ ff = true;
   /** The nearest person standing where this would hit. */
@@ -288,17 +288,17 @@ export class Sim {
     return best;
   }
   private shoot(p: Player, yaw: number, pitch: number) {
-    if (!p.held || p.loading || p.reloadT > 0.07) return; const g = p.held, G = GUNS[g]; p.make = null; const arrow = G.ammo === 'arrows'; if (G.ammo && (p.gear[G.ammo] <= 0 || p.mags[g] <= 0)) { this.sound('gun_empty', p.x, p.y + 1.4, p.z, 0.8, p.lvl); p.reloadT = 0.25; p.wantLoad = true; return; }
+    if (!p.held || p.loading || p.reloadT > 0.07) return; const g = p.held, G = GUNS[g], bad = isBroken(p.life, g), harm = bad ? BROKEN.harm : 1; p.make = null; const arrow = G.ammo === 'arrows'; if (G.ammo && (p.gear[G.ammo] <= 0 || p.mags[g] <= 0)) { this.sound('gun_empty', p.x, p.y + 1.4, p.z, 0.8, p.lvl); p.reloadT = 0.25; p.wantLoad = true; return; }
     if (G.ammo) { p.gear[G.ammo]--; p.mags[g]--; this.steady(p); } else p.stam = Math.max(0, p.stam - 0.09); if (g !== 8) p.shots++; const last = !!G.ammo && p.mags[g] <= 0; p.reloadT = last ? 0.45 : G.gap; p.wantLoad = last; this.emit({ e: G.gear, p: p.id, x: p.x, y: p.y + 1.45, z: p.z, v: 1, l: p.lvl, d: `${yaw.toFixed(3)},${pitch.toFixed(3)}` });
     const k = this.rake, before = k.state; let hit = false; if (k.active && k.lvl === p.lvl) { const dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz), ang = Math.atan2(-dx, -dz), off = Math.abs(((ang - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI), spread = G.spread + G.wide / Math.max(1, d), dy = Math.abs(Math.atan2(k.y + 1.2 - (p.y + 1.5), d) - pitch); if (d < G.range && off < spread && dy < spread + 0.7 / Math.max(1, d) && this.world.sees(p.x, p.y + 1.5, p.z, k.x, k.y + 1.2, k.z, p.lvl)) hit = true; }
     // Whichever is nearer stops the shot.
     let a = this.wild.aim(this, p, yaw, pitch, g); let struck = false; const mate = this.ff ? this.inLine(p, yaw, pitch, g) : null; if (mate && (!hit || mate.d < Math.hypot(k.x - p.x, k.z - p.z)) && (!a || mate.d < a.d)) {
-      struck = true; hit = false; a = null; const far = (g === 2 || g === 4) && mate.d > SHOT_CLOSE * (g === 4 ? 0.6 : 1); this.say(mate.q.id, `${p.name} hit you`); this.hurt(mate.q, HALF_BAR * (far ? 1 : HURTS[g] + 1), false); if (arrow) landArrow(this, p, yaw, pitch, G.range, mate.q);
+      struck = true; hit = false; a = null; const far = (g === 2 || g === 4) && mate.d > SHOT_CLOSE * (g === 4 ? 0.6 : 1); this.say(mate.q.id, `${p.name} hit you`); this.hurt(mate.q, HALF_BAR * (far ? 1 : HURTS[g] + 1) * harm, false); if (arrow) landArrow(this, p, yaw, pitch, G.range, mate.q);
     }
-    if (a && (!hit || a.d < Math.hypot(k.x - p.x, k.z - p.z))) { hit = false; const body = this.wild.hit(this, a.b, (g === 2 || g === 4) && a.d > SHOT_CLOSE * (g === 4 ? 0.6 : 1) ? 1 : (arrow || g === 8) && a.b.s < 3 ? 2 : HURTS[g], p); if (arrow) landArrow(this, p, yaw, pitch, G.range, a.b); if (body) { this.dead.push({ ...body, at: this.time }); this.rev++; } }
-    if (hit) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: k.lvl }); const day = this.phase === 'day'; k.drive(this, G.drive * p.mods.scare, G.cal); if (arrow) landArrow(this, p, yaw, pitch, G.range, k); if (day && k.driven > 0) p.shots++; this.wild.hear(this, p.x, p.z, p.lvl, G.noise, p.id); } else { this.noise(p.x, p.z, p.lvl, G.noise, p.id); if (G.noise > 60) k.shotAt(this, p, G.noise, before); if (arrow && !a && !struck) landArrow(this, p, yaw, pitch, G.range); }
+    if (a && (!hit || a.d < Math.hypot(k.x - p.x, k.z - p.z))) { hit = false; const body = this.wild.hit(this, a.b, (g === 2 || g === 4) && a.d > SHOT_CLOSE * (g === 4 ? 0.6 : 1) ? 1 : (arrow || g === 8) && a.b.s < 3 ? bad ? 1 : 2 : HURTS[g] * harm, p); if (arrow) landArrow(this, p, yaw, pitch, G.range, a.b); if (body) { this.dead.push({ ...body, at: this.time }); this.rev++; } }
+    if (hit) { this.emit({ e: 'rake_hit', x: k.x, y: k.y + 1.3, z: k.z, l: k.lvl }); const day = this.phase === 'day'; k.drive(this, G.drive * p.mods.scare * harm, G.cal * harm); if (arrow) landArrow(this, p, yaw, pitch, G.range, k); if (day && k.driven > 0) p.shots++; this.wild.hear(this, p.x, p.z, p.lvl, G.noise, p.id); } else { this.noise(p.x, p.z, p.lvl, G.noise, p.id); if (G.noise > 60) k.shotAt(this, p, G.noise, before); if (arrow && !a && !struck) landArrow(this, p, yaw, pitch, G.range); }
     // Rough work gives out in the end. A spear only wears when it meets something.
-    if (G.life && (g !== 8 || hit || a || struck) && --p.life[g] <= 0) { p.gear[G.gear] = 0; p.life[g] = G.life; this.steady(p); this.sound('break_wood', p.x, p.y + 1.2, p.z, 0.8, p.lvl); this.say(p.id, `Your ${GEAR[G.gear].name.toLowerCase()} fell apart`); }
+    if (G.life && (g !== 8 || hit || a || struck) && !bad && --p.life[g] <= 0) { p.life[g] = 0; this.rev++; this.sound('break_wood', p.x, p.y + 1.2, p.z, 0.8, p.lvl); this.say(p.id, `Your ${GEAR[G.gear].name.toLowerCase()} is broken. It is weak and slow to load. Craft it again to fix it`); }
   }
   // ---- work with tools -----------------------------------------------------------------------------------------
   /** Fresh patches of loose soil each morning. Nobody knows what turns it over. */
@@ -359,13 +359,13 @@ export class Sim {
   }
   // ---- making things -------------------------------------------------------------------------------------------
   /** Why a thing cannot be made right now, or an empty string. */
-  cannotMake(p: Player, k: RecipeId): string { const w = this.within(p); return recipeProblem(w.mats, w.items, p.gear, k, benchFor(p.mods, atBench(this.build, p.x, p.z, p.lvl, this.genFuel))); }
+  cannotMake(p: Player, k: RecipeId): string { const w = this.within(p); return recipeProblem(w.mats, w.items, unbroken(p.gear, p.life), k, benchFor(p.mods, atBench(this.build, p.x, p.z, p.lvl, this.genFuel))); }
   private startMaking(p: Player, k: RecipeId) { const R = RECIPES[k]; if (!R || p.make || p.loading) return; const why = this.cannotMake(p, k); if (why) { this.say(p.id, why); return; } p.make = { k, t: 0, x: p.x, z: p.z, beat: 0.25 }; }
   private tickMaking(p: Player, dt: number) {
     const m = p.make!, R = RECIPES[m.k]; if (p.state !== 'alive' || p.hide >= 0 || Math.hypot(p.x - m.x, p.z - m.z) > 0.6) { p.make = null; if (p.state === 'alive') this.say(p.id, 'You stopped working on it'); return; }
     m.t += dt / (1 - UPGRADES.builder.per * p.up.builder) / makeTime(p.mods, R.bench, atBench(this.build, p.x, p.z, p.lvl, this.genFuel)); m.beat -= dt; if (m.beat <= 0 && m.t < R.time - 0.4) { m.beat = R.bench ? 0.85 + this.r.range(0, 0.5) : 1.2 + this.r.range(0, 0.5); this.sound(R.bench ? 'work' : 'fiddle', p.x, p.y + 1, p.z, R.bench ? 0.75 : 0.6, p.lvl); this.noise(p.x, p.z, p.lvl, R.bench ? NOISE.bench : NOISE.craft, p.id); }
     if (m.t < R.time) return; p.make = null; const why = this.cannotMake(p, m.k); if (why) { this.say(p.id, why); return; }
-    pay(this, p, R.mats); for (const [k, n] of Object.entries(R.loot) as [LootId, number][]) spendLoot(this, p, k, n); for (const [k, n] of Object.entries(R.gear ?? {}) as [GearId, number][]) p.gear[k] -= n; const gun = GUN_IDS.find((g) => GUNS[g].gear === R.gives); if (gun) p.life[gun] = GUNS[gun].life; p.gear[R.gives] = Math.min(GEAR[R.gives].max, p.gear[R.gives] + R.n); this.emit({ e: 'made', to: p.id, d: m.k, v: R.n }); this.sound(R.gives === 'rifle' ? 'bolt_close' : 'take', p.x, p.y + 1, p.z, 0.8, p.lvl);
+    pay(this, p, R.mats); for (const [k, n] of Object.entries(R.loot) as [LootId, number][]) spendLoot(this, p, k, n); for (const [k, n] of Object.entries(R.gear ?? {}) as [GearId, number][]) p.gear[k] -= n; const gun = GUN_IDS.find((g) => GUNS[g].gear === R.gives); if (gun) p.life[gun] = GUNS[gun].life; if (gun && p.gear[R.gives]) this.sound('work', p.x, p.y + 1, p.z, 0.6, p.lvl); p.gear[R.gives] = Math.min(GEAR[R.gives].max, p.gear[R.gives] + R.n); this.emit({ e: 'made', to: p.id, d: m.k, v: R.n }); this.sound(R.gives === 'rifle' ? 'bolt_close' : 'take', p.x, p.y + 1, p.z, 0.8, p.lvl);
   }
   // ---- the bunker ----------------------------------------------------------------------------------------------
   /** What was bought there today, for everyone together, and how long the slit stays shut after the creature was close. */

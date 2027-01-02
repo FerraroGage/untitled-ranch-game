@@ -1,7 +1,7 @@
 {
  "servers": [
   { "n": 1, "name": "PeerJS", "does": "meet", "host": "0.peerjs.com", "path": "/", "key": "peerjs" },
-  { "n": 2, "name": "Cloudflare", "does": "meet", "host": "", "path": "/", "key": "peerjs", "beat": 25000, "counts": true },
+  { "n": 2, "name": "Cloudflare", "does": "meet", "host": "ranch-meeting.ranch-game.workers.dev", "path": "/", "key": "peerjs", "beat": 25000, "counts": true },
   { "n": 3, "name": "Render", "does": "meet", "host": "", "path": "/", "key": "peerjs", "beat": 25000, "sleeps": true },
   { "n": 4, "name": "ExpressTURN", "does": "relay", "id": "expressturn", "match": "expressturn.com", "gb": 1000 },
   { "n": 5, "name": "Metered", "does": "relay", "id": "metered", "match": "metered.ca", "gb": 0.5 }

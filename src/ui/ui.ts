@@ -205,7 +205,7 @@ export class UI {
   private extraKey = ''; /** Boosts and the pinned recipe. */
   extras(me: Self, bench: BenchLevel) { const k = !this.pinned && !Object.keys(me.boost).length ? '' : JSON.stringify([me.boost, this.pinned, this.pinned && [me.pouch, me.items, me.near, me.gear, bench]]); if (k === this.extraKey) return; this.extraKey = k; this.el.extras.innerHTML = k ? extrasHtml(me, bench, this.pinned, this.see) : ''; }
   private ammoT = 0; private ammoK = ''; /** Rounds in the gun and spare, shown for a moment when they change. */
-  ammo(n: number, spare: number, busy: boolean) { const k = n < 0 ? '' : `${n}/${spare}`; if (k !== this.ammoK) { this.ammoK = k; this.ammoT = 3.5; if (k) this.el.ammo.innerHTML = `<b>${n}</b> ${spare}`; } if (n < 0) this.ammoT = 0; else if (n === 0 || busy) this.ammoT = Math.max(this.ammoT, 1); const show = this.ammoT > 0; if (this.el.ammo.hidden === show) this.el.ammo.hidden = !show; }
+  ammo(n: number, spare: number, busy: boolean, broken = false) { const k = n < 0 ? '' : `${n}/${spare}${broken ? '!' : ''}`; if (k !== this.ammoK) { this.ammoK = k; this.ammoT = 3.5; if (k) this.el.ammo.innerHTML = `${broken ? '<em>Broken</em> ' : ''}<b>${n}</b> ${spare}`; } if (n < 0) this.ammoT = 0; else if (n === 0 || busy) this.ammoT = Math.max(this.ammoT, 1); const show = this.ammoT > 0; if (this.el.ammo.hidden === show) this.el.ammo.hidden = !show; }
   private makeKey = '';
   canMake(k: RecipeId, me: Self, bench: BenchLevel) { return canMake(k, me, bench); }
   /** Things to put together: what can be made now, what is close, and the rest behind a button. */
