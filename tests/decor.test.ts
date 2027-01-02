@@ -19,6 +19,10 @@ const house = (o: S) => ({ floor: build(o, 'foundation'), wall: build(o, 'wall',
 const any = (o: S, k: PieceKind) => { if (HUNG.includes(k) || ON_ROOF.includes(k) || ROOF_EDGE.includes(k)) house(o); return build(o, k, ROOF_EDGE.includes(k) ? 1 : 0); };
 const seen = ({ s, p }: S) => ({ me: { ...p, st: 'alive', hide: -1 }, self: { ...p, stance: 0 }, id: 1, eyeX: p.x, eyeY: p.y, eyeZ: p.z, build: s.build, world: s.world, mods: p.mods, slow: { doors: s.doors } }) as unknown as Client;
 
+describe('a floor that goes away', () => {
+  it('lets what stood on it down to the ground, and a new one lifts it again', () => { const o = setup(), { s, p, gx, gz } = o, f = build(o, 'foundation'), bed = build(o, 'bed'), up = bed.y; expect(up).toBe(f.y); s.command(1, { c: 'unbuild', id: 10000 + f.id }); expect(s.build.pieces.has(bed.id)).toBe(true); expect(bed.y).toBeLessThan(up); expect(bed.y).toBeCloseTo(s.world.floorAt(gx * 2 + 0.02, gz * 2 + 0.02, 50, 0), 0); build(o, 'foundation'); expect(bed.y).toBeCloseTo(up, 5); void p; });
+  it('pays back for everything that comes down with it', () => { const o = setup(), { floor } = house(o); o.p.pouch = { ...NO_MATS } as typeof o.p.pouch; o.s.command(1, { c: 'unbuild', id: 10000 + floor.id }); expect(o.s.build.pieces.size).toBe(0); expect(o.p.pouch.wood).toBeGreaterThan(costOf('foundation', 1).wood!); });
+});
 describe('beds, decor and roof things', () => {
   it('are all listed, drawn, cheap in triangles and accepted from the network and a save', () => {
     expect(NEW.length).toBe(15);

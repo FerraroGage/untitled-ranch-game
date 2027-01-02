@@ -164,3 +164,15 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Above 60 a second, phones draw every other picture from scratch.** The one in between is the last picture, turned and moved to where the eyes are now, like headsets do. Turning stays as smooth as 120. Creatures, hands and grass move at 60. It can be turned off in Settings.
 - **Blood, frost and hiding shade are only worked out while they show.** The picture stays the same, and the last step of every frame costs about a quarter less.
 - **The developer screen lets touches through,** and on phones it stays clear of the map, backpack and menu buttons.
+
+## Van, gate, servers and plain words (2.1.0)
+
+- **The gate is never locked.** Walking well past it opens one question: leave with this much money, or not. It comes back only after stepping away. The first time somebody returns to an exit, the game says what it is.
+- **The van comes once a day** to a random flat place on a trail, at least 70 meters from everybody, and stays about four minutes. It waits for buyers and for anyone standing in front of it. It costs 15% more than the shop in the menu.
+- **No engine recording was found with a fitting license,** so the van uses the real generator recording at another speed.
+- **Guns only work from the three slots.** Equip puts one there by itself, so nobody has to learn about slots first.
+- **Broken guns keep firing** at about a third of the effect and take 2.6 times as long to load. Making the same gun again fixes it. Bought and found factory guns do not wear out.
+- **Five servers, not four:** three that help players find each other (PeerJS, Cloudflare, Render) and two relays (ExpressTURN, Metered). A game sits on all three at once and a search asks all three.
+- **Automatic relay choice** goes by data left, unless another one is more than 60 ms faster and has over a fifth left. The data count is shared through the Cloudflare server and is only a guide.
+- **The Render server lives on its own branch,** `server`, so updates to the game never restart it. It sleeps when unused and takes up to a minute to wake.
+- **The menu only rebuilds what changed** and has no slide, so a tap answers at once.

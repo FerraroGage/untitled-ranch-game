@@ -19,7 +19,7 @@ All versions play together. The Windows and Android versions update themselves f
 
 ## How it works
 
-A day lasts about eight minutes and a night about four and a half. Search buildings, sell what you find in the drop box at the gate, and board up somewhere before dark. The gate opens at sunrise. Leave and you keep your share of the pot. Stay and the next night pays more. Leaving or dying sets the pay back to the first night, and dying also costs you the pot, your loot and the gear you brought. In a group anyone can leave early, shop at home and watch while the others play on.
+A day lasts about eight minutes and a night about four and a half. Search buildings, sell what you find in the sell box at the gate, and board up somewhere before dark. The gate is never locked. Walk down the road past it, leave, and you keep your share of the pot. Stay and the next night pays more. Leaving or dying sets the pay back to the first night, and dying also costs you the pot, your loot and the gear you brought. In a group anyone can leave early, shop at home and watch while the others play on.
 
 Somewhere in the thicket east of the ranch there is a bunker with a slit in its door. Whoever lives there sells a few things, other ones each day, and takes the money from your share of the pot. While the creature is near, the slit stays shut.
 
@@ -62,7 +62,7 @@ Every key can be changed in Settings. F3 shows frame rate, position and what is 
 
 The map fills in as you find places, and the group shares it. Tap it to put a flag down. Marks and flags show up for friends in the world, on the compass and on both maps.
 
-To play with friends, tap Play with friends. You can join a game that is already going. Open groups on your own network come first in the list. Whoever comes in later gets a part of what is earned from then on. The website, the Windows game and the Android app can all be in one group, and everyone needs an internet connection to find each other. Up to eight people can play when all of them connect directly, as on the same Wi-Fi. If somebody needs the relay, four is the most. On an Android phone use the app, because a browser there often cannot find devices on its own Wi-Fi. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. Shots hurt your friends too, unless whoever starts the group turns friendly fire off. The fastest computer runs the game for everyone, and that device has to stay open.
+To play with friends, tap Multiplayer. You can join a game that is already going. Open groups on your own network come first in the list. Whoever comes in later gets a part of what is earned from then on. The website, the Windows game and the Android app can all be in one group, and everyone needs an internet connection to find each other. Up to eight people can play when all of them connect directly, as on the same Wi-Fi. If somebody needs the relay, four is the most. On an Android phone use the app, because a browser there often cannot find devices on its own Wi-Fi. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. Shots hurt your friends too, unless whoever starts the group turns friendly fire off. The fastest computer runs the game for everyone, and that device has to stay open.
 
 In the backpack, click something to eat, use, drop or scrap it. You can also drag it onto a quick slot, into the scrap box, or off the page to drop it. On a touch screen, hold it for a moment first.
 
@@ -81,7 +81,7 @@ npm run build
 
 ## Known problems
 
-- Players connect directly to each other. Where a network blocks that, a small relay passes the traffic on. It has a monthly limit, and once that is used up those networks cannot join until the next month.
+- Players connect directly to each other. Where a network blocks that, a backup connection passes the traffic on. There are two, each with a monthly limit. Once both are used up, those networks cannot join until the next month.
 - Everyone in a group needs the same version. The game says so if they differ.
 - Gamepad support has not been tried with a real gamepad.
 
