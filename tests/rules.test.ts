@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GEAR, LOOT, NO_GEAR, NO_MATS, NO_UPGRADES, UPGRADE_COST, backpackSlots, nightPay } from '../src/data/balance';
+import { GEAR, LOOT, NO_GEAR, NO_MATS, NO_UPGRADES, SURVIVAL, UPGRADE_COST, backpackSlots, nightPay } from '../src/data/balance';
 import { addLoot, addMaterial, canCarry, lootValue, pouchWeight, slotsUsed } from '../src/sim/backpack';
 import { fillContainer, lootOdds } from '../src/sim/loot';
 import { Build } from '../src/sim/building';
@@ -17,7 +17,7 @@ describe('economy', () => {
 describe('backpack', () => {
   it('starts at 12 slots and grows at levels 1, 3 and 5', () => expect([0, 1, 2, 3, 4, 5].map(backpackSlots)).toEqual([12, 13, 13, 14, 14, 15]));
   it('refuses what does not fit', () => { const b: any[] = []; for (let i = 0; i < 4; i++) expect(addLoot(b, 'gold', 12)).toBe(true); expect(canCarry(b, 'copper', 12)).toBe(false); expect(addLoot(b, 'copper', 12)).toBe(false); expect(slotsUsed(b)).toBe(12); expect(lootValue(b)).toBe(1600); });
-  it('limits materials by weight', () => { const p = { ...NO_MATS }; expect(addMaterial(p, 'metal', 100)).toBe(36); expect(addMaterial(p, 'wood', 1)).toBe(0); expect(pouchWeight(p)).toBe(90); });
+  it('limits materials by weight', () => { const p = { ...NO_MATS }; expect(addMaterial(p, 'metal', 1000)).toBe(360); expect(addMaterial(p, 'wood', 1)).toBe(0); expect(pouchWeight(p)).toBe(900); });
 });
 describe('seeded runs', () => {
   it('gives the same loot, doors, notes, weather and events for the same seed', () => { const a = new Sim(4242), b = new Sim(4242), c = new Sim(4243); const all = (s: Sim) => JSON.stringify([containers.map((q) => fillContainer(s.seed, q.id, 0)), s.doors, s.notes, s.genOk, s.pilesLeft, weatherAt(s.seed, 2, 'night', 90), strangeEvents(s.seed, 3)]); expect(all(a)).toBe(all(b)); expect(all(a)).not.toBe(all(c)); });
@@ -47,7 +47,9 @@ describe('three bandages', () => {
   const join = (s: Sim, id = 1) => s.addPlayer(id, { name: 'A' + id, color: 0, gear: { ...NO_GEAR, medkit: 1 }, up: { ...NO_UPGRADES } });
   it('show whole, half and none', async () => { const { halves } = await import('../src/data/balance'); expect([100, 83.3, 66.7, 50, 33.3, 16.6, 0].map(halves)).toEqual([6, 5, 4, 3, 2, 1, 0]); });
   it('go one at a time to the creature, half at a time to a long fall', () => { const s = new Sim(9), p = join(s), n: number[] = []; for (let i = 0; i < 2; i++) { s.hurt(p, 33.34, true); n.push(p.hp); } expect(n.map(Math.round)).toEqual([67, 33]); p.hp = 100; p.hide = -1; p.peak = p.y + 6; p.ground = true; s.update(0.05); expect(p.hp).toBeCloseTo(83.33); s.update(0.05); expect(p.hp).toBeCloseTo(83.33); });
-  it('hunger takes half at a time and never the last half', () => { const s = new Sim(9), p = join(s); let low = 100; for (let i = 0; i < 9000; i++) { p.food = 0; p.warm = 1; s.phaseT = 10; s.update(0.05); low = Math.min(low, p.hp); } expect(p.state).toBe('alive'); expect(low).toBeGreaterThan(10); expect(low).toBeLessThan(20); });
+  it('wounds close on food, half a bandage at a time', () => { const s = new Sim(9), p = join(s); p.hp = 100 / 3; p.food = 1; let steps = 0, was = p.hp, t = 0; for (; t < 400 && p.hp < 99; t += 0.05) { p.warm = 1; p.hot = 0; s.phaseT = 10; s.update(0.05); if (p.hp !== was) { steps++; was = p.hp; } } expect(steps).toBe(4); expect(t).toBeGreaterThan(SURVIVAL.mend * 3.9); expect(t).toBeLessThan(SURVIVAL.mend * 4.2); expect(p.food).toBeLessThan(0.6); expect(p.food).toBeGreaterThan(0.3); });
+  it('goes on far slower with an empty stomach, on a little breath, and hunger never wounds', () => { const s = new Sim(9), p = join(s); p.hp = 100 / 3; let t = 0; for (; t < 400 && p.hp < 40; t += 0.05) { p.food = 0; p.warm = 1; p.hot = 0; s.phaseT = 10; s.update(0.05); expect(p.hp).toBeGreaterThan(33); } expect(t).toBeGreaterThan(SURVIVAL.mend * 3); expect(t).toBeLessThan(SURVIVAL.mendEmpty + 2); expect(p.rest).toBeCloseTo(SURVIVAL.mendBreath, 3); p.stam = 0; p.mend = 0; (p as { tired: boolean }).tired = true; s.update(0.05); expect(p.mend).toBe(0); });
+  it('a blow starts the healing over', () => { const s = new Sim(9), p = join(s); p.hp = 60; p.food = 1; for (let i = 0; i < 20 * 30; i++) { p.warm = 1; s.phaseT = 10; s.update(0.05); } expect(p.mend).toBeGreaterThan(0.5); s.hurt(p, 1, false); expect(p.mend).toBe(0); for (let i = 0; i < 20 * 10; i++) { p.warm = 1; s.phaseT = 10; s.update(0.05); } expect(p.mend).toBe(0); });
 });
 describe('dropping materials', () => {
   it('puts them down in one heap that a friend can take, as much as they can carry', () => {

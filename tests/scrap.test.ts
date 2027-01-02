@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest';
+import { GEAR, LOOT, MAT_IDS, NO_GEAR, NO_MATS, NO_UPGRADES, RECIPES, partsOf, type GearId, type Mats } from '../src/data/balance';
+import { Sim } from '../src/sim/run';
+const game = () => { const s = new Sim(7), p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES } }); s.rake.state = 'asleep'; p.pouch = { ...NO_MATS }; return { s, p }; };
+describe('taking things apart', () => {
+  it('never gives back more than it took to make something', () => { for (const [n, r] of Object.entries(RECIPES) as [string, { gives: GearId; n: number; mats: Partial<Mats>; loot: Record<string, number> }][]) { const P = partsOf('gear', r.gives), from = (m: (typeof MAT_IDS)[number]) => (r.mats[m] ?? 0) + Object.entries(r.loot).reduce((q, [k, c]) => q + (partsOf('loot', k)[m] ?? 0) * c, 0); for (const m of MAT_IDS) expect((P[m] ?? 0) * r.n, `${n} ${m}`).toBeLessThanOrEqual(from(m)); } });
+  it('turns things into what they are made of, and only what is there', () => { const { s, p } = game(); p.gear.bandage = 3; p.items = ['copper', 'watch', 'copper']; s.command(1, { c: 'break', w: 'gear', k: 'bandage', n: 2 }); expect(p.gear.bandage).toBe(1); expect(p.pouch.fabric).toBe(2); s.command(1, { c: 'break', w: 'loot', k: 'copper', n: 99 }); expect(p.items).toEqual(['watch']); expect(p.pouch.scrap).toBe(6); s.command(1, { c: 'break', w: 'gear', k: 'axe', n: 1 }); expect(p.gear.axe).toBe(0); expect(p.pouch.wood).toBe(0); });
+  it('keeps what has nothing in it', () => { const { s, p } = game(); p.gear.apple = 2; p.items = ['gold']; s.command(1, { c: 'break', w: 'gear', k: 'apple', n: 1 }); s.command(1, { c: 'break', w: 'loot', k: 'gold', n: 1 }); expect(p.gear.apple).toBe(2); expect(p.items).toEqual(['gold']); });
+  it('lays at your feet what no longer fits', () => { const { s, p } = game(); p.pouch.wood = 600; p.items = ['tools']; const d = s.drops.length; s.command(1, { c: 'break', w: 'loot', k: 'tools', n: 1 }); expect(p.pouch.metal).toBe(0); expect(s.drops.length).toBeGreaterThan(d); });
+  it('drops a whole stack at once', () => { const { s, p } = game(); p.gear.apple = 9; s.command(1, { c: 'dropgear', k: 'apple', all: true }); expect(p.gear.apple).toBe(0); expect(s.drops.at(-1)!.n).toBe(9); });
+  it('everything that can be scrapped is known', () => { for (const k of Object.keys(GEAR)) expect(partsOf('gear', k)).toBeTypeOf('object'); for (const k of Object.keys(LOOT)) expect(partsOf('loot', k)).toBeTypeOf('object'); });
+});

@@ -16,7 +16,9 @@ export interface Beast extends Body { id: number; kind: Kind; yaw: number; s: 0 
 const OUT: Spot[] = CLEARINGS.filter((c) => reach(c.x, c.z) > FENCE), IN: Spot[] = [...CLEARINGS.filter((c) => reach(c.x, c.z) < FENCE), { x: 64, z: 104, r: 16 }, { x: -62, z: 100, r: 16 }, { x: 100, z: 26, r: 14 }], HOMES = [...OUT, ...IN];
 /** Elk keep to the north and the hills. */
 const HILLS: Spot[] = [{ x: -60, z: -192, r: 24 }, { x: 62, z: -160, r: 16 }, { x: -110, z: -166, r: 16 }, { x: 146, z: -152, r: 18 }, { x: -150, z: 150, r: 16 }, { x: -150, z: -120, r: 16 }];
-const homes = (k: Kind) => k === 3 ? HILLS : HOMES, dog = (k: Kind) => k === 2 || k === 4, bull = (b: Beast) => b.kind === 3 && antlered(b.id);
+/** Where the snow lies all year, far up north: the only place for a white fox. */
+export const SNOWS: Spot[] = [{ x: -60, z: -192, r: 24 }, { x: 62, z: -160, r: 16 }, { x: -110, z: -166, r: 16 }, { x: 146, z: -152, r: 18 }];
+const homes = (k: Kind) => k === 3 ? HILLS : k === 5 ? SNOWS : HOMES, fox = (k: Kind) => k > 3, dog = (k: Kind) => k === 2 || k > 3, bull = (b: Beast) => b.kind === 3 && antlered(b.id);
 /** Ways to turn when something is in front, the smallest first. */
 const TURNS = [0, 0.35, -0.35, 0.75, -0.75, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 3.1];
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z), toward = (b: { x: number; z: number }, x: number, z: number) => Math.atan2(-(x - b.x), -(z - b.z));
@@ -35,13 +37,13 @@ export class Wild {
   /** Brings the numbers up to a full day's worth. Nothing appears close to a player. */
   morning(sim: Sim) {
     const r = new Rng(hash('beasts', this.seed, sim.night)), out = r.shuffle([...OUT]), inn = r.shuffle([...IN]); for (const b of this.list) b.leaving = false;
-    for (const kind of [3, 0, 1, 4] as const) { let n = BEASTS[kind].day - this.count(kind), g: number = kind === 4 ? 1 : kind; const together = [2, 1, 1, 3, 1][kind], hill = kind === 3 ? this.hill(sim, r) : null; while (n > 0) { const h = hill ?? (g % 2 ? inn[(g >> 1) % inn.length] : out[(g >> 1) % out.length]); for (let i = together; i > 0 && n > 0; i--, n--) this.add(sim, kind, h, r); g++; } }
+    for (const kind of [3, 0, 1, 4, 5] as const) { let n = BEASTS[kind].day - this.count(kind), g: number = kind > 3 ? 1 : kind; const together = [2, 1, 1, 3, 1, 1][kind], hill = kind === 3 ? this.hill(sim, r) : kind === 5 ? r.pick(SNOWS) : null; while (n > 0) { const h = hill ?? (g % 2 ? inn[(g >> 1) % inn.length] : out[(g >> 1) % out.length]); for (let i = together; i > 0 && n > 0; i--, n--) this.add(sim, kind, h, r); g++; } }
   }
   private count(kind: Kind) { return this.list.filter((b) => b.kind === kind).length; }
   /** Which hillside the elk are on: one of the two nearest to somebody, so that they are met now and then. */
   private hill(sim: Sim, r: Rng) { const ps = sim.living(), near = (h: Spot) => ps.length ? Math.min(...ps.map((p) => flat(p, h))) : 0; return r.pick(r.shuffle([...HILLS]).sort((a, b) => near(a) - near(b)).filter((h) => !ps.length || near(h) > HERDS.near).slice(0, ps.length ? 2 : 6)); }
   /** Most of them bed down somewhere at dusk, those far from everybody first. The ones near a player walk off before they go. */
-  evening() { for (const kind of [0, 1, 3, 4] as const) this.r.shuffle(this.list.filter((b) => b.kind === kind)).sort((a, b) => a.far - b.far).slice(BEASTS[kind].night).forEach((b) => { b.leaving = true; }); }
+  evening() { for (const kind of [0, 1, 3, 4, 5] as const) this.r.shuffle(this.list.filter((b) => b.kind === kind)).sort((a, b) => a.far - b.far).slice(BEASTS[kind].night).forEach((b) => { b.leaving = true; }); }
   /** Ground for a new animal: far enough from everybody, and out of sight. */
   private free(sim: Sim, kind: Kind, home: Spot, r: Rng): { x: number; z: number; home: Spot } | null {
     const ps = sim.living().filter((p) => !p.lvl); for (let i = 0; i < 60; i++) { const h = i < 30 ? home : r.pick(homes(kind)), a = r.range(0, 6.283), d = r.range(0, h.r * 0.85), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (!roams(sim.world, x, z) || this.shown(sim, ps, x, z)) continue; return { x, z, home: h }; } return null;
@@ -56,7 +58,7 @@ export class Wild {
     const ps = sim.living().filter((p) => !p.lvl), t = sim.phaseT, out = sim.phase === 'night' || t > TIME.day - PACK.edge, pack = this.list.filter((b) => b.kind === 2); if (!ps.length) return; const p = this.r.pick(ps);
     const near = (kind: Kind, r = 16): Spot | null => { for (let i = 0; i < 24; i++) { const a = this.r.range(0, 6.283), d = this.r.range(HERDS.near + 6, 105), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (roams(sim.world, x, z) && !this.shown(sim, ps, x, z)) return { x, z, r }; } return null; };
     if (out && !pack.length && this.packT <= 0) { const h = near(2, 9); if (h) { const n = this.r.int(2, BEASTS[2].night); for (let i = 0; i < n; i++) this.add(sim, 2, h, this.r); this.packT = 150; } } else if (!out && t > PACK.edge) for (const b of pack) b.leaving = true;
-    const lost = this.list.find((b) => b.far > 210 && !b.leaving && b.kind !== 3 && !b.job); if (lost && this.r.chance(0.5)) { const h = near(lost.kind); if (h) { lost.x = lost.tx = h.x; lost.z = lost.tz = h.z; lost.y = groundY(h.x, h.z); lost.vy = 0; lost.home = homes(lost.kind).reduce((a, b) => flat(a, h) < flat(b, h) ? a : b); lost.s = 0; lost.t = 3; } }
+    const lost = this.list.find((b) => b.far > 210 && !b.leaving && b.kind !== 3 && b.kind !== 5 && !b.job); if (lost && this.r.chance(0.5)) { const h = near(lost.kind); if (h) { lost.x = lost.tx = h.x; lost.z = lost.tz = h.z; lost.y = groundY(h.x, h.z); lost.vy = 0; lost.home = homes(lost.kind).reduce((a, b) => flat(a, h) < flat(b, h) ? a : b); lost.s = 0; lost.t = 3; } }
   }
   /** Elk call around dusk, coyotes in the night. Neither makes a sound while the creature is anywhere near. */
   private call(sim: Sim) {
@@ -95,9 +97,9 @@ export class Wild {
   /** Coyotes and foxes: what scares them, and then what they want. */
   private wary(sim: Sim, b: Beast, ps: Player[]) {
     if (b.s === 3) return; const f = this.fire(sim, b.x, b.z); if (f) { this.bolt(sim, b, f.x, f.z, this.r.range(2, 4), false); return; }
-    for (const p of ps) { const d = flat(b, p); if (d > 60 || p.hide >= 0) continue; const lit = p.light && p.bat > 0 && d < PACK.light && Math.abs(angDiff(p.yaw, toward(p, b.x, b.z))) < 0.28, rush = p.speed > 3.4 && d < 15, close = d < (b.kind === 4 ? this.notice(sim, p) * BEASTS[4].ears : this.weak(sim, p) ? 0 : b.job === 'eat' || b.job === 'haul' ? 10 : PACK.shy); if (lit || rush || close) { this.bolt(sim, b, p.x, p.z, this.r.range(3, 7)); return; } if (b.kind === 4 && !b.job && d < this.notice(sim, p) * 1.5) this.look(b, p.x, p.z); }
+    for (const p of ps) { const d = flat(b, p); if (d > 60 || p.hide >= 0) continue; const lit = p.light && p.bat > 0 && d < PACK.light && Math.abs(angDiff(p.yaw, toward(p, b.x, b.z))) < 0.28, rush = p.speed > 3.4 && d < 15, close = d < (fox(b.kind) ? this.notice(sim, p) * BEASTS[4].ears : this.weak(sim, p) ? 0 : b.job === 'eat' || b.job === 'haul' ? 10 : PACK.shy); if (lit || rush || close) { this.bolt(sim, b, p.x, p.z, this.r.range(3, 7)); return; } if (fox(b.kind) && !b.job && d < this.notice(sim, p) * 1.5) this.look(b, p.x, p.z); }
     if (b.job || b.rest > 0 || b.leaving) return; const take = (job: Job, mark: number, t: number) => { b.job = job; b.mark = mark; b.jt = t; b.s = 1; b.t = this.r.range(5, 9); b.head = b.yaw; };
-    if (b.kind === 4) { let h = -1, low = 34; for (const q of this.list) if (q.kind === 1 && flat(b, q) < low) { low = flat(b, q); h = q.id; } if (h >= 0) take('hunt', h, 24); else b.rest = this.r.range(8, 16); return; }
+    if (fox(b.kind)) { let h = -1, low = 34; for (const q of this.list) if (q.kind === 1 && flat(b, q) < low) { low = flat(b, q); h = q.id; } if (h >= 0) take('hunt', h, 24); else b.rest = this.r.range(8, 16); return; }
     const all = this.people(sim), d = this.body(sim, b, all); if (d) { take('steal', d.id, 40); return; }
     const w = all.filter((p) => flat(b, p) < 60 && this.weak(sim, p))[0]; if (w) { take('snap', w.id, 30); return; }
     const p = ps.filter((q) => q.hide < 0 && !buildingAt(q.x, q.z)).sort((q, w) => flat(b, q) - flat(b, w))[0]; if (p && flat(b, p) < 62 && this.r.chance(0.6)) { take('prowl', p.id, this.r.range(22, 42)); b.tx = this.r.chance(0.5) ? 1 : -1; } else b.rest = this.r.range(6, 14);

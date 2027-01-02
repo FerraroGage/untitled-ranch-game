@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NO_GEAR, NO_UPGRADES, RAKE, TIME } from '../src/data/balance';
 import { Sim } from '../src/sim/run';
-import { TUNNEL_Y, containers, hatches, ladderAt, dug } from '../src/sim/layout';
+import { groundY, TUNNEL_Y, containers, hatches, ladderAt, dug } from '../src/sim/layout';
 const game = (seed: number, night = 3) => { const s = new Sim(seed), p = s.addPlayer(1, { name: 'A', color: 0, gear: { ...NO_GEAR }, up: { ...NO_UPGRADES } }); s.night = night; return { s, p }; };
 const under = (p: { x: number; y: number; z: number; lvl: 0 | 1 }, x: number, z: number) => { p.x = x; p.z = z; p.y = TUNNEL_Y; p.lvl = 1; };
 describe('its home', () => {
@@ -15,4 +15,9 @@ describe('what you climb and search', () => {
 });
 describe('getting out', () => {
   it('is never shut in by a locked door for the night', () => { for (const seed of [62, 124, 155, 31]) { const { s, p } = game(seed, 5); p.x = -33; p.z = 24; p.y = s.world.floorAt(p.x, p.z, 50, 0); s.phase = 'night'; for (const d of s.doors) if (!d.open) { d.locked = true; } s.rake.wake(s); const k = s.rake, f = s.world.nearestFree(69, -62, 0)!; k.x = f[0]; k.z = f[1]; k.y = s.world.floorAt(f[0], f[1], 50, 0); let far = 0; for (let i = 0; i < 20 * 60; i++) { s.update(0.05); s.events = []; p.hp = 100; far = Math.max(far, Math.hypot(k.x - f[0], k.z - f[1])); } expect(far, `seed ${seed}`).toBeGreaterThan(25); } }, 30000);
+});
+
+describe('coming up', () => {
+  it('climbs out of the well or a trapdoor at dusk, also in plain sight, and does nothing else until it is out', () => { const ways = new Set<number>(); for (let seed = 1; seed < 25; seed++) { const { s, p } = game(seed); s.rake.sleep(); s.rake.wake(s); const k = s.rake, c = k.climb!; expect(c).not.toBeNull(); ways.add(c.id); expect(k.shown).toBe('climb'); expect(k.lvl).toBe(0); /* The floor in there, not the roof over it. */ const floor = s.world.floorAt(c.to.x, c.to.z, groundY(c.to.x, c.to.z) + 1, 0); expect(k.y).toBeLessThan(floor - 1); let top = -99, was = k.y; for (let i = 0; i < 5 * 30 + 2; i++) { k.update(s, 1 / 30); expect(Math.abs(k.y - was)).toBeLessThan(0.3); was = k.y; top = Math.max(top, k.y); } expect(k.climb).toBeNull(); expect(k.shown).toBe(k.state); expect(Math.hypot(k.x - c.to.x, k.z - c.to.z)).toBeLessThan(0.6); expect(Math.abs(k.y - floor)).toBeLessThan(0.3); void p; } expect(ways.size).toBe(3); });
+  it('picks another way out when somebody stands by one, unless it is the only one not shut in', () => { for (const h of hatches) { let same = 0; for (let seed = 1; seed < 13; seed++) { const { s, p } = game(seed); p.x = h.ax; p.z = h.az; s.rake.wake(s); if (s.rake.climb!.id === h.id) same++; } expect(same).toBeLessThan(h.id === 2 ? 5 : 1); } });
 });

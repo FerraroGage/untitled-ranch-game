@@ -12,7 +12,7 @@ const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), a6 = V(), q1 = Q(), q2 =
 type Trio = [number, number, number];
 /** What differs between the animals. Lengths in meters, angles in radians, legs in the order back right, back left, front right, front left. */
 interface Spec {
-  name: string; tris: number[]; far: number[]; size: number; eye: Trio; eyeR: number; tip: Trio; feet: [number, number][]; duty: [number, number]; stride: (v: number) => number; walk: number; run: number; lift: [number, number]; rise: (v: number) => number; reach: number; flex: number;
+  /** Winter coat. */ white?: boolean; name: string; tris: number[]; far: number[]; size: number; eye: Trio; eyeR: number; tip: Trio; feet: [number, number][]; duty: [number, number]; stride: (v: number) => number; walk: number; run: number; lift: [number, number]; rise: (v: number) => number; reach: number; flex: number;
   /** Lowering of the hips and lean of the body while grazing or sitting, alert, moving. */ sit: [number, number]; up: [number, number]; go: [number, number];
   /** How far the bone above the hoof follows the leg. */ heel: number; ears: { calm: Trio; up: Trio; run: Trio }; chew: number; walkOff: number[]; trotOff: number[]; runOff: number[]; lie: number;
   /** hop: hunches and jumps like a hare. dog: paws, a long tail, and it sniffs where others graze. */ hop?: 1; dog?: 1; /** Size next to a deer. */ k: number; /** How low the nose goes when it feeds. */ nose: number; /** How far the front sinks to get there. */ dip?: number; /** Middle and radius for the check whether it is on screen. */ box: [number, number]; /** How far off antlers are drawn. */ horn?: number;
@@ -35,6 +35,9 @@ const SPEC: Spec[] = [
     sit: [0, 0], up: [0, 0.01], go: [0.01, 0], heel: 0.72, ears: { calm: [0.1, -0.12, -0.04], up: [-0.1, 0.06, 0.04], run: [0.85, -0.3, 0] }, chew: 15, walkOff: [0.5, 0, 0.27, 0.77], trotOff: [0.5, 0, 0.02, 0.52], runOff: [0.56, 0.48, 0, 0.88], lie: 0.057,
     dog: 1, k: 0.4, nose: 0.02, dip: 0.04, box: [0.22, 0.75], fur: [0.11, 0.23, 0.16, 1.4], lay: [0.75, -0.11, -0.2, 0.26, 0.34], near: [4, 13], rough: 0.42, pivot: [-0.13, 0.32], look: [0.66, 0.12, -0.74], iris: [0.25, 0.115, 0.022], gut: [[0, 0.25, 0.04], [0.05, 0.05, 0.1]] },
 ];
+SPEC.push({ ...SPEC[4], white: true, size: 0.94 });
+/** How many of each are made while loading. Every kind needs one at least. */
+export const READY = [4, 3, 2, 2, 1, 1];
 const LEGS = [['thighR', 'calfR', 'shankR', 'hoofR'], ['thighL', 'calfL', 'shankL', 'hoofL'], ['armR', 'shinR', 'canR', 'toeR'], ['armL', 'shinL', 'canL', 'toeL']];
 /** The shape, its bones and how long each one is. Shared by all animals of a kind. */
 class Body {
@@ -43,7 +46,8 @@ class Body {
     src.updateMatrixWorld(true); const skinned: THREE.SkinnedMesh[] = [], plain: THREE.Mesh[] = []; src.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isSkinnedMesh) skinned.push(m); else if (m.isMesh) plain.push(m); }); const by = (a: THREE.Object3D, b: THREE.Object3D) => a.name.localeCompare(b.name); skinned.sort(by); plain.sort(by);
     const sk = skinned[0].skeleton; sk.bones.forEach((b, i) => { this.names.push(b.name); this.ix[b.name] = i; this.rest.push(b.getWorldPosition(V())); }); sk.bones.forEach((b, i) => { this.par.push(this.ix[b.parent?.name ?? ''] ?? -1); const p = this.par[i]; this.off.push(p < 0 ? this.rest[i].clone() : this.rest[i].clone().sub(this.rest[p])); this.inv.push(new THREE.Matrix4().makeTranslation(-this.rest[i].x, -this.rest[i].y, -this.rest[i].z)); });
     const open = (m: THREE.Mesh, to: THREE.Matrix4) => { const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(m.geometry.attributes)) { const joint = k === 'skinIndex', f = joint ? new Uint16Array(a.count * a.itemSize) : new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); o.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } o.setIndex(m.geometry.index!.clone()); o.attributes.position.applyMatrix4(to); return o; };
-    for (const m of skinned) this.geo.push(open(m, m.skeleton.bones[0].matrixWorld.clone().multiply(m.skeleton.boneInverses[0]))); for (const m of plain) this.antler.push(open(m, m.matrixWorld)); this.legs = LEGS.map((l) => l.map((n) => this.ix[n])); this.tips = [[0, -1], [0, 1], [1, -1], [1, 1]].map(([f, s]) => V(sp.feet[f][0] * s, 0, sp.feet[f][1]));
+    for (const m of skinned) this.geo.push(open(m, m.skeleton.bones[0].matrixWorld.clone().multiply(m.skeleton.boneInverses[0]))); for (const m of plain) this.antler.push(open(m, m.matrixWorld)); if (sp.white) for (const g of this.geo) { const c = g.attributes.color as THREE.BufferAttribute, p = g.attributes.position; if (c) for (let i = 0; i < c.count; i++) { /* Everything but the nose. */ if (Math.hypot(p.getX(i) - sp.tip[0], p.getY(i) - sp.tip[1], p.getZ(i) - sp.tip[2]) < 0.022) continue; const l = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3, w = 0.56 + 0.3 * Math.min(1, l * 2.5); c.setXYZ(i, w * 0.97, w * 0.985, w); } }
+    this.legs = LEGS.map((l) => l.map((n) => this.ix[n])); this.tips = [[0, -1], [0, 1], [1, -1], [1, 1]].map(([f, s]) => V(sp.feet[f][0] * s, 0, sp.feet[f][1]));
   }
 }
 interface Foot { p: THREE.Vector3; rel: THREE.Vector3; t: number; T: number; was: boolean; high: number }
@@ -156,7 +160,7 @@ export class Beasts {
  vec3 e_=vec3(abs(vBP.x),vBP.yz)-bEyeP.xyz; float eR=bEyeP.w,er=length(e_*vec3(1.,1.12,.94)),eo=dot(e_,bLook),ei=length(e_-bLook*eo); bEye=smoothstep(eR*1.2,eR*1.1,er)*smoothstep(eR*.2,eR*.36,eo); { vec3 en=normalize(vec3(e_.x*sign(vBP.x),e_.yz)); en+=2.*cross(bHead.xyz,cross(bHead.xyz,en)+bHead.w*en); normal=normalize(mix(normal,(viewMatrix*vec4(en,0.)).xyz,bEye)); } vec3 iris=mix(vec3(.006,.004,.003),bIris.rgb,smoothstep(eR*bIris.w,eR*(bIris.w+.08),ei)); diffuseColor.rgb=mix(diffuseColor.rgb,iris*mix(1.,.6,smoothstep(eR*.8,eR,ei)),bEye); roughnessFactor=mix(roughnessFactor,.07,bEye);
  if(bGut>.0){ vec3 g_=(vBP-bGutC)/bGutR; float gm=smoothstep(1.15,.75,length(g_)+(cl-.4)*.5)*bGut; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.007,.005)*(.6+.8*hh),gm); roughnessFactor=mix(roughnessFactor,.35,gm); } diffuseColor.rgb*=1.-.25*uWet*fur_; roughnessFactor-=.18*uWet*fur_; }`, after: 'gl_FragColor.rgb+=bEye*bShine*vec3(.75,.95,.62);' }); };
     const horn = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), { key: 'horn', wet: false });
-    c.make = (k) => { const b = new Beast(c.bodies[k], coat(k), horn, shadow); c.pool.push(b); c.group.add(b.mesh); if (b.horns) c.group.add(b.horns); return b; }; [4, 3, 2, 2, 1].forEach((n, k) => { for (let i = 0; i < n; i++) c.make(k); });
+    c.make = (k) => { const b = new Beast(c.bodies[k], coat(k), horn, shadow); c.pool.push(b); c.group.add(b.mesh); if (b.horns) c.group.add(b.horns); return b; }; READY.forEach((n, k) => { for (let i = 0; i < n; i++) c.make(k); });
     // How far each kind must bow to reach the grass, found by trying.
     c.bodies.forEach((b, k) => { const t = c.pool.find((q) => q.b === b)!; let low = 9; t.born(1); for (let m = 0; m > -3; m -= 0.02) { t.fresh = true; t['g'] = 1; t['down'] = true; t['wait'] = 9; t.live({ id: 1, kind: k as Kind, x: 0, z: 200, yaw: 0, s: 0 }, V(0, 0, 900), 0.0001, 0, m); const y = t.nose(); if (y < low) { low = y; b.bow = m; } if (y < b.sp.nose) break; } b.low = low; t.fresh = true; });
     // The far-off points of light in their eyes: one draw for all of them.

@@ -1,6 +1,7 @@
 /** Small pencil-line drawings for buttons. */
 const w = (d: string, extra = '') => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra}</svg>`;
 export const ICON: Record<string, string> = {
+  scrapbox: w('<path d="M5 13h22l-2 14H7zM3 13h26M11 13l-3-7 6 3M21 13l3-8-7 4M16 9v4M12 18l1 5M20 18l-1 5M16 18v5"/>'),
   map: w('<path d="M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3zM12 5v19M20 8v19"/>'),
   back: w('<path d="M19 6l-10 10 10 10"/>'),
   reload: w('<path d="M25 12.500A10 10 0 1 0 26 18M26 6v7h-7"/><path d="M13 21v-6l3-3.500 3 3.500v6z"/>'),

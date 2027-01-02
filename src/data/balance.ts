@@ -10,7 +10,7 @@ export function nightPay(night: number): number {
   return NIGHT_PAY[NIGHT_PAY.length - 1] + NIGHT_PAY_STEP * (night - NIGHT_PAY.length);
 }
 
-export type LootId = 'copper' | 'tools' | 'radio' | 'watch' | 'rifle' | 'gold' | 'hide' | 'silver' | 'oldpistol' | 'oldshot' | 'finehide' | 'harepelt';
+export type LootId = 'copper' | 'tools' | 'radio' | 'watch' | 'rifle' | 'gold' | 'hide' | 'silver' | 'oldpistol' | 'oldshot' | 'finehide' | 'harepelt' | 'whitepelt';
 /** weight: base odds. danger: how much the odds grow with location danger and night. */
 export const LOOT: Record<LootId, { name: string; slots: number; value: number; weight: number; danger: number }> = {
   copper: { name: 'Scrap copper', slots: 1, value: 5, weight: 50, danger: -0.25 },
@@ -28,6 +28,8 @@ export const LOOT: Record<LootId, { name: string; slots: number; value: number; 
   // Only a proper knife takes these off in one piece.
   finehide: { name: 'Clean hide', slots: 3, value: 55, weight: 0, danger: 0 },
   harepelt: { name: 'Hare pelt', slots: 1, value: 12, weight: 0, danger: 0 },
+  // From the white fox, which only lives where the snow lies.
+  whitepelt: { name: 'White fox pelt', slots: 1, value: 110, weight: 0, danger: 0 },
 };
 export const BACKPACK_SLOTS = 12;
 
@@ -40,7 +42,7 @@ export const MATS: Record<MatId, { name: string; weight: number; from: string }>
 export const MAT_IDS = Object.keys(MATS) as MatId[];
 export type Mats = Record<MatId, number>;
 export const NO_MATS: Mats = { scrap: 0, wood: 0, metal: 0, fabric: 0, stone: 0 };
-export const POUCH_WEIGHT = 90;
+export const POUCH_WEIGHT = 900;
 
 export type GearId = 'rod' | 'fish' | 'trout' | 'axe' | 'spade' | 'pick' | 'knife' | 'flashlight' | 'oldcell' | 'batteries' | 'longcell' | 'flare' | 'rag' | 'bandage' | 'medkit' | 'tablets' | 'painkiller' | 'patch' | 'beans' | 'peaches' | 'jerky' | 'crackers' | 'apple' | 'chocolate' | 'water' | 'cola' | 'coffee' | 'potato' | 'meat' | 'meal' | 'soup' | 'honey' | 'berry' | 'baked' | 'stew' | 'tea' | 'seeds' | 'scent' | 'call' | 'bait' | 'lure' | 'banger' | 'flashpot' | 'horn' | 'spear' | 'bow' | 'crossbow' | 'arrows' | 'pipegun' | 'boltgun' | 'pistol' | 'pistolAmmo' | 'shotgun' | 'shells' | 'rifle' | 'rifleAmmo';
 export type GearKind = 'tool' | 'light' | 'heal' | 'boost' | 'eat' | 'hunt' | 'throw' | 'gun';
@@ -52,56 +54,56 @@ export const GEAR: Record<GearId, { name: string; price: number; gives: number; 
   rod: { name: 'Fishing rod', price: 25, gives: 1, max: 1, note: 'Cast it into the lake, and pull when the float goes under', kind: 'tool' },
   knife: { name: 'Skinning knife', price: 35, gives: 1, max: 1, note: 'Cleaner hides, more meat, and quicker', kind: 'tool' },
   flashlight: { name: 'Good flashlight', price: 50, gives: 1, max: 1, note: 'Brighter, reaches farther', kind: 'light' },
-  oldcell: { name: 'Used batteries', price: 0, gives: 1, max: 9, note: 'Not quite half a charge', kind: 'light', made: true, found: true },
-  batteries: { name: 'Batteries', price: 15, gives: 1, max: 9, note: 'One full charge', kind: 'light' },
-  longcell: { name: 'Long-life batteries', price: 40, gives: 1, max: 4, note: 'One charge that lasts twice as long', kind: 'light' },
-  flare: { name: 'Flare', price: 25, gives: 1, max: 9, note: 'Burns for 40 seconds', kind: 'light' },
-  rag: { name: 'Clean rag', price: 0, gives: 1, max: 6, note: 'Gives back half a bandage of health', kind: 'heal', made: true },
-  bandage: { name: 'Bandage', price: 0, gives: 1, max: 6, note: 'Gives back one bandage of health', kind: 'heal', made: true },
-  medkit: { name: 'Medkit', price: 60, gives: 1, max: 5, note: 'Gives back all three bandages', kind: 'heal' },
-  tablets: { name: 'Energy tablets', price: 60, gives: 1, max: 3, note: 'For two minutes, running tires you half as fast', kind: 'boost' },
-  painkiller: { name: 'Painkillers', price: 90, gives: 1, max: 3, note: 'One more bandage of health for two minutes', kind: 'boost' },
-  patch: { name: 'Recovery patch', price: 80, gives: 1, max: 3, note: 'Gives back one bandage of health over a minute', kind: 'boost' },
-  beans: { name: 'Canned beans', price: 12, gives: 1, max: 4, note: 'Fills you nearly halfway', kind: 'eat' },
-  peaches: { name: 'Canned peaches', price: 0, gives: 1, max: 4, note: 'A light meal, and sweet enough to run on', kind: 'eat', made: true, found: true },
-  jerky: { name: 'Dried meat', price: 16, gives: 1, max: 4, note: 'Keeps for ever. A rack makes it from raw meat', kind: 'eat' },
-  crackers: { name: 'Crackers', price: 0, gives: 1, max: 4, note: 'Dry, but it is something', kind: 'eat', made: true, found: true },
-  apple: { name: 'Apple', price: 0, gives: 1, max: 6, note: 'A bite to eat', kind: 'eat', made: true, found: true },
-  chocolate: { name: 'Chocolate', price: 10, gives: 1, max: 4, note: 'A little food, and your breath back', kind: 'eat' },
-  water: { name: 'Bottle of water', price: 8, gives: 1, max: 4, note: 'Your breath back, and it returns faster for a minute', kind: 'eat' },
-  cola: { name: 'Can of cola', price: 0, gives: 1, max: 4, note: 'Your breath back, and a little food', kind: 'eat', made: true, found: true },
-  coffee: { name: 'Flask of coffee', price: 18, gives: 1, max: 3, note: 'Warms you right through, and your breath returns faster', kind: 'eat' },
-  potato: { name: 'Potato', price: 0, gives: 1, max: 12, note: 'Better baked at a fire, or in a stew', kind: 'eat', made: true, found: true },
-  meat: { name: 'Raw meat', price: 0, gives: 1, max: 6, note: 'Cook it at a fire. Put down, it draws things that eat meat', kind: 'eat', made: true, found: true },
-  fish: { name: 'Raw fish', price: 0, gives: 1, max: 6, note: 'Cook it at a fire', kind: 'eat', made: true },
-  trout: { name: 'Grilled fish', price: 0, gives: 1, max: 4, note: 'Hot, and filling', kind: 'eat', made: true },
-  meal: { name: 'Cooked meal', price: 0, gives: 1, max: 4, note: 'Fills you up and warms you', kind: 'eat', made: true },
-  soup: { name: 'Canned soup', price: 0, gives: 1, max: 4, note: 'Cold, but it goes down well', kind: 'eat', made: true, found: true },
-  honey: { name: 'Jar of honey', price: 0, gives: 1, max: 3, note: 'Sweet. Gives your breath back', kind: 'eat', made: true, found: true },
-  berry: { name: 'Berries', price: 0, gives: 1, max: 12, note: 'A mouthful. With water they make tea', kind: 'eat', made: true, found: true },
-  baked: { name: 'Baked potato', price: 0, gives: 1, max: 6, note: 'Hot, and it fills you up a good way', kind: 'eat', made: true },
-  stew: { name: 'Stew', price: 0, gives: 1, max: 3, note: 'The best thing you can eat out here', kind: 'eat', made: true },
-  tea: { name: 'Berry tea', price: 0, gives: 1, max: 3, note: 'Warms you, and your breath returns faster', kind: 'eat', made: true },
-  seeds: { name: 'Seed potatoes', price: 10, gives: 4, max: 24, note: 'Plants 4 garden beds', kind: 'hunt' },
-  scent: { name: 'Pine scent', price: 0, gives: 1, max: 4, note: 'For three minutes, animals notice you far later', kind: 'hunt', made: true },
+  oldcell: { name: 'Used batteries', price: 0, gives: 1, max: 27, note: 'Not quite half a charge', kind: 'light', made: true, found: true },
+  batteries: { name: 'Batteries', price: 15, gives: 1, max: 27, note: 'One full charge', kind: 'light' },
+  longcell: { name: 'Long-life batteries', price: 40, gives: 1, max: 12, note: 'One charge that lasts twice as long', kind: 'light' },
+  flare: { name: 'Flare', price: 25, gives: 1, max: 27, note: 'Burns for 40 seconds', kind: 'light' },
+  rag: { name: 'Clean rag', price: 0, gives: 1, max: 12, note: 'Gives back half a bandage of health', kind: 'heal', made: true },
+  bandage: { name: 'Bandage', price: 0, gives: 1, max: 12, note: 'Gives back one bandage of health', kind: 'heal', made: true },
+  medkit: { name: 'Medkit', price: 60, gives: 1, max: 10, note: 'Gives back all three bandages', kind: 'heal' },
+  tablets: { name: 'Energy tablets', price: 60, gives: 1, max: 6, note: 'For two minutes, running tires you half as fast', kind: 'boost' },
+  painkiller: { name: 'Painkillers', price: 90, gives: 1, max: 6, note: 'One more bandage of health for two minutes', kind: 'boost' },
+  patch: { name: 'Recovery patch', price: 80, gives: 1, max: 6, note: 'Gives back one bandage of health over a minute', kind: 'boost' },
+  beans: { name: 'Canned beans', price: 12, gives: 1, max: 12, note: 'Fills you nearly halfway', kind: 'eat' },
+  peaches: { name: 'Canned peaches', price: 0, gives: 1, max: 12, note: 'A light meal, and sweet enough to run on', kind: 'eat', made: true, found: true },
+  jerky: { name: 'Dried meat', price: 16, gives: 1, max: 12, note: 'Keeps for ever. A rack makes it from raw meat', kind: 'eat' },
+  crackers: { name: 'Crackers', price: 0, gives: 1, max: 12, note: 'Dry, but it is something', kind: 'eat', made: true, found: true },
+  apple: { name: 'Apple', price: 0, gives: 1, max: 18, note: 'A bite to eat', kind: 'eat', made: true, found: true },
+  chocolate: { name: 'Chocolate', price: 10, gives: 1, max: 12, note: 'A little food, and your breath back', kind: 'eat' },
+  water: { name: 'Bottle of water', price: 8, gives: 1, max: 12, note: 'Your breath back, and it returns faster for a minute', kind: 'eat' },
+  cola: { name: 'Can of cola', price: 0, gives: 1, max: 12, note: 'Your breath back, and a little food', kind: 'eat', made: true, found: true },
+  coffee: { name: 'Flask of coffee', price: 18, gives: 1, max: 9, note: 'Warms you right through, and your breath returns faster', kind: 'eat' },
+  potato: { name: 'Potato', price: 0, gives: 1, max: 36, note: 'Better baked at a fire, or in a stew', kind: 'eat', made: true, found: true },
+  meat: { name: 'Raw meat', price: 0, gives: 1, max: 18, note: 'Cook it at a fire. Put down, it draws things that eat meat', kind: 'eat', made: true, found: true },
+  fish: { name: 'Raw fish', price: 0, gives: 1, max: 18, note: 'Cook it at a fire', kind: 'eat', made: true },
+  trout: { name: 'Grilled fish', price: 0, gives: 1, max: 12, note: 'Hot, and filling', kind: 'eat', made: true },
+  meal: { name: 'Cooked meal', price: 0, gives: 1, max: 12, note: 'Fills you up and warms you', kind: 'eat', made: true },
+  soup: { name: 'Canned soup', price: 0, gives: 1, max: 12, note: 'Cold, but it goes down well', kind: 'eat', made: true, found: true },
+  honey: { name: 'Jar of honey', price: 0, gives: 1, max: 9, note: 'Sweet. Gives your breath back', kind: 'eat', made: true, found: true },
+  berry: { name: 'Berries', price: 0, gives: 1, max: 36, note: 'A mouthful. With water they make tea', kind: 'eat', made: true, found: true },
+  baked: { name: 'Baked potato', price: 0, gives: 1, max: 18, note: 'Hot, and it fills you up a good way', kind: 'eat', made: true },
+  stew: { name: 'Stew', price: 0, gives: 1, max: 9, note: 'The best thing you can eat out here', kind: 'eat', made: true },
+  tea: { name: 'Berry tea', price: 0, gives: 1, max: 9, note: 'Warms you, and your breath returns faster', kind: 'eat', made: true },
+  seeds: { name: 'Seed potatoes', price: 10, gives: 4, max: 72, note: 'Plants 4 garden beds', kind: 'hunt' },
+  scent: { name: 'Pine scent', price: 0, gives: 1, max: 12, note: 'For three minutes, animals notice you far later', kind: 'hunt', made: true },
   call: { name: 'Deer call', price: 0, gives: 1, max: 1, note: 'Blow it, crouch and wait. Deer come to look', kind: 'hunt', made: true },
-  bait: { name: 'Bait', price: 0, gives: 1, max: 8, note: 'Put it down. Animals come to eat it', kind: 'hunt', made: true },
-  lure: { name: 'Rattle can', price: 0, gives: 1, max: 4, note: 'Throw it. It goes to look', kind: 'throw', made: true },
-  banger: { name: 'Firecrackers', price: 0, gives: 1, max: 6, note: 'Throw them. Animals bolt, and close by the Rake may too', kind: 'throw', made: true },
-  flashpot: { name: 'Flash powder', price: 0, gives: 1, max: 4, note: 'Throw it. Blinds the Rake if it goes off close by', kind: 'throw', made: true },
-  horn: { name: 'Air horn', price: 45, gives: 4, max: 8, note: '4 blasts. Everything near runs, everything far hears it', kind: 'throw' },
+  bait: { name: 'Bait', price: 0, gives: 1, max: 24, note: 'Put it down. Animals come to eat it', kind: 'hunt', made: true },
+  lure: { name: 'Rattle can', price: 0, gives: 1, max: 12, note: 'Throw it. It goes to look', kind: 'throw', made: true },
+  banger: { name: 'Firecrackers', price: 0, gives: 1, max: 18, note: 'Throw them. Animals bolt, and close by the Rake may too', kind: 'throw', made: true },
+  flashpot: { name: 'Flash powder', price: 0, gives: 1, max: 12, note: 'Throw it. Blinds the Rake if it goes off close by', kind: 'throw', made: true },
+  horn: { name: 'Air horn', price: 45, gives: 4, max: 24, note: '4 blasts. Everything near runs, everything far hears it', kind: 'throw' },
   spear: { name: 'Spear', price: 0, gives: 1, max: 1, note: 'Quiet. Keeps it off for a moment. Wears out', kind: 'gun', made: true, stays: true },
   bow: { name: 'Bow', price: 0, gives: 1, max: 1, note: 'Nearly silent. One arrow drops a calm deer. Wears out', kind: 'gun', made: true, stays: true },
   crossbow: { name: 'Crossbow', price: 0, gives: 1, max: 1, note: 'Quiet and strong, slow to load. Wears out', kind: 'gun', made: true, stays: true },
-  arrows: { name: 'Arrows', price: 0, gives: 1, max: 24, note: 'For the bow and the crossbow. Pick them up again', kind: 'gun', made: true },
+  arrows: { name: 'Arrows', price: 0, gives: 1, max: 96, note: 'For the bow and the crossbow. Pick them up again', kind: 'gun', made: true },
   pipegun: { name: 'Pipe shotgun', price: 0, gives: 1, max: 1, note: 'One shot, short reach, slow to load. Wears out', kind: 'gun', made: true, stays: true },
   boltgun: { name: 'Homemade rifle', price: 0, gives: 1, max: 1, note: 'One shot at a time, not very straight. Wears out', kind: 'gun', made: true, stays: true },
   pistol: { name: 'Pistol', price: 300, gives: 1, max: 1, note: 'Six shots. Drives it off for a while', kind: 'gun' },
-  pistolAmmo: { name: 'Pistol rounds', price: 40, gives: 6, max: 48, note: '6 rounds', kind: 'gun' },
+  pistolAmmo: { name: 'Pistol rounds', price: 40, gives: 6, max: 192, note: '6 rounds', kind: 'gun' },
   shotgun: { name: 'Shotgun', price: 700, gives: 1, max: 1, note: 'Two shots, very loud. Drives it off for longer', kind: 'gun' },
-  shells: { name: 'Shotgun shells', price: 60, gives: 4, max: 32, note: '4 shells', kind: 'gun' },
+  shells: { name: 'Shotgun shells', price: 60, gives: 4, max: 128, note: '4 shells', kind: 'gun' },
   rifle: { name: 'Old rifle', price: 0, gives: 1, max: 1, note: 'Five shots, heard everywhere. Drives it off longest', kind: 'gun', made: true },
-  rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 25, note: '5 rounds', kind: 'gun' },
+  rifleAmmo: { name: 'Rifle rounds', price: 80, gives: 5, max: 100, note: '5 rounds', kind: 'gun' },
 };
 export const GEAR_IDS = Object.keys(GEAR) as GearId[];
 export type Gear = Record<GearId, number>;
@@ -177,6 +179,14 @@ export const RECIPES = {
   flashpot: make('scare', 'Flash powder', 'flashpot', 1, 7, 1, { scrap: 4, metal: 1 }),
 };
 export type RecipeId = keyof typeof RECIPES;
+/** What is left of things when they are taken apart, for what nobody can make. Everything with a recipe gives back half of what went in. */
+export const GEAR_PARTS: Partial<Record<GearId, Partial<Mats>>> = { batteries: { scrap: 1 }, oldcell: { scrap: 1 }, longcell: { scrap: 2 }, horn: {} };
+export const LOOT_PARTS: Partial<Record<LootId, Partial<Mats>>> = { copper: { scrap: 3 }, tools: { metal: 2, scrap: 2 }, radio: { scrap: 4, metal: 1 }, watch: { scrap: 1 }, rifle: { metal: 3, wood: 2 }, oldpistol: { metal: 2, scrap: 1 }, oldshot: { metal: 3, wood: 1 }, hide: { fabric: 3 }, finehide: { fabric: 3 }, harepelt: { fabric: 1 }, whitepelt: { fabric: 2 } };
+/** What one of something comes apart into. Nothing in it means it cannot be scrapped. */
+export function partsOf(w: 'gear' | 'loot', k: string): Partial<Mats> {
+  if (w === 'loot') return LOOT_PARTS[k as LootId] ?? {}; if (GEAR_PARTS[k as GearId]) return GEAR_PARTS[k as GearId]!; const R = (Object.values(RECIPES) as { gives: GearId; n: number; mats: Partial<Mats> }[]).find((r) => r.gives === k); if (!R) return {};
+  return Object.fromEntries((Object.entries(R.mats) as [MatId, number][]).map(([m, n]) => [m, Math.floor(n / 2 / R.n)]).filter(([, n]) => +n > 0));
+}
 export const RECIPE_IDS = Object.keys(RECIPES) as RecipeId[];
 
 export const TOKEN_PRICE = 100;
@@ -212,24 +222,26 @@ export const bodyHeat = (warm: number, hot: number) => hot > 0.02 && warm > 0.75
 export const breath = (warm: number, hot: number, fresh: boolean) => { const t = Math.abs(bodyHeat(warm, hot)), k = Math.max(0, Math.min(1, (t - 0.45) / 0.5)); return (fresh ? BOOST.fresh : 1) * (1 - k * (1 - HEAT.slow)); };
 export const SURVIVAL = {
   coldNight: 1 / 340, coldRain: 1 / 480, /** Being out while it snows, and just being in the cold north. */ coldSnow: 1 / 420, coldNorth: 1 / 900, warmShelter: 1 / 220, warmFire: 1 / 28, coldDamage: 0.5,
-  hunger: 1 / 1500, starve: 40, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
+  hunger: 1 / 1500, /** Wounds close by themselves, half a bandage at a time: seconds for each half, the food it takes, and how long after the last blow it starts. */ mend: 42, mendFood: 0.11, mendWait: 12, /** With nothing left to burn it takes far longer, and breath returns a little slower. Too winded, and it waits. */ mendEmpty: 170, mendBreath: 0.85, mendStam: 0.15, freeze: 30, drop: 3.2, lowHunger: 0.3, hungryStamina: 0.55, food: 0.45,
   batteryWeak: 1 / 260, batteryGood: 1 / 330, fireBurn: 210, fuelBurn: 260, flareBurn: 40,
 };
-export type Kind = 0 | 1 | 2 | 3 | 4;
+export type Kind = 0 | 1 | 2 | 3 | 4 | 5;
 /** Whether a deer or an elk carries antlers. Its number decides, so that everybody sees the same one. */
 export const antlered = (id: number) => hash(id, 'buck') % 3 === 0;
 /** wet: how many fronts bring rain or snow. south, drop, high, night: degrees in the south, how much colder the far north is, how much each meter up costs, and how much the night does. pile: snow a second while it falls hard, where 1 is as deep as it gets. melt: a second, for each degree over freezing. settle: a second, always. old: what lies in the coldest places on the first morning. */
 export const WEATHER = { wet: 0.5, south: 4.2, drop: 7.5, high: 0.1, night: 1.8, pile: 1 / 105, melt: 1 / 700, settle: 1 / 2600, old: 0.75 };
-/** Deer, hares, coyotes, elk, foxes. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. meat, hide: what a body gives. cry: what is heard when one is caught. feet: what running sounds like. */
+/** Deer, hares, coyotes, elk, foxes, white foxes. day, night: how many are out. walk, run: meters a second. size, tall: the body. aim, wide, high: where a shot lands and how far off still counts. ears: how sharp they are. rake: how near it may come before they run. prey: whether it kills them. meat, hide: what a body gives. cry: what is heard when one is caught. feet: what running sounds like. */
 export const BEASTS = [
   { day: 5, night: 2, walk: 1.1, run: 9.2, size: 0.36, tall: 1.4, hp: 2, aim: 0.95, wide: 0.5, high: 0.5, ears: 1, rake: 48, meat: 3, hide: true, prey: true, cry: 'deer_alarm', feet: 'deer_run' },
   { day: 4, night: 2, walk: 1.5, run: 8, size: 0.17, tall: 0.4, hp: 1, aim: 0.17, wide: 0.26, high: 0.24, ears: 0.6, rake: 36, meat: 1, hide: false, prey: true, cry: 'hare_run', feet: 'hare_run' },
   { day: 0, night: 3, walk: 1.2, run: 9.4, size: 0.2, tall: 0.75, hp: 2, aim: 0.44, wide: 0.36, high: 0.34, ears: 0.9, rake: 55, meat: 0, hide: true, prey: true, cry: 'paws', feet: 'paws' },
   { day: 3, night: 3, walk: 1.2, run: 9, size: 0.5, tall: 1.9, hp: 3, aim: 1.15, wide: 0.75, high: 0.65, ears: 0.9, rake: 54, meat: 5, hide: true, prey: true, cry: 'elk_alarm', feet: 'elk_run' },
   { day: 1, night: 1, walk: 1, run: 9.8, size: 0.16, tall: 0.5, hp: 1, aim: 0.28, wide: 0.28, high: 0.26, ears: 0.95, rake: 46, meat: 0, hide: true, prey: true, cry: 'paws', feet: 'paws' },
+  // The same animal in its winter coat. It never leaves the snow.
+  { day: 1, night: 1, walk: 1, run: 9.8, size: 0.15, tall: 0.5, hp: 1, aim: 0.28, wide: 0.28, high: 0.26, ears: 0.95, rake: 46, meat: 0, hide: true, prey: true, cry: 'paws', feet: 'paws' },
 ] as const;
 /** Everything alive at once, at most: each guest is sent where they are many times a second. near: nothing appears closer to a player than this. */
-export const HERDS = { most: 16, near: 60 };
+export const HERDS = { most: 17, near: 60 };
 /** A bull elk. warn: how near makes it stand its ground. charge: how near is too near. hit: the share of a health bar it takes, but never the last of it. push: meters. */
 export const BULL = { warn: 13, charge: 5.5, windup: 0.9, run: 8.6, hit: HALF_BAR, push: 2.4 };
 /** Coyotes. edge: seconds before dusk they come and after dawn they go. ring: how far off they circle. fire: how far they keep from one. weak: the health below which they dare to bite. */
@@ -345,7 +357,7 @@ export const costText = (c: Partial<Mats>) => (Object.entries(c) as [MatId, numb
 /** trap: seconds each one holds the Rake, how long it limps after, and how long it stays away. */
 export const TRAPS = { pit: { hold: 6, limp: 70, drive: 34 }, log: { drive: 26, limp: 30, noise: 38 }, tripline: { stop: 1.5, limp: 14 }, wire: { stop: 3, limp: 45 }, bell: { noise: 20 }, flash: { limp: 0 }, snare: { chance: 0.55 }, scarecrow: { fooled: [0.9, 0.55, 0.25] } };
 /** Everything stored within this many meters counts as if you carried it. A chest holds this much. */
-export const CHEST = { near: 12, slots: 24, weight: 260, each: 30 };
+export const CHEST = { near: 12, slots: 24, weight: 2600, each: 30 };
 /** Seconds a fire has left before it is worth a warning. */
 export const FIRE_LOW = 40, BARREL = 2, /** How much longer a stove somebody built burns. */ STOVE = 2.5;
 export type JunkId = 'tire' | 'pallet' | 'drum' | 'crate' | 'sheet' | 'sacks' | 'blocks' | 'chair' | 'rags' | 'bucket' | 'mattress' | 'pipes';
@@ -375,7 +387,7 @@ export const RAKE = {
   sight: 21, lightBonus: 1.8, /** Each makes it harder to be seen, and they add up. Standing still or moving slowly, and no light on you at night. */ crouchSight: 0.55, still: 0.62, slow: 0.8, dark: 0.78,
   damage: 33.34, windup: 0.75, reach: 2.1, cooldown: 1.5, /** Straight at you from far away. */ rush: 7.4,
   breakDps: 26, breakPerNight: 5, trapHold: 13,
-  minSpawn: 55, /** Seen in its home: how much faster it runs, and how much shorter the time between its blows. */ rageRun: 1.17, rageHit: 0.62,
+  /** It does not climb out closer to anybody than this if there is another way. */ minClimb: 22, /** Seen in its home: how much faster it runs, and how much shorter the time between its blows. */ rageRun: 1.17, rageHit: 0.62,
 };
 /** Boldness from 0 (only watches) to 1 (hunts freely). */
 export const boldness = (night: number) => Math.min(1, [0, 0.32, 0.54, 0.73, 0.87, 0.96][night] ?? 1);

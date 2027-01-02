@@ -23,13 +23,13 @@ A day lasts about eight minutes and a night about four and a half. Search buildi
 
 Somewhere in the thicket east of the ranch there is a bunker with a slit in its door. Whoever lives there sells a few things, other ones each day, and takes the money from your share of the pot. While the creature is near, the slit stays shut.
 
-It cannot be killed. It stalks you out of sight and attacks when you are not looking. Its eyes shine only when a flashlight falls on them. Crouching, moving slowly and keeping your light off make you harder to find, and the sound sign at the top left shows how loud you are. Its home is under the ranch. Going in there is a bad idea.
+It cannot be killed. It stalks you out of sight and attacks when you are not looking. Its eyes shine only when a flashlight falls on them. Crouching, moving slowly and keeping your light off make you harder to find, and the sound sign at the top left shows how loud you are. Its home is under the ranch. Going in there is a bad idea. At dusk it climbs out of the old well or a trapdoor, and you can watch it do so.
 
-Your health is three bandages. Each hit from the creature takes one. A long fall, an empty stomach or the cold takes half.
+Your health is three bandages. Each hit from the creature takes one. A long fall or the cold takes half. Wounds heal slowly by themselves and use up food. With an empty stomach it takes far longer and tires you a little.
 
 Make or buy an axe, a shovel or a pickaxe and the ranch gives you more: wood from trees, scrap from soft soil, metal from rusty boulders. Every swing can be heard.
 
-Beyond the fence are woods, clearings and two mountains. Deer, hares and elk feed there, foxes hunt there, coyotes come out at dusk, berries grow there, and you can hunt, plant potatoes and cook over a campfire or a stove. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
+Beyond the fence are woods, clearings and two mountains. Deer, hares and elk feed there, foxes hunt there, a white one lives up in the snow, coyotes come out at dusk, berries grow there, and you can hunt, plant potatoes and cook over a campfire or a stove. Each morning something different is going on out there: crows circling, smoke above the trees, a red cloth on a post. An old logging road in the north is a second way out. It is a long walk, but it pays more.
 
 Pick an outfit and one of six classes at the campfire before you go in. Each class can do one thing nobody else can. To build, look where you want something and hold. The game picks the next piece: floor, walls, door, then roof. You can also choose every piece yourself, from stairs and log gates to rain barrels and barbed wire, or strengthen what already stands. Take apart marks what you look at in red and removes it.
 
@@ -49,6 +49,7 @@ Guns drive it off if you hit. If you miss, everything in the valley knows where 
 | Run, crouch | Shift, Ctrl or C | LT (no gun out) or L3, B | Run button, watch the prompts |
 | Flashlight | F | X | Torch button |
 | Build | B | LB | Hammer button |
+| What to build | 1 to 4, scroll, or hold Q | Left and right on the d-pad | Tap the strip |
 | Backpack | Tab | Y | Bag button |
 | Map | M | View | Map button |
 | Mark what you look at | G or middle mouse | Press d-pad up | Flag button |
@@ -61,7 +62,9 @@ Every key can be changed in Settings. F3 shows frame rate, position and what is 
 
 The map fills in as you find places, and the group shares it. Tap it to put a flag down. Marks and flags show up for friends in the world, on the compass and on both maps.
 
-To play with friends, tap Play with friends. You can join a game that is already going. Open groups on your own network come first in the list. Whoever comes in later gets a part of what is earned from then on. The website, the Windows game and the Android app can all be in one group, and everyone needs an internet connection to find each other. Up to eight people can play when all of them connect directly, as on the same Wi-Fi. If somebody needs the relay, four is the most. On an Android phone use the app, because a browser there often cannot find devices on its own Wi-Fi. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. The fastest computer runs the game for everyone, and that device has to stay open.
+To play with friends, tap Play with friends. You can join a game that is already going. Open groups on your own network come first in the list. Whoever comes in later gets a part of what is earned from then on. The website, the Windows game and the Android app can all be in one group, and everyone needs an internet connection to find each other. Up to eight people can play when all of them connect directly, as on the same Wi-Fi. If somebody needs the relay, four is the most. On an Android phone use the app, because a browser there often cannot find devices on its own Wi-Fi. An open group shows up in the list for anyone looking. A friends only group needs the four letters or the code to scan. Shots hurt your friends too, unless whoever starts the group turns friendly fire off. The fastest computer runs the game for everyone, and that device has to stay open.
+
+In the backpack, click something to eat, use, drop or scrap it. You can also drag it onto a quick slot, into the scrap box, or off the page to drop it. On a touch screen, hold it for a moment first.
 
 ## Build it
 

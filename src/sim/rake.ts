@@ -1,13 +1,15 @@
 /** The Rake. An animal that listens, looks and remembers. It never knows where anyone is unless it heard or saw them, and every choice it makes weighs the night against a roll of the dice.
  *  By day it keeps its distance: it shadows people from cover, copies the calls of animals, and is gone the moment it is seen. By night it hunts. */
 import { BEASTS, RAKE, SCARE, TIME, boldness } from '../data/balance';
-import { Rng, angDiff, clamp } from '../core/rng';
-import { type Level, BUILDINGS, CLEARINGS, buildingAt, generators, hatches, hides, openings, trees, TUNNEL_Y, HALF, TUNNELS } from './layout';
+import { Rng, angDiff, clamp, smooth } from '../core/rng';
+import { groundY, type Level, BUILDINGS, CLEARINGS, buildingAt, generators, hatches, hides, openings, trees, TUNNEL_Y, HALF, TUNNELS, WELL } from './layout';
 import type { Body } from './world';
 import type { Sim, Player } from './run';
 
-export type RakeState = 'distant' | 'stalk' | 'watch' | 'test' | 'hunt' | 'attack' | 'retreat' | 'trapped' | 'asleep' | 'hide' | 'feed' | 'reel' | 'pounce' | 'drag' | 'rise' | 'weep';
-export const RAKE_STATES: RakeState[] = ['distant', 'stalk', 'watch', 'test', 'hunt', 'attack', 'retreat', 'trapped', 'asleep', 'hide', 'feed', 'reel', 'pounce', 'drag', 'rise', 'weep'];
+/** The floor under a roof, not the roof. */
+const footing = (sim: Sim, x: number, z: number) => sim.world.floorAt(x, z, groundY(x, z) + 1, 0);
+export type RakeState = 'distant' | 'stalk' | 'watch' | 'test' | 'hunt' | 'attack' | 'retreat' | 'trapped' | 'asleep' | 'hide' | 'feed' | 'reel' | 'pounce' | 'drag' | 'rise' | 'weep' | 'climb';
+export const RAKE_STATES: RakeState[] = ['distant', 'stalk', 'watch', 'test', 'hunt', 'attack', 'retreat', 'trapped', 'asleep', 'hide', 'feed', 'reel', 'pounce', 'drag', 'rise', 'weep', 'climb'];
 interface Goal { x: number; z: number; lvl: Level }
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -49,24 +51,40 @@ export class Rake implements Body {
   /** Whether it has any idea where somebody is. */
   get aware() { return !!this.known && this.knownAge < 45; }
   /** What has to survive a break. A swing halfway through becomes a chase again, everything else goes on as it was. */
-  keep() { return { x: this.x, y: this.y, z: this.z, lvl: this.lvl, yaw: this.yaw, state: this.state === 'attack' ? 'hunt' as RakeState : this.state, t: this.t, target: this.target, known: this.known, knownAge: this.knownAge, tension: this.tension, calm: this.calm, driven: this.driven, hunts: this.hunts, mood: this.mood, ear: Math.min(1e6, this.ear), sure: this.sure, cal: this.cal, limp: this.limp, anger: this.anger, rage: this.rage, jaded: this.jaded, out: this.out, restT: this.restT, caught: this.caught, prey: this.prey, body: this.body, hides: [...this.hideMemory], weak: [...this.weak], r: this.r.at }; }
+  keep() { const c = this.climb?.to; return { x: c?.x ?? this.x, y: this.y, z: c?.z ?? this.z, lvl: this.lvl, yaw: this.yaw, state: this.state === 'attack' ? 'hunt' as RakeState : this.state, t: this.t, target: this.target, known: this.known, knownAge: this.knownAge, tension: this.tension, calm: this.calm, driven: this.driven, hunts: this.hunts, mood: this.mood, ear: Math.min(1e6, this.ear), sure: this.sure, cal: this.cal, limp: this.limp, anger: this.anger, rage: this.rage, jaded: this.jaded, out: this.out, restT: this.restT, caught: this.caught, prey: this.prey, body: this.body, hides: [...this.hideMemory], weak: [...this.weak], r: this.r.at }; }
   wakeFrom(k: ReturnType<Rake['keep']>) { const { hides: h, weak, r, state, ...rest } = k; Object.assign(this, rest); this.hideMemory = new Map(h); this.weak = new Map(weak); this.r.at = r; this.state = RAKE_STATES.includes(state) ? state : 'distant'; this.lx = this.x; this.lz = this.z; }
 
   set(s: RakeState, dur = 0) { if (s === this.state) { this.t = dur; return; } this.state = s; this.t = dur; this.path = null; this.pathT = 0; this.goal = null; this.clawing = -1; this.nerve = 0; this.stare = 0; this.freeze = 0; this.eyed = 0; this.loom = null; if (s !== 'hunt') this.rush = 0; if (s !== 'pounce' && s !== 'stalk') this.prey = -1; if (s !== 'drag' && s !== 'feed') this.body = -1; this.caughtAt = 0; this.trek = 0; }
 
-  /** Dusk: it leaves the tunnels by whichever way out is far from everyone and out of sight. */
+  /** Coming up out of the well or through a trapdoor: where from, where it ends up, and how far along it is. Whoever looks can watch. */
+  climb: { id: number; x: number; z: number; to: Goal; t: number; time: number } | null = null;
+  /** What others see it doing. */ get shown(): RakeState { return this.climb ? 'climb' : this.state; }
+  /** Starts up one of the ways out. False when there is no room beside it. */
+  private climbOut(sim: Sim, h: (typeof hatches)[number], time: number) {
+    const well = h.id === 2, x = well ? WELL.x : h.ax, z = well ? WELL.z : h.az, f = sim.world.nearestFree(well ? x : x + 1.4, well ? z + 2.1 : z + 1.2, 0); if (!f) return false;
+    this.climb = { id: h.id, x, z, to: { x: f[0], z: f[1], lvl: 0 }, t: 0, time }; this.lvl = 0; this.path = null; this.yaw = Math.atan2(-(f[0] - x), -(f[1] - z)); this.rising(sim, 0); sim.sound(well ? 'rake_scratch' : 'hatch', x, this.y + 2, z, 1, 0); return true;
+  }
+  /** Hands first, then the rest over the edge. */
+  private rising(sim: Sim, dt: number) {
+    const c = this.climb!, was = c.t / c.time; c.t += dt; const u = Math.min(1, c.t / c.time), up = smooth(0.08, 0.56, u), over = smooth(0.56, 0.96, u), well = c.id === 2, edge = well ? 0.85 : 0, y0 = footing(sim, c.x + (well ? 1.6 : 0), c.z), y1 = footing(sim, c.to.x, c.to.z), px = this.x, pz = this.z;
+    this.x = c.x + (c.to.x - c.x) * over; this.z = c.z + (c.to.z - c.z) * over; this.y = y0 + (edge - 3.3 + up * 2.1) * (1 - over) + (y1 - y0) * over + Math.sin(over * Math.PI) * (well ? 0.72 : 0.35); this.speed = dt > 0 && over > 0 ? Math.hypot(this.x - px, this.z - pz) / dt : 0; this.crouch = true;
+    for (const [at, k] of [[0.3, 'rake_scratch'], [0.6, 'rake_breath']] as const) if (was < at && u >= at) sim.sound(k, c.x, y0 + edge, c.z, 1, 0);
+    if (u >= 1) { this.climb = null; this.y = y1; this.speed = 0; this.lx = this.x; this.lz = this.z; }
+  }
+  /** Dusk: it climbs out of the well or a trapdoor, not right on top of anybody. Being watched does not stop it. */
   wake(sim: Sim) {
     const ps = sim.living(); let best: Goal | null = null, score = -1;
-    const spots: Goal[] = [...hatches.map((h) => ({ x: h.ax + 1.4, z: h.az + 1.2, lvl: 0 as Level })), { x: -92, z: -94, lvl: 0 as Level }, { x: 96, z: -84, lvl: 0 }, { x: -118, z: 30, lvl: 0 }, { x: 104, z: 92, lvl: 0 }];
-    for (const s of this.r.shuffle(spots)) { const f = sim.world.nearestFree(s.x, s.z, 0); if (!f || buildingAt(f[0], f[1]) && !sim.world.path(f[0], f[1], 6, 60, 0, (ref) => sim.isOpenable(ref) ? 4 : Infinity, 14000)) continue; const d = Math.min(...ps.map((p) => p.lvl === 0 ? Math.hypot(p.x - f[0], p.z - f[1]) : 90)); const seen = ps.some((p) => p.lvl === 0 && sim.world.sees(p.x, p.y + 1.6, p.z, f[0], sim.world.floorAt(f[0], f[1], 50, 0) + 1.5, f[1], 0)); const v = (d >= RAKE.minSpawn ? 100 : d) - (seen ? 60 : 0) + this.r.next() * 20 + (hatches.some((h) => h.ax + 1.4 === s.x) ? 30 : 0); if (v > score) { score = v; best = { x: f[0], z: f[1], lvl: 0 }; } }
-    if (best) { this.x = best.x; this.z = best.z; this.lvl = 0; this.y = sim.world.floorAt(best.x, best.z, 50, 0); }
-    this.hunts = 0; this.tension = 0; this.driven = 0; this.cal = 0; this.anger = this.rage = this.unseen = 0; this.jaded = Math.max(0, this.jaded - SCARE.forget); this.glare = 0; this.known = null; this.knownAge = this.ear = 1e6; this.sure = 0; this.mood = this.r.range(-0.12, 0.16); this.moodT = this.r.range(50, 80); this.callT = this.r.range(6, 26); this.hitOnce = false; this.set('distant', Math.max(8, this.r.range(9, 20) * (1.4 - boldness(sim.night))));
+    let way = hatches[2];
+    for (const h of this.r.shuffle([...hatches])) { const s = { x: h.id === 2 ? WELL.x : h.ax + 1.4, z: h.id === 2 ? WELL.z + 2.1 : h.az + 1.2 }, f = sim.world.nearestFree(s.x, s.z, 0); if (!f || buildingAt(f[0], f[1]) && !sim.world.path(f[0], f[1], 6, 60, 0, (ref) => sim.isOpenable(ref) ? 4 : Infinity, 14000)) continue; const d = Math.min(...ps.map((p) => p.lvl === 0 ? Math.hypot(p.x - f[0], p.z - f[1]) : 90)); const v = (d >= RAKE.minClimb ? 100 : d) + this.r.next() * 20; if (v > score) { score = v; way = h; best = { x: f[0], z: f[1], lvl: 0 }; } }
+    if (best) { this.x = best.x; this.z = best.z; this.lvl = 0; this.y = footing(sim, best.x, best.z); }
+    this.hunts = 0; this.tension = 0; this.driven = 0; this.cal = 0; this.anger = this.rage = this.unseen = 0; this.jaded = Math.max(0, this.jaded - SCARE.forget); this.glare = 0; this.known = null; this.knownAge = this.ear = 1e6; this.sure = 0; this.mood = this.r.range(-0.12, 0.16); this.moodT = this.r.range(50, 80); this.callT = this.r.range(6, 26); this.hitOnce = false; this.set('distant', Math.max(8, this.r.range(9, 20) * (1.4 - boldness(sim.night)))); this.climb = null; this.climbOut(sim, way, 5);
   }
-  sleep() { this.met = false; this.rage = 0; this.x = 46; this.z = -41; this.y = TUNNEL_Y; this.lvl = 1; this.known = null; this.knownAge = this.ear = 1e6; this.sure = this.anger = this.driven = this.cal = this.limp = 0; this.restT = this.r.range(70, 150); this.caught = 0; this.set('asleep'); }
+  sleep() { this.climb = null; this.met = false; this.rage = 0; this.x = 46; this.z = -41; this.y = TUNNEL_Y; this.lvl = 1; this.known = null; this.knownAge = this.ear = 1e6; this.sure = this.anger = this.driven = this.cal = this.limp = 0; this.restT = this.r.range(70, 150); this.caught = 0; this.set('asleep'); }
   /** By day it comes up now and then, far from everyone and out of sight, and goes looking for somebody to follow. */
   private rise(sim: Sim) {
-    const ps = sim.living().filter((p) => !p.lvl); if (!ps.length || sim.phaseT > TIME.day - 40) { this.restT = 30; return; } const p = this.r.pick(ps);
-    for (let i = 0; i < 24; i++) { const a = this.r.range(0, 6.283), d = this.r.range(62, 92), f = this.free(sim, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0); if (!f || ps.some((q) => dist(q, f) < 55 || sim.world.sees(q.x, q.y + 1.6, q.z, f.x, sim.world.floorAt(f.x, f.z, 50, 0) + 1.4, f.z, 0))) continue; this.x = f.x; this.z = f.z; this.lvl = 0; this.y = sim.world.floorAt(f.x, f.z, 50, 0); this.known = null; this.out = this.r.range(80, 150); this.mood = this.r.range(-0.12, 0.16); this.caught = 0; this.set('distant', this.r.range(4, 10)); return; } this.restT = 15;
+    const ps = sim.living().filter((p) => !p.lvl); if (!ps.length || sim.phaseT > TIME.day - 40) { this.restT = 30; return; } const p = this.r.pick(ps), begin = () => { this.known = null; this.out = this.r.range(80, 150); this.mood = this.r.range(-0.12, 0.16); this.caught = 0; this.set('distant', this.r.range(4, 10)); };
+    const ways = hatches.filter((h) => !buildingAt(h.ax + 1.4, h.az + 1.2) && Math.min(...ps.map((q) => Math.hypot(q.x - h.ax, q.z - h.az))) > RAKE.minClimb && Math.hypot(p.x - h.ax, p.z - h.az) < 130); if (ways.length && this.climbOut(sim, this.r.pick(ways), 5)) { begin(); return; }
+    for (let i = 0; i < 24; i++) { const a = this.r.range(0, 6.283), d = this.r.range(62, 92), f = this.free(sim, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0); if (!f || ps.some((q) => dist(q, f) < 55 || sim.world.sees(q.x, q.y + 1.6, q.z, f.x, footing(sim, f.x, f.z) + 1.4, f.z, 0))) continue; this.x = f.x; this.z = f.z; this.lvl = 0; this.y = footing(sim, f.x, f.z); begin(); return; } this.restT = 15;
   }
 
   hear(sim: Sim, x: number, z: number, lvl: Level, radius: number, pid: number) {
@@ -130,6 +148,7 @@ export class Rake implements Body {
   }
 
   update(sim: Sim, dt: number) {
+    if (this.climb) { this.rising(sim, dt); return; }
     if (this.state === 'asleep') { if (!this.met && this.lvl === 1) { const q = sim.living().find((v) => v.lvl === 1); if (q) { this.stir(sim, { x: q.x, z: q.z, lvl: 1 }, q.id); return; } } if (sim.phase === 'day' && this.lvl === 1 && (this.restT -= dt) < 0) this.rise(sim); return; }
     if (this.state === 'rise') { this.speed = 0; this.crouch = this.t > 3.5; if ((this.t -= dt) <= 0) this.set('stalk', 16); return; }
     this.rage = Math.max(0, this.rage - dt); this.t -= dt; this.knownAge += dt; this.ear += dt; this.sure -= dt; this.nerves = Math.max(0, this.nerves - dt / 45); this.calm -= dt; this.cooldown -= dt; this.callT -= dt; this.mimicT -= dt; this.speed = 0; this.anger -= dt; this.glare = Math.max(0, this.glare - dt / 40);
@@ -267,11 +286,11 @@ export class Rake implements Body {
     if (this.lvl) return null; const p = ps.reduce((a, b) => dist(at, a) < dist(at, b) ? a : b); let best: Goal | null = null, low = 1e9, tk: { x: number; z: number } | null = null, n = 0; const near = trees.filter((t) => t.box && t.k < 2 && t.s > 0.8 && Math.abs(t.x - at.x) < to && Math.abs(t.z - at.z) < to);
     for (const t of this.r.shuffle(near)) { const d = Math.hypot(t.x - at.x, t.z - at.z); if (d < from || d > to) continue; const a = Math.atan2(t.z - p.z, t.x - p.x), x = t.x + Math.cos(a) * 0.75, z = t.z + Math.sin(a) * 0.75, far = Math.hypot(x - p.x, z - p.z); if (far < keep) continue; if (++n > 40) break; const q = d + Math.abs(far - keep * 1.6) * 0.6; if (q < low && sim.world.nearestFree(x, z, 0, 0.6)) { low = q; best = { x, z, lvl: 0 }; tk = { x: t.x, z: t.z }; } }
     if (best) { this.trunk = tk; return best; }
-    for (let i = 0; i < 12; i++) { const a = this.r.range(0, 6.283), d = this.r.range(from, to), f = this.free(sim, at.x + Math.cos(a) * d, at.z + Math.sin(a) * d, 0); if (f && dist(f, p) > keep && !sim.world.sees(p.x, p.y + 1.6, p.z, f.x, sim.world.floorAt(f.x, f.z, 50, 0) + 1, f.z, 0)) return f; } return null;
+    for (let i = 0; i < 12; i++) { const a = this.r.range(0, 6.283), d = this.r.range(from, to), f = this.free(sim, at.x + Math.cos(a) * d, at.z + Math.sin(a) * d, 0); if (f && dist(f, p) > keep && !sim.world.sees(p.x, p.y + 1.6, p.z, f.x, footing(sim, f.x, f.z) + 1, f.z, 0)) return f; } return null;
   }
   private duck(sim: Sim, p: Player, t: number) { const g = this.cover(sim, [p], 1.5, 16, this, 11); if (!g) return false; this.set('hide', t); this.goal = g; this.look = 0; this.mimicT = this.r.range(3, 8); return true; }
   /** Somewhere far from everybody, out of sight first. */
-  private away(sim: Sim, ps: Player[]): Goal | null { let ax = 0, az = 0; for (const q of ps) { const d = Math.max(2, dist(this, q)); ax += (this.x - q.x) / d / d; az += (this.z - q.z) / d / d; } const a = Math.atan2(az, ax); let best: Goal | null = null, top = -1e9; for (let i = 0; i < 9; i++) { const b = a + this.r.range(-0.95, 0.95), d = this.r.range(26, 55), f = this.free(sim, clamp(this.x + Math.cos(b) * d, -HALF + 8, HALF - 8), clamp(this.z + Math.sin(b) * d, -HALF + 8, HALF - 8), 0); if (!f) continue; const far = Math.min(...ps.map((q) => dist(q, f))), open = ps.some((q) => sim.world.sees(q.x, q.y + 1.6, q.z, f.x, sim.world.floorAt(f.x, f.z, 50, 0) + 1.3, f.z, 0)), v = far - (open ? 24 : 0); if (v > top) { top = v; best = f; } } return best; }
+  private away(sim: Sim, ps: Player[]): Goal | null { let ax = 0, az = 0; for (const q of ps) { const d = Math.max(2, dist(this, q)); ax += (this.x - q.x) / d / d; az += (this.z - q.z) / d / d; } const a = Math.atan2(az, ax); let best: Goal | null = null, top = -1e9; for (let i = 0; i < 9; i++) { const b = a + this.r.range(-0.95, 0.95), d = this.r.range(26, 55), f = this.free(sim, clamp(this.x + Math.cos(b) * d, -HALF + 8, HALF - 8), clamp(this.z + Math.sin(b) * d, -HALF + 8, HALF - 8), 0); if (!f) continue; const far = Math.min(...ps.map((q) => dist(q, f))), open = ps.some((q) => sim.world.sees(q.x, q.y + 1.6, q.z, f.x, footing(sim, f.x, f.z) + 1.3, f.z, 0)), v = far - (open ? 24 : 0); if (v > top) { top = v; best = f; } } return best; }
   /** Where to wander next. A burning fire or a lit window can be seen from far off. Otherwise a place somebody might be, and now and then, by nose or by luck, closer than that. */
   private roam(sim: Sim, ps: Player[], bold: number): Goal | null {
     const p = this.r.pick(ps), w: [number, () => { x: number; z: number; d: number }][] = [[2 + bold * 4, () => ({ x: p.x, z: p.z, d: this.r.range(15, 36 - bold * 8) })], [1.5, () => ({ ...this.r.pick(BUILDINGS), d: 9 })], [0.8, () => ({ ...this.r.pick(CLEARINGS), d: 5 })]];
@@ -317,17 +336,17 @@ export class Rake implements Body {
     const wins: { x: number; z: number; win: number }[] = b ? openings.filter((o) => o.b === b.i && !o.inner && o.kind === 'window').map((o) => ({ x: o.x + o.out[0] * 0.75, z: o.z + o.out[1] * 0.75, win: 1000 + o.id })) : [];
     if (!b) for (const q of sim.build.pieces.values()) if (q.k === 'window' && q.gy === 0) { const x = q.gx * 2 + (q.r === 0 ? 1 : 0), z = q.gz * 2 + (q.r === 0 ? 0 : 1); if (Math.hypot(x - p.x, z - p.z) < 6) wins.push({ x: x + (q.r === 3 ? Math.sign(x - p.x) * 0.8 : 0), z: z + (q.r === 0 ? Math.sign(z - p.z) * 0.8 : 0), win: 10000 + q.id }); }
     const good = wins.filter((w) => w.win !== this.lastWin && sim.world.nearestFree(w.x, w.z, 0, 0.8) && Math.hypot(w.x - p.x, w.z - p.z) < 13); if (good.length) { at = good.filter((w) => sim.world.sees(w.x, this.y + 1.9, w.z, p.x, eye, p.z, 0)).sort(() => this.r.next() - 0.5)[0] ?? this.r.pick(good); this.lastWin = at.win; }
-    else if (!b) { const far = 48 * (1 - sim.sky(p.x, p.z).fog * 0.5); for (let i = 0; i < 18 && !at; i++) { const a = p.yaw + (i < 12 ? this.r.range(-0.75, 0.75) : this.r.range(-3.1, 3.1)), d = this.r.range(Math.min(24, far - 4), far), f = this.free(sim, p.x - Math.sin(a) * d, p.z - Math.cos(a) * d, 0); if (f && Math.hypot(f.x - p.x, f.z - p.z) > 20 && sim.world.sees(f.x, sim.world.floorAt(f.x, f.z, 50, 0) + 2, f.z, p.x, eye, p.z, 0)) at = { x: f.x, z: f.z, win: -1 }; } }
+    else if (!b) { const far = 48 * (1 - sim.sky(p.x, p.z).fog * 0.5); for (let i = 0; i < 18 && !at; i++) { const a = p.yaw + (i < 12 ? this.r.range(-0.75, 0.75) : this.r.range(-3.1, 3.1)), d = this.r.range(Math.min(24, far - 4), far), f = this.free(sim, p.x - Math.sin(a) * d, p.z - Math.cos(a) * d, 0); if (f && Math.hypot(f.x - p.x, f.z - p.z) > 20 && sim.world.sees(f.x, footing(sim, f.x, f.z) + 2, f.z, p.x, eye, p.z, 0)) at = { x: f.x, z: f.z, win: -1 }; } }
     if (!at) return false; this.set('watch', 60); this.loom = { ...at, there: false, fuse: this.r.range(1.4, 5.5) * (1.2 - bold * 0.5), age: 0, away: 0 }; return true;
   }
   /** Whether anybody could notice it standing at a spot. */
-  private noticed(sim: Sim, ps: Player[], x: number, z: number, cone: number) { const y = sim.world.floorAt(x, z, 50, 0) + 1.7; return ps.some((q) => q.lvl === 0 && Math.hypot(x - q.x, z - q.z) < 75 && Math.abs(angDiff(q.yaw, Math.atan2(-(x - q.x), -(z - q.z)))) < cone && sim.world.sees(q.x, q.y + 1.5, q.z, x, y, z, 0)); }
+  private noticed(sim: Sim, ps: Player[], x: number, z: number, cone: number) { const y = footing(sim, x, z) + 1.7; return ps.some((q) => q.lvl === 0 && Math.hypot(x - q.x, z - q.z) < 75 && Math.abs(angDiff(q.yaw, Math.atan2(-(x - q.x), -(z - q.z)))) < cone && sim.world.sees(q.x, q.y + 1.5, q.z, x, y, z, 0)); }
   private looming(sim: Sim, p: Player, bold: number, dt: number, ps: Player[]) {
     const L = this.loom!, d = dist(this, p), inside = L.win >= 0; L.age += dt; this.crouch = false; const seen = this.noticed(sim, ps, this.x, this.z, 0.55), looked = this.noticed(sim, ps, this.x, this.z, 0.32);
     if (!L.there) {
       const left = Math.hypot(L.x - this.x, L.z - this.z); this.crouch = inside && left < 14;
       // Nobody sees it arrive: when no one is looking at either place, it is simply there.
-      if (left > 9 && !seen && L.age > 1.5 && d > 16 && !this.noticed(sim, ps, L.x, L.z, 1.05) && (!inside || Math.hypot(L.x - p.x, L.z - p.z) > 2.6)) { const f = sim.world.nearestFree(L.x, L.z, 0, 1.2); if (f) { this.x = f[0]; this.z = f[1]; this.y = sim.world.floorAt(f[0], f[1], 50, 0); this.path = null; } }
+      if (left > 9 && !seen && L.age > 1.5 && d > 16 && !this.noticed(sim, ps, L.x, L.z, 1.05) && (!inside || Math.hypot(L.x - p.x, L.z - p.z) > 2.6)) { const f = sim.world.nearestFree(L.x, L.z, 0, 1.2); if (f) { this.x = f[0]; this.z = f[1]; this.y = footing(sim, f[0], f[1]); this.path = null; } }
       if (Math.hypot(L.x - this.x, L.z - this.z) < (inside ? 0.55 : 2)) { L.there = true; L.age = 0; this.path = null; return; }
       this.go(sim, { x: L.x, z: L.z, lvl: 0 }, left > 20 ? RAKE.walk * 1.9 : inside ? RAKE.stalk * 1.3 : RAKE.walk, dt, false); if (L.age > 16) this.set('stalk', this.r.range(5, 11)); return;
     }
@@ -342,7 +361,7 @@ export class Rake implements Body {
       if (roll < 0.75) { L.fuse = 1e9; } else { this.calm = this.r.range(2, 6); this.set('retreat', 4); return; }
     }
     // Looked away: it is closer, or it is gone.
-    if (L.fuse > 1e8 && L.away > 0.7) { const f = this.free(sim, this.x + (this.x - p.x) * 0.7, this.z + (this.z - p.z) * 0.7, 0); if (f && !this.noticed(sim, ps, f.x, f.z, 0.9)) { this.x = f.x; this.z = f.z; this.y = sim.world.floorAt(f.x, f.z, 50, 0); } this.set('distant', this.r.range(4, 11)); return; }
+    if (L.fuse > 1e8 && L.away > 0.7) { const f = this.free(sim, this.x + (this.x - p.x) * 0.7, this.z + (this.z - p.z) * 0.7, 0); if (f && !this.noticed(sim, ps, f.x, f.z, 0.9)) { this.x = f.x; this.z = f.z; this.y = footing(sim, f.x, f.z); } this.set('distant', this.r.range(4, 11)); return; }
     if (!inside && !seen && L.away > 0.9 && d > 13) { this.go(sim, { x: p.x, z: p.z, lvl: 0 }, RAKE.walk * 1.35, dt, false, 12); this.face(p, dt * 6); }
     if (this.stare < 0.2 && L.age > (inside ? 6 : 11) && L.age - dt <= (inside ? 6 : 11)) sim.sound(inside ? 'rake_scratch' : 'twig', this.x, this.y + 1.2, this.z, inside ? 0.55 : 1, 0);
     if (L.age > (inside ? 15 : 26)) { if (inside && this.r.chance(0.5)) this.beginTest(sim, p); else if (this.mayHunt(sim) && this.r.chance(0.4 + bold * 0.5)) this.beginHunt(sim, !inside); else this.set('stalk', this.r.range(6, 14)); }
@@ -412,7 +431,7 @@ export class Rake implements Body {
     if (g.lvl !== this.lvl) {
       const h = hatches.reduce((a, b) => { const c = (q: typeof a) => (this.lvl ? Math.hypot(this.x - q.bx, this.z - q.bz) + Math.hypot(g.x - q.ax, g.z - q.az) : Math.hypot(this.x - q.ax, this.z - q.az) + Math.hypot(g.x - q.bx, g.z - q.bz)); return c(b) < c(a) ? b : a; });
       const hx = this.lvl ? h.bx : h.ax, hz = this.lvl ? h.bz : h.az; if (Math.hypot(this.x - hx, this.z - hz) > 2.4) { this.go(sim, { x: hx, z: hz, lvl: this.lvl }, speed, dt, force); return; }
-      sim.sound('hatch', hx, this.y + 0.5, hz, 1, this.lvl); this.lvl = g.lvl; this.x = this.lvl ? h.bx : h.ax; this.z = this.lvl ? h.bz : h.az; const f = sim.world.nearestFree(this.x, this.z, this.lvl); if (f) [this.x, this.z] = f; this.y = sim.world.floorAt(this.x, this.z, this.lvl ? TUNNEL_Y : 50, this.lvl); sim.sound('hatch', this.x, this.y + 0.5, this.z, 1, this.lvl); this.path = null; return;
+      sim.sound('hatch', hx, this.y + 0.5, hz, 1, this.lvl); this.lvl = g.lvl; this.x = this.lvl ? h.bx : h.ax; this.z = this.lvl ? h.bz : h.az; const f = sim.world.nearestFree(this.x, this.z, this.lvl); if (f) [this.x, this.z] = f; this.y = sim.world.floorAt(this.x, this.z, this.lvl ? TUNNEL_Y : groundY(this.x, this.z) + 1, this.lvl); this.path = null; if (this.lvl || !this.climbOut(sim, h, this.state === 'hunt' ? 1.8 : 3.4)) sim.sound('hatch', this.x, this.y + 0.5, this.z, 1, this.lvl); return;
     }
     if (stop && dist(this, g) < stop) return;
     if (this.shut > 0) { this.shut -= dt; force = true; } this.pathT -= dt; const direct = sim.world.clearLine(this.x, this.z, g.x, g.z, this.lvl); let tx = g.x, tz = g.z;

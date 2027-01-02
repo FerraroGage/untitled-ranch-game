@@ -15,7 +15,7 @@ interface Guest { /** What this device was last told, part by part, so only what
 const r2 = (v: number) => Math.round(v * 100) / 100, r3 = (v: number) => Math.round(v * 1000) / 1000;
 export const SNAP = 1 / 15;
 /** A whole run, written down. */
-export interface Kept { v: number; map: string; at: number; code: string; single: boolean; host: number; next: number; guests: { id: number; token: string; lobby: LobbyPlayer; gear: typeof NO_GEAR; up: typeof NO_UPGRADES }[]; sim: KeptSim }
+export interface Kept { v: number; map: string; at: number; code: string; single: boolean; host: number; ff?: boolean; next: number; guests: { id: number; token: string; lobby: LobbyPlayer; gear: typeof NO_GEAR; up: typeof NO_UPGRADES }[]; sim: KeptSim }
 /** Whether something read back from storage is a run that this version can go on with. */
 export function goodRun(k: unknown): k is Kept { const q = k as Kept; return !!q && typeof q === 'object' && q.v >= OLDEST_RUN && q.v <= PROTOCOL && q.map === MAP_KEY && Array.isArray(q.guests) && q.guests.length > 0 && !!q.sim && Array.isArray(q.sim.players) && q.sim.players.length > 0; }
 
@@ -29,9 +29,9 @@ export class Host {
   get taken() { return this.guests.filter((g) => this.there(g)).length; }
   /** Whether somebody new could come in right now. */
   get room() { return !this.single && !this.sim?.over && this.taken < (this.guests.some((g) => g.link && g.lobby.relay) ? MOST_RELAYED : MOST_PLAYERS); }
-  keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, next: this.nextId, guests: this.guests.filter((g) => s.players.has(g.id)).map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
+  keep(code = ''): Kept | null { const s = this.sim; if (!s || s.over) return null; return { v: PROTOCOL, map: MAP_KEY, at: Date.now(), code, single: this.single, host: this.hostId, ff: this.ff, next: this.nextId, guests: this.guests.filter((g) => s.players.has(g.id)).map(({ id, token, lobby, gear, up }) => ({ id, token, lobby, gear, up })), sim: s.keep() }; }
   /** Opens a kept run again. Everyone is away until their device says hello, and they get longer than usual to do it. */
-  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, gear: { ...NO_GEAR, ...g.gear }, up: { ...NO_UPGRADES, ...g.up }, link: null, rev: -1, strikes: 0, told: new Map() })); h.sim = Sim.from(k.sim); for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
+  static from(k: Kept): Host { const h = new Host(k.sim.seed, k.single); h.nextId = k.next; h.hostId = k.host; h.guests = k.guests.map((g) => ({ ...g, gear: { ...NO_GEAR, ...g.gear }, up: { ...NO_UPGRADES, ...g.up }, link: null, rev: -1, strikes: 0, told: new Map() })); h.sim = Sim.from(k.sim); h.ff = k.ff ?? true; for (const p of h.sim.players.values()) { p.gone = true; p.goneT = GONE - 900; } return h; }
   /** The group stops here for now. Nobody is paid, because everyone can come back to it. */
   rest() { for (const g of this.guests) if (g.id !== this.hostId) { g.link?.send({ t: 'rest' }); g.link?.close(); } }
   /** Returns the handler for messages coming from this device. */
@@ -58,9 +58,10 @@ export class Host {
   /** Everyone gets a coat of their own color, so nobody is mixed up in the dark. */
   private freeCoat(want: number, me?: Guest) { const n = WEAR.coat.list.length; while (this.guests.some((q) => q !== me && q.lobby.color === want)) want = (want + 1) % n; return want; }
   private leave(g: Guest, forGood: boolean) { g.link = null; const p = this.sim?.players.get(g.id); if (!this.running || !p) { this.guests = this.guests.filter((q) => q !== g); this.lobby(); } else if (p) { p.gone = true; p.goneT = forGood ? GONE - 10 : Math.min(0, p.goneT); } }
-  lobby() { this.all({ t: 'lobby', players: this.guests.map((g) => g.lobby), host: this.hostId }); }
+  lobby() { this.all({ t: 'lobby', players: this.guests.map((g) => g.lobby), host: this.hostId, ff: this.ff }); }
+  private _ff = true; /** Whether people can hurt each other. */ get ff() { return this._ff; } set ff(v: boolean) { this._ff = v; if (this.sim) this.sim.ff = v; }
   private all(m: ToClient, fast = false) { for (const g of this.guests) g.link?.send(m, fast); }
-  start() { if (this.running) return; this.sim = new Sim(this.seed); for (const g of this.guests) this.sim.addPlayer(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up, cls: g.lobby.cls }); this.all({ t: 'start', seed: this.seed }); this.flush(true); }
+  start() { if (this.running) return; this.sim = new Sim(this.seed); this.sim.ff = this.ff; for (const g of this.guests) this.sim.addPlayer(g.id, { name: g.lobby.name, color: g.lobby.color, gear: g.gear, up: g.up, cls: g.lobby.cls }); this.all({ t: 'start', seed: this.seed }); this.flush(true); }
   /** Everyone is out, one way or another. Those still connected are the group for the next run. Nobody is ready until their device has sent what it packed. */
   again(seed: number) { this.sim = null; this.seed = seed; this.acc = 0; this.guests = this.guests.filter((g) => g.link); for (const g of this.guests) { g.rev = -1; g.told.clear(); g.gear = { ...NO_GEAR }; delete g.late; g.lobby = { ...g.lobby, ready: false }; } this.all({ t: 'again', seed }); this.lobby(); }
   handOver(code: string, host: number, open = false) { this.all({ t: 'move', code, host, open }); }
@@ -74,7 +75,7 @@ export class Host {
   private flush(force: boolean) {
     const s = this.sim!; this.n++; this.revT -= SNAP;
     const players = [...s.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, x: r3(p.x), y: r3(p.y), z: r3(p.z), lvl: p.lvl, yaw: r3(p.yaw), pitch: r3(p.pitch), speed: r2(Math.min(9, p.speed)), st: p.state, crouch: p.stance === 1, light: p.light, good: p.gear.flashlight > 0, held: p.carry ? 12 + JUNK_IDS.indexOf(p.carry) : p.tool ? 3 + p.tool : p.held > 3 ? p.held + 3 : p.held, hide: p.hide >= 0, downT: r2(p.downT), gone: p.gone, bat: r2(p.bat) }));
-    const k = s.rake, rake = { x: r3(k.x), y: r3(k.y), z: r3(k.z), yaw: r3(k.yaw), lvl: k.lvl, s: RAKE_STATES.indexOf(k.state), speed: r2(k.speed), crouch: k.crouch, claw: k.clawing >= 0 || k.caughtAt > 0 };
+    const k = s.rake, rake = { x: r3(k.x), y: r3(k.y), z: r3(k.z), yaw: r3(k.yaw), lvl: k.lvl, s: RAKE_STATES.indexOf(k.shown), speed: r2(k.speed), crouch: k.crouch, claw: k.climb ? k.climb.t / k.climb.time < 0.5 : k.clawing >= 0 || k.caughtAt > 0 };
     const herd = s.wild.list.map((b) => ({ id: b.id, kind: b.kind, x: r2(b.x), z: r2(b.z), yaw: r2(b.yaw), s: b.s })), alive = s.living(), near = (p: Player) => { const eyes = p.state === 'alive' ? [p] : alive; return herd.filter((b) => eyes.some((q) => !q.lvl && Math.hypot(q.x - b.x, q.z - b.z) < 130)); };
     const all = s.inRun().map((p) => p.id); let slow: [string, unknown, string][] | null = null;
     for (const g of this.guests) { if (!g.link) continue; const p = s.players.get(g.id); if (!p) continue; const bag = bagOf(p, s), was = JSON.stringify(bag); if (g.told.get('bag') !== was) { g.told.set('bag', was); g.link.send({ t: 'bag', bag }); } g.link.send({ t: 'fast', n: this.n, seed: this.seed, night: s.night, phase: s.phase, pt: r2(s.phaseT), pot: s.pot.total, sun: s.pot.safe(p.id, all), quiet: r2(s.quiet), rev: s.rev, players, rake, beasts: near(p), me: view(p, s), over: s.over }, true); if ((g.rev !== s.rev && this.revT <= 0) || force) { slow ??= Object.entries(this.slow()).map(([k, v]) => [k, v, JSON.stringify(v)]); const part: Record<string, unknown> = { t: 'slow', rev: s.rev }; for (const [k, v, j] of slow) if (k !== 't' && k !== 'rev' && g.told.get(k) !== j) { g.told.set(k, j); part[k] = v; } g.link.send(part as unknown as ToClient); g.rev = s.rev; } }

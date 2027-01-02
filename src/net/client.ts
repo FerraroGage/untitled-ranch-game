@@ -1,8 +1,8 @@
 /** What this device knows. Predicts its own movement and smooths everyone else's. */
 import { type ClassId, type Look } from '../data/looks';
-import { perk } from '../data/perks';
+import { fullHealth, perk } from '../data/perks';
 import { PROTOCOL } from '../config';
-import { BOOST, breath, type Upgrades, type Gear } from '../data/balance';
+import { BOOST, SURVIVAL, breath, type Upgrades, type Gear } from '../data/balance';
 import { angDiff, lerp } from '../core/rng';
 import { World } from '../sim/world';
 import { Build, blocksPath, pieceBoxes, type Piece } from '../sim/building';
@@ -15,7 +15,7 @@ import { fromHost, type Bag, type Me, type BeastView, type Fast, type LobbyPlaye
 export interface Uplink { send(m: ToHost, fast?: boolean): void; close(): void }
 interface Snap { at: number; f: Fast }
 export class Client {
-  id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; /** The person running the game put it away for now. */ resting = false; /** Came back into a run that was already going. */ back = false; /** New to a run that was already going. */ late = false; moved: { code: string; host: number; open: boolean } | null = null; closed = false;
+  /** Whether people can hurt each other in this group. */ ff = true; id = 0; seed = 0; lobbyList: LobbyPlayer[] = []; hostId = 1; started = false; refused = ''; ended: number | null = null; /** The person running the game put it away for now. */ resting = false; /** Came back into a run that was already going. */ back = false; /** New to a run that was already going. */ late = false; moved: { code: string; host: number; open: boolean } | null = null; closed = false;
   world = new World(); build = new Build(); fast: Fast | null = null; slow: Slow | null = null; private bag: Bag | null = null; me: Self | null = null; self: Mover; events: SimEvent[] = []; ping = 0; slowRev = 0; bad = 0;
   private snaps: Snap[] = []; private pending: Input[] = []; private seq = 1; private outT = 0; private out: Input[] = []; private offset: number | null = null; private pingT = 0; private solid = new Map<number, string>(); errX = 0; errY = 0; errZ = 0; private delay = 0.1; private jitter = 0.02;
   constructor(private up: Uplink, private now: () => number, staminaLevel = 0, private single = false) { this.self = { x: 0, y: 0, z: 0, vy: 0, lvl: 0, ground: true, yaw: 0, pitch: 0, stance: 0, stam: 1, food: 1, tired: false, speed: 0, staminaLevel }; }
@@ -38,7 +38,7 @@ export class Client {
   receive(raw: unknown) {
     const m = fromHost(raw); if (!m) { this.bad++; return; }
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) { this.back = !m.late; this.late = m.late; } } break; case 'lobby': this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break; case 'again': this.renew(m.seed); break;
+      case 'welcome': this.id = m.id; this.seed = m.seed; if (m.running) { this.started = true; if (!this.fast) { this.back = !m.late; this.late = m.late; } } break; case 'lobby': this.ff = m.ff; this.lobbyList = m.players; this.hostId = m.host; break; case 'start': this.seed = m.seed; this.started = true; break; case 'no': this.refused = m.why; break; case 'move': this.moved = m; break; case 'end': this.ended = m.share; break; case 'rest': this.resting = true; break; case 'again': this.renew(m.seed); break;
       case 'ev': this.events.push(...m.list); break; case 'pong': this.ping = lerp(this.ping || this.now() - m.n, this.now() - m.n, 0.3); break;
       case 'bag': this.bag = m.bag; if (this.fast) this.me = { ...this.fast.me, ...m.bag }; break;
       case 'slow': { if (m.rev < this.slowRev) break; const all = { ...this.slow, ...m } as Slow; this.slowRev = m.rev; if (all.doors && all.pieces && all.plots) this.applySlow(this.slow = all); break; }
@@ -50,7 +50,7 @@ export class Client {
   /** Start from where the host says we are, then replay the inputs it has not seen yet. */
   private reconcile(me: Me, first: boolean) {
     const p = this.self, ox = p.x, oy = p.y, oz = p.z, ol = p.lvl; this.pending = this.pending.filter((i) => i.s > me.ack); const yaw = p.yaw, pitch = p.pitch, stance = p.stance, speed = p.speed;
-    p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food; p.rest = breath(me.warm, me.hot, !!me.boost.fresh); p.ease = me.boost.run ? BOOST.run : 1; p.laden = !!me.carry; p.pace = this.mods.pace;
+    p.x = me.x; p.y = me.y; p.z = me.z; p.vy = me.vy; p.lvl = me.lvl; p.ground = me.ground; p.stam = me.stam; p.tired = me.tired; p.food = me.food; p.rest = breath(me.warm, me.hot, !!me.boost.fresh) * (me.food <= 0 && me.hp < fullHealth(this.mods, {}) - 0.6 ? SURVIVAL.mendBreath : 1); p.ease = me.boost.run ? BOOST.run : 1; p.laden = !!me.carry; p.pace = this.mods.pace;
     if (me.st === 'alive' && me.hide < 0) for (const i of this.pending) stepMover(this.world, p, i);
     if (!first) { p.yaw = yaw; p.pitch = pitch; } p.stance = stance; p.speed = speed; const jump = first || ol !== p.lvl || Math.hypot(ox - p.x, oz - p.z) > 2.5; if (jump) { this.errX = this.errY = this.errZ = 0; } else { this.errX += ox - p.x; this.errY += oy - p.y; this.errZ += oz - p.z; }
   }

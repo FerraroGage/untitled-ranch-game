@@ -144,3 +144,15 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Nothing is reached through a wall.** House walls, shut doors and built walls stop your hands. Something low behind furniture can still be reached over.
 - **Nothing new may freeze the game.** Surfaces that appear during play are prepared while loading. Any that were missed are built in the background, and the thing shows up once it is ready.
 - **The yard is one shape.** Only the parts in view are on its list of triangles, and wire and nails are left out from afar.
+
+## One backpack, healing, friendly fire and the white fox (1.10.0)
+
+- **Everything carried is in one grid.** A click opens a small menu beside the thing with all that can be done with it. Dragging works too: onto a quick slot, into the scrap box, or off the page to drop it. On a touch screen a short hold picks a thing up, so a swipe still scrolls, and the bottom of the page is a place to drop things because the page fills the screen.
+- **Stacks are two to four times as high, and the pouch holds 900 pounds instead of 90.** What you can sell still takes up spaces, because choosing what to carry home is part of the game.
+- **Scrapping gives back half of what something takes to make, rounded down.** Food and medicine that nobody can make give nothing. A test makes sure that making and scrapping never earns materials.
+- **Wounds heal by themselves, half a bandage at a time.** It costs food. With an empty stomach it takes about four times as long and costs a little stamina instead. Hunger no longer wounds you. Nothing heals right after a hit, or while freezing or overheating.
+- **No film plays when the Rake appears.** It climbs out of the old well or a trapdoor in the world itself, and whoever looks can watch. The short films at the gate and at the end of a run are still there.
+- **Keys 1 to 4 pick the kind of thing to build,** the wheel goes through that kind, and holding Q shows all of it.
+- **Friendly fire is on, and whoever starts the group can turn it off.** Shots, arrows and spears count. Somebody who is hiding cannot be hit, and a friend who goes down can be helped up.
+- **The white fox only lives in the snow up north.** It is the red fox with a winter coat, and its pelt is worth more than any other.
+- **Hands and flat ground have far fewer triangles.** Photos before and after look the same.
