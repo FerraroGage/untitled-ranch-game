@@ -20,7 +20,7 @@ import { angDiff, clamp, lerp, noise2, smooth } from '../core/rng';
 import { clockAt, darkness } from '../sim/sky';
 import { Lying, calm, weatherAt, type Weather } from '../sim/weather';
 import { Trail } from './trail';
-import { cellCenter, isTrap, type Piece } from '../sim/building';
+import { cellCenter, onGround, type Piece } from '../sim/building';
 import type { Client } from '../net/client';
 import type { SimEvent } from '../sim/run';
 import { still } from './still';
@@ -281,4 +281,4 @@ export class View {
   /** For checks: sets how much is cut by hand. */
   cut(n: number) { this.cutTo = U.uCut.value = this.q.cut * n; }
 }
-let roofKey = ''; function roofsOnMapIf(kit: Kit, list: Piece[]) { const r = list.filter((p) => p.k === 'roof'), bare = list.filter((p) => p.gy === 0 && (p.k === 'foundation' || isTrap(p.k))), k = r.map((p) => p.id).join() + '|' + bare.map((p) => p.id).join(); if (k === roofKey) return; roofKey = k; roofsOnMap(kit.map, r.map((p) => ({ x: p.gx * 2, z: p.gz * 2, y: p.y + (p.gy + 1) * 2.5 })), bare.map((p) => { const [x, z] = cellCenter(p.gx, p.gz); return { x, z, r: p.k === 'foundation' ? 1.25 : 0.65 }; })); }
+let roofKey = ''; function roofsOnMapIf(kit: Kit, list: Piece[]) { const r = list.filter((p) => p.k === 'roof'), bare = list.filter((p) => p.gy === 0 && (p.k === 'foundation' || onGround(p.k))), k = r.map((p) => p.id).join() + '|' + bare.map((p) => p.id).join(); if (k === roofKey) return; roofKey = k; roofsOnMap(kit.map, r.map((p) => ({ x: p.gx * 2, z: p.gz * 2, y: p.y + (p.gy + 1) * 2.5 })), bare.map((p) => { const [x, z] = cellCenter(p.gx, p.gz); return { x, z, r: p.k === 'foundation' ? 1.25 : 0.65 }; })); }
