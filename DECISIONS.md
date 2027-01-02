@@ -176,3 +176,10 @@ The game opens by itself now, so a single file that never answered would leave t
 - **Automatic relay choice** goes by data left, unless another one is more than 60 ms faster and has over a fifth left. The data count is shared through the Cloudflare server and is only a guide.
 - **The Render server lives on its own branch,** `server`, so updates to the game never restart it. It sleeps when unused and takes up to a minute to wake.
 - **The menu only rebuilds what changed** and has no slide, so a tap answers at once.
+
+## Found guns (2.1.1)
+
+- **Found guns can be used right away.** They stay loot until Equip is pressed, so they can still be sold. How many shots each one has is luck.
+- **Crafted and fixed guns get a random life too,** but a longer one than found guns. Only guns from the shop never wear out. The game shows their shape in words and never a number.
+- **A broken gun takes twice the materials to fix,** so it pays to fix it before it breaks.
+- **A damaged gun cannot go in a chest and does not come home.** Otherwise storing it would fix it for nothing. Leaving sells it.

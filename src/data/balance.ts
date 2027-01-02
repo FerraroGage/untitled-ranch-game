@@ -17,11 +17,11 @@ export const LOOT: Record<LootId, { name: string; slots: number; value: number; 
   tools: { name: 'Tools', slots: 2, value: 25, weight: 30, danger: -0.05 },
   radio: { name: 'Old radio', slots: 2, value: 40, weight: 12, danger: 0.25 },
   watch: { name: 'Watch', slots: 1, value: 75, weight: 8, danger: 0.4 },
-  rifle: { name: 'Broken antique rifle', slots: 4, value: 220, weight: 1.6, danger: 1.0 },
+  rifle: { name: 'Damaged antique rifle', slots: 4, value: 220, weight: 1.6, danger: 1.0 },
   gold: { name: 'Gold bar', slots: 3, value: 400, weight: 0.4, danger: 1.6 },
-  // Worth money as they are. Mended at a workbench they beat anything you can put together yourself.
-  oldpistol: { name: 'Broken pistol', slots: 2, value: 60, weight: 3, danger: 0.45 },
-  oldshot: { name: 'Broken shotgun', slots: 4, value: 120, weight: 1.8, danger: 0.8 },
+  // Worth money as they are, and they still fire a few times. Fixed at a workbench they beat anything you can put together yourself.
+  oldpistol: { name: 'Damaged pistol', slots: 2, value: 60, weight: 3, danger: 0.45 },
+  oldshot: { name: 'Damaged shotgun', slots: 4, value: 120, weight: 1.8, danger: 0.8 },
   // Never lying in a drawer: one comes off an animal, the other out of the rock up on the mountains.
   hide: { name: 'Hide', slots: 3, value: 35, weight: 0, danger: 0 },
   silver: { name: 'Silver', slots: 2, value: 30, weight: 0, danger: 0 },
@@ -128,9 +128,24 @@ export const GUNS: Record<GunId, GunData> = {
 export const gunsOf = (g: Gear): GunId[] => GUN_IDS.filter((i) => g[GUNS[i].gear] > 0);
 /** A gun that is worn out still fires, but it hurts far less, scares less and takes much longer to load. */
 export const BROKEN = { harm: 0.35, load: 2.6 } as const;
-export const isBroken = (life: readonly number[], g: GunId | 0) => !!g && GUNS[g].life > 0 && (life[g] ?? GUNS[g].life) <= 0;
+/** Shots left are counted per gun. For the real guns, 0 means it came from the shop and never wears, above 0 is how many shots a found or fixed one has left, and below 0 is broken. */
+export const isBroken = (life: readonly number[], g: GunId | 0) => !!g && (GUNS[g].life > 0 ? (life[g] ?? GUNS[g].life) <= 0 : (life[g] ?? 0) < 0);
+/** How long a gun lasts is luck. A found one has little left, a fixed one a good deal more, and one made from scratch varies around its usual life. */
+export const FOUND_SHOTS = [4, 17] as const, FIXED_SHOTS = [26, 58] as const, MADE_LUCK = [0.65, 1.5] as const;
+export const madeLife = (g: GunId, r: number) => { const [a, b] = GUNS[g].life ? MADE_LUCK.map((k) => k * GUNS[g].life) : FIXED_SHOTS; return Math.round(a + (b - a) * r); };
+/** A real gun that is damaged or broken, and worth fixing. */
+export const isWorn = (life: readonly number[], g: GunId | 0) => !!g && !GUNS[g].life && (life[g] ?? 0) !== 0 && life[g] <= FOUND_SHOTS[1];
+/** Materials for a recipe. A gun that is broken through takes twice what a damaged one does. */
+export const BROKEN_COST = 2;
+export const recipeMats = (k: RecipeId, gear: Gear, life: readonly number[]): Partial<Mats> => { const R = RECIPES[k], g = (Object.values(FOUND) as GunId[]).find((q) => GUNS[q].gear === R.gives); return g && gear[R.gives] > 0 && isBroken(life, g) ? Object.fromEntries(Object.entries(R.mats).map(([m, n]) => [m, n! * BROKEN_COST])) : R.mats; };
+/** What shape a gun is in, in words. Nobody can count the shots it has left. */
+export const shape = (life: readonly number[], g: GunId) => { const n = life[g] ?? GUNS[g].life; if (isBroken(life, g)) return 'Broken'; if (!GUNS[g].life && !n) return ''; const k = n / (GUNS[g].life || FIXED_SHOTS[1]); return k > 0.55 ? 'In good shape' : k > 0.28 ? 'Worn' : 'Could break any time'; };
+/** Guns that lie around are damaged. They fire as they are, for a few shots that nobody can count on. */
+export const FOUND: Partial<Record<LootId, GunId>> = { oldpistol: 1, oldshot: 2, rifle: 3 };
+/** Damaged guns in someone's hands count as the thing that the fixing recipe asks for. */
+export const fixables = (gear: Gear, life: readonly number[]): LootId[] => (Object.entries(FOUND) as [LootId, GunId][]).filter(([, g]) => gear[GUNS[g].gear] > 0 && isWorn(life, g)).map(([k]) => k);
 /** What counts as owned when something is made: a broken gun can be made again, which fixes it. */
-export const unbroken = (gear: Gear, life: readonly number[]): Gear => { const bad = GUN_IDS.filter((g) => gear[GUNS[g].gear] > 0 && isBroken(life, g)); if (!bad.length) return gear; const o = { ...gear }; for (const g of bad) o[GUNS[g].gear] = 0; return o; };
+export const unbroken = (gear: Gear, life: readonly number[]): Gear => { const bad = GUN_IDS.filter((g) => gear[GUNS[g].gear] > 0 && (isBroken(life, g) || isWorn(life, g))); if (!bad.length) return gear; const o = { ...gear }; for (const g of bad) o[GUNS[g].gear] = 0; return o; };
 export const reloadTime = (g: GunId, n: number, broken = false) => (GUNS[g].reload + GUNS[g].each * n) * (broken ? BROKEN.load : 1);
 /** An arrow that hit nothing hard can be used again this often. */
 export const ARROW_KEEPS = 0.75;
@@ -169,9 +184,9 @@ export const RECIPES = {
   crossbow: make('weapons', 'Crossbow', 'crossbow', 1, 16, 2, { wood: 6, metal: 4, fabric: 3 }),
   pipegun: make('weapons', 'Pipe shotgun', 'pipegun', 1, 16, 2, { metal: 8, wood: 3, scrap: 4 }),
   boltgun: make('weapons', 'Homemade rifle', 'boltgun', 1, 20, 2, { metal: 12, wood: 4, scrap: 4 }, { tools: 1 }),
-  mendpistol: make('weapons', 'Mend the broken pistol', 'pistol', 1, 12, 2, { metal: 3, scrap: 3 }, { oldpistol: 1, tools: 1 }),
-  mendshot: make('weapons', 'Mend the broken shotgun', 'shotgun', 1, 14, 2, { metal: 5, wood: 3 }, { oldshot: 1, tools: 1 }),
-  rifle: make('weapons', 'Mend the antique rifle', 'rifle', 1, 14, 2, { metal: 4, wood: 3 }, { rifle: 1, tools: 1 }),
+  mendpistol: make('weapons', 'Fix the damaged pistol', 'pistol', 1, 12, 2, { metal: 3, scrap: 3 }, { oldpistol: 1, tools: 1 }),
+  mendshot: make('weapons', 'Fix the damaged shotgun', 'shotgun', 1, 14, 2, { metal: 5, wood: 3 }, { oldshot: 1, tools: 1 }),
+  rifle: make('weapons', 'Fix the antique rifle', 'rifle', 1, 14, 2, { metal: 4, wood: 3 }, { rifle: 1, tools: 1 }),
   arrows: make('ammo', 'Arrows', 'arrows', 4, 5, 0, { wood: 2, stone: 1 }),
   pistolAmmo: make('ammo', 'Pistol ammo', 'pistolAmmo', 4, 7, 2, { metal: 2 }, { copper: 1 }),
   shells: make('ammo', 'Shotgun shells', 'shells', 2, 6, 2, { scrap: 3 }, { copper: 1 }),

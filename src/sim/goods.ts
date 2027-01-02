@@ -1,6 +1,6 @@
 /** What lies about, what is put away, and what things do when you use them. Only the host runs this, apart from the small checks at the end that the screen uses to explain. */
 import { fullHealth } from '../data/perks';
-import { BEDS, breath, ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
+import { isWorn, BEDS, breath, ARROW_KEEPS, BOOST, BOOSTS, CELLS, CHEST, EAT, FARM, GEAR, GUNS, HEAL, JUNK, JUNKING, JUNK_IDS, LOOT, MATS, MAT_IDS, NOISE, NO_MATS, PLAYER, RECIPES, SCARE, SURVIVAL, TRAPS, BEASTS, MAKERS, HALF_BAR, type BenchLevel, type BoostId, type EatId, type Gear, type GearId, type GunId, type JunkId, type LootId, type MatId, type Mats, type RecipeId } from '../data/balance';
 import { Rng, clamp, hash } from '../core/rng';
 import { BUILDINGS, CLEARINGS, DROPBOX, EXITS, FENCE, START, benches, buildingAt, containers, groundY, hatches, openings, plugs, pondEdge, reach, slope, waterDepth, type Box, type Level } from './layout';
 import { Vector3 } from 'three';
@@ -72,7 +72,9 @@ export function dropMat(sim: Sim, m: MatId, n: number, x: number, z: number, lvl
 export function dropGear(sim: Sim, k: GearId, n: number, x: number, y: number, z: number, lvl: Level, w?: number) { const near = w === undefined ? sim.drops.find((d) => d.g && d.item === k && d.lvl === lvl && d.bait === undefined && Math.hypot(d.x - x, d.z - z) < 0.7) : undefined; if (near) near.n = (near.n ?? 1) + n; else sim.drops.push({ id: sim.newId(), item: k, g: 1, n, ...(w === undefined ? {} : { w }), x, y, z, lvl }); sim.rev++; }
 /** Picks up gear that somebody put down. */
 export function takeGear(sim: Sim, p: Player, d: Drop): boolean {
-  const k = d.item as GearId, room = GEAR[k].max - p.gear[k]; if (room <= 0) { say(sim, p, GEAR[k].max === 1 ? 'You already have one' : 'You cannot carry more'); return false; } const n = Math.min(room, d.n ?? 1); p.gear[k] += n; if (d.w !== undefined) { const g = gunFor(k); if (g) p.life[g] = d.w; }
+  // A good gun takes the place of a damaged one, which stays behind.
+  const k = d.item as GearId, has = gunFor(k); if (has && d.w === undefined && p.gear[k] > 0 && isWorn(p.life, has)) { p.gear[k] = 0; dropGear(sim, k, 1, p.x, p.y, p.z, p.lvl, p.life[has]); p.life[has] = 0; }
+  const room = GEAR[k].max - p.gear[k]; if (room <= 0) { say(sim, p, GEAR[k].max === 1 ? 'You already have one' : 'You cannot carry more'); return false; } const n = Math.min(room, d.n ?? 1); p.gear[k] += n; if (d.w !== undefined) { const g = gunFor(k); if (g) p.life[g] = d.w; }
   if ((d.n = (d.n ?? 1) - n) <= 0) sim.drops = sim.drops.filter((q) => q !== d); sim.rev++; sim.sound('take', p.x, p.y + 0.5, p.z, 0.7, p.lvl); return true;
 }
 export const gunFor = (k: GearId): GunId | 0 => (Number(Object.keys(GUNS).find((g) => GUNS[+g as GunId].gear === k) ?? 0)) as GunId | 0;
@@ -99,7 +101,7 @@ export function stash(sim: Sim, p: Player, id: number, w: 'mat' | 'loot' | 'gear
   const s = sim.stores.get(id); if (!s) return; let moved = 0;
   if (w === 'mat' && isMat(k)) { if (n > 0) { const room = Math.floor((CHEST.weight - storeWeight(s)) / MATS[k].weight + 1e-6); moved = Math.max(0, Math.min(n, p.pouch[k], room)); p.pouch[k] -= moved; s.mats[k] += moved; if (!moved && room <= 0 && !quiet) say(sim, p, 'The chest is full'); } else { moved = addMaterial(p.pouch, k, Math.min(-n, s.mats[k])); s.mats[k] -= moved; if (!moved && !quiet) say(sim, p, 'Your pouch is as heavy as you can carry'); } }
   else if (w === 'loot' && Object.hasOwn(LOOT, k)) { const l = k as LootId, from = n > 0 ? p.items : s.items, to = n > 0 ? s.items : p.items, i = from.indexOf(l); if (i < 0) return; if (!addLoot(to, l, n > 0 ? CHEST.slots : sim.slots(p))) { if (!quiet) say(sim, p, n > 0 ? 'The chest is full' : 'Backpack is full'); return; } from.splice(i, 1); moved = 1; }
-  else if (w === 'gear' && Object.hasOwn(GEAR, k)) { const g = k as GearId; if (GEAR[g].stays) { say(sim, p, 'Keep that on you'); return; } const has = s.gear[g] ?? 0; if (n > 0) { moved = Math.min(n, p.gear[g], CHEST.each - has); if (moved <= 0) return; p.gear[g] -= moved; s.gear[g] = has + moved; } else { moved = Math.min(-n, has, GEAR[g].max - p.gear[g]); if (moved <= 0) { if (has && !quiet) say(sim, p, 'You cannot carry more'); return; } p.gear[g] += moved; s.gear[g] = has - moved; if (!s.gear[g]) delete s.gear[g]; } sim.steady(p); }
+  else if (w === 'gear' && Object.hasOwn(GEAR, k)) { const g = k as GearId; if (GEAR[g].stays || n > 0 && !!p.life[gunFor(g)]) { say(sim, p, 'Keep that on you'); return; } const has = s.gear[g] ?? 0; if (n > 0) { moved = Math.min(n, p.gear[g], CHEST.each - has); if (moved <= 0) return; p.gear[g] -= moved; s.gear[g] = has + moved; } else { moved = Math.min(-n, has, GEAR[g].max - p.gear[g]); if (moved <= 0) { if (has && !quiet) say(sim, p, 'You cannot carry more'); return; } p.gear[g] += moved; s.gear[g] = has - moved; if (!s.gear[g]) delete s.gear[g]; } sim.steady(p); }
   if (moved && !quiet) sim.sound(w === 'mat' ? k === 'wood' ? 'gather_wood' : k === 'fabric' ? 'cloth' : 'gather_metal' : 'take', p.x, p.y + 0.7, p.z, 0.6, p.lvl);
 }
 /** Puts away everything that is not needed in hand. */
@@ -199,14 +201,14 @@ export function atBench(build: Build, x: number, z: number, lvl: number, fuel: r
 }
 export interface Lack { k: string; what: 'mat' | 'loot' | 'gear'; have: number; need: number }
 /** Everything a recipe takes, and how much of it is there. */
-export function needs(pouch: Pouch, items: readonly string[], gear: Gear, k: RecipeId): Lack[] {
-  const R = RECIPES[k]; return [...Object.entries(R.mats).map(([m, n]) => ({ k: m, what: 'mat' as const, have: pouch[m as MatId], need: n! })), ...Object.entries(R.loot).map(([l, n]) => ({ k: l, what: 'loot' as const, have: items.filter((i) => i === l).length, need: n! })), ...Object.entries(R.gear ?? {}).map(([g, n]) => ({ k: g, what: 'gear' as const, have: gear[g as GearId], need: n! }))];
+export function needs(pouch: Pouch, items: readonly string[], gear: Gear, k: RecipeId, cost: Partial<Mats> = RECIPES[k].mats): Lack[] {
+  const R = RECIPES[k]; return [...Object.entries(cost).map(([m, n]) => ({ k: m, what: 'mat' as const, have: pouch[m as MatId], need: n! })), ...Object.entries(R.loot).map(([l, n]) => ({ k: l, what: 'loot' as const, have: items.filter((i) => i === l).length, need: n! })), ...Object.entries(R.gear ?? {}).map(([g, n]) => ({ k: g, what: 'gear' as const, have: gear[g as GearId], need: n! }))];
 }
 export const nameOf = (k: string) => isMat(k) ? MATS[k].name : k in LOOT ? LOOT[k as LootId].name : k in GEAR ? GEAR[k as GearId].name : k;
 export const BENCH_NEEDS = ['', 'Needs a workbench', 'Needs a workbench you built'];
 /** Why something cannot be made right now, or nothing. Pass what is stored nearby along with what is carried. */
-export function recipeProblem(pouch: Pouch, items: readonly string[], gear: Gear, k: RecipeId, bench: BenchLevel): string {
-  const R = RECIPES[k]; if (gear[R.gives] >= GEAR[R.gives].max) return GEAR[R.gives].max === 1 ? 'You already have one' : 'You cannot carry more'; const l = needs(pouch, items, gear, k).filter((q) => q.have < q.need); if (R.bench > bench) return BENCH_NEEDS[R.bench];
+export function recipeProblem(pouch: Pouch, items: readonly string[], gear: Gear, k: RecipeId, bench: BenchLevel, cost?: Partial<Mats>): string {
+  const R = RECIPES[k]; if (gear[R.gives] >= GEAR[R.gives].max) return GEAR[R.gives].max === 1 ? 'You already have one' : 'You cannot carry more'; const l = needs(pouch, items, gear, k, cost).filter((q) => q.have < q.need); if (R.bench > bench) return BENCH_NEEDS[R.bench];
   return l.length ? `Needs ${l.map((q) => `${q.need > 1 || q.what === 'mat' ? q.need + ' ' : ''}${nameOf(q.k).toLowerCase()}`).join(' and ')}` : '';
 }
 export { slotsUsed, FARM };
